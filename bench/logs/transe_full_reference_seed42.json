@@ -1,0 +1,42 @@
+{
+  "config": {
+    "data_dir": "/mnt/d/university/company/HSBC/codecup/kg_bench/data/FB15k-237",
+    "split_file": null,
+    "client": null,
+    "train_file": "/mnt/d/university/company/HSBC/codecup/kg_bench/data/FB15k-237/train.txt",
+    "dim": 100,
+    "epochs": 100,
+    "batch_size": 1024,
+    "eval_batch_size": 256,
+    "lr": 0.001,
+    "margin": 1.0,
+    "neg_k": 1,
+    "seed": 42,
+    "device": "cpu",
+    "out": "/mnt/d/university/company/HSBC/codecup/kg_bench/logs/transe_full_reference_seed42.json"
+  },
+  "split": "full",
+  "client": null,
+  "data": {
+    "num_entities": 14541,
+    "num_relations": 237,
+    "num_train_triples": 272115,
+    "num_test_triples": 20466,
+    "num_queries": 40932
+  },
+  "time": {
+    "train_sec": 268.48,
+    "eval_sec": 3.58,
+    "total_sec": 272.06
+  },
+  "metrics": {
+    "test_all": {
+      "num_queries": 40932,
+      "mrr": 0.1917137405826446,
+      "hits@1": 0.11995504739568064,
+      "hits@3": 0.20810124108277142,
+      "hits@10": 0.33049936480015635
+    },
+    "test_own_subset": null
+  }
+}

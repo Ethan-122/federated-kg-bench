@@ -1,0 +1,586 @@
+{
+  "config": {
+    "data_dir": "/mnt/d/university/company/HSBC/codecup/kg_bench/data/FB15k-237",
+    "split_file": "/mnt/d/university/company/HSBC/codecup/kg_bench/data/splits/rel_r3_seed44/split.json",
+    "rounds": 10,
+    "local_epochs": 10,
+    "dim": 100,
+    "batch_size": 1024,
+    "eval_batch_size": 256,
+    "lr": 0.001,
+    "margin": 1.0,
+    "neg_k": 1,
+    "seed": 44,
+    "device": "cpu",
+    "out": "/mnt/d/university/company/HSBC/codecup/kg_bench/logs/fede_rel_r3_r10x10_seed44.json"
+  },
+  "budget": {
+    "rounds": 10,
+    "local_epochs": 10,
+    "total_epochs_per_client": 100
+  },
+  "aggregation": {
+    "type": "entity_occurrence_weighted",
+    "formula": "e_global[v] = sum_c n_c[v]*e_c[v] / sum_c n_c[v]; den==0 时保留上一轮全局值; 聚合后 L2 归一化"
+  },
+  "communication": {
+    "bytes_per_round_upload": 17449200,
+    "mb_per_round_upload": 17.45,
+    "cumulative_mb_upload": 174.5,
+    "formula": "num_entities * dim * 4 bytes * num_clients（仅统计客户端->服务器上传）"
+  },
+  "data": {
+    "num_entities": 14541,
+    "num_relations": 237,
+    "num_clients": 3
+  },
+  "rounds": [
+    {
+      "round": 1,
+      "train_sec": 22.45,
+      "agg_sec": 0.01,
+      "eval_sec": 6.61,
+      "wall_sec": 29.79,
+      "metrics_all": {
+        "num_queries": 40932,
+        "mrr": 0.15334739040142512,
+        "hits@1": 0.0911756083260041,
+        "hits@3": 0.1680592201700381,
+        "hits@10": 0.27877943906967656
+      },
+      "per_client_own": [
+        {
+          "client": 0,
+          "metrics": {
+            "num_queries": 13810,
+            "mrr": 0.16459106401116153,
+            "hits@1": 0.08356263577118031,
+            "hits@3": 0.18218682114409848,
+            "hits@10": 0.34656046343229546,
+            "num_test_triples": 6905
+          }
+        },
+        {
+          "client": 1,
+          "metrics": {
+            "num_queries": 13540,
+            "mrr": 0.10923217776254854,
+            "hits@1": 0.0689069423929099,
+            "hits@3": 0.10915805022156573,
+            "hits@10": 0.18581979320531758,
+            "num_test_triples": 6770
+          }
+        },
+        {
+          "client": 2,
+          "metrics": {
+            "num_queries": 13582,
+            "mrr": 0.18589376669501612,
+            "hits@1": 0.12111618318362538,
+            "hits@3": 0.21241348844058314,
+            "hits@10": 0.3025327639522898,
+            "num_test_triples": 6791
+          }
+        }
+      ],
+      "cumulative_mb_upload": 17.45
+    },
+    {
+      "round": 2,
+      "train_sec": 20.02,
+      "agg_sec": 0.0,
+      "eval_sec": 6.42,
+      "wall_sec": 26.44,
+      "metrics_all": {
+        "num_queries": 40932,
+        "mrr": 0.17088477217555803,
+        "hits@1": 0.10368415909313007,
+        "hits@3": 0.18938727645851655,
+        "hits@10": 0.3002296491742402
+      },
+      "per_client_own": [
+        {
+          "client": 0,
+          "metrics": {
+            "num_queries": 13810,
+            "mrr": 0.18536838197259262,
+            "hits@1": 0.10217233888486604,
+            "hits@3": 0.21252715423606083,
+            "hits@10": 0.3611151339608979,
+            "num_test_triples": 6905
+          }
+        },
+        {
+          "client": 1,
+          "metrics": {
+            "num_queries": 13540,
+            "mrr": 0.12699785331151334,
+            "hits@1": 0.07274741506646971,
+            "hits@3": 0.1362629246676514,
+            "hits@10": 0.22385524372230428,
+            "num_test_triples": 6770
+          }
+        },
+        {
+          "client": 2,
+          "metrics": {
+            "num_queries": 13582,
+            "mrr": 0.1999092371680392,
+            "hits@1": 0.1360624355764983,
+            "hits@3": 0.21881902518038582,
+            "hits@10": 0.31446031512295686,
+            "num_test_triples": 6791
+          }
+        }
+      ],
+      "cumulative_mb_upload": 34.9
+    },
+    {
+      "round": 3,
+      "train_sec": 19.13,
+      "agg_sec": 0.0,
+      "eval_sec": 6.5,
+      "wall_sec": 25.64,
+      "metrics_all": {
+        "num_queries": 40932,
+        "mrr": 0.18199372009647144,
+        "hits@1": 0.10937652692270107,
+        "hits@3": 0.19884198182351218,
+        "hits@10": 0.32629727352682497
+      },
+      "per_client_own": [
+        {
+          "client": 0,
+          "metrics": {
+            "num_queries": 13810,
+            "mrr": 0.19581081879302956,
+            "hits@1": 0.11064446053584359,
+            "hits@3": 0.21462708182476467,
+            "hits@10": 0.38450398262128893,
+            "num_test_triples": 6905
+          }
+        },
+        {
+          "client": 1,
+          "metrics": {
+            "num_queries": 13540,
+            "mrr": 0.14639104648742224,
+            "hits@1": 0.08574593796159527,
+            "hits@3": 0.15723781388478583,
+            "hits@10": 0.2589364844903988,
+            "num_test_triples": 6770
+          }
+        },
+        {
+          "client": 2,
+          "metrics": {
+            "num_queries": 13582,
+            "mrr": 0.2034372580523625,
+            "hits@1": 0.1316448240318068,
+            "hits@3": 0.224267412752172,
+            "hits@10": 0.33426594021499045,
+            "num_test_triples": 6791
+          }
+        }
+      ],
+      "cumulative_mb_upload": 52.35
+    },
+    {
+      "round": 4,
+      "train_sec": 19.23,
+      "agg_sec": 0.0,
+      "eval_sec": 6.37,
+      "wall_sec": 25.61,
+      "metrics_all": {
+        "num_queries": 40932,
+        "mrr": 0.18965020017121575,
+        "hits@1": 0.1154842177269618,
+        "hits@3": 0.2091029023746702,
+        "hits@10": 0.33426170233558095
+      },
+      "per_client_own": [
+        {
+          "client": 0,
+          "metrics": {
+            "num_queries": 13810,
+            "mrr": 0.20678563045471324,
+            "hits@1": 0.11889934829833454,
+            "hits@3": 0.2332367849384504,
+            "hits@10": 0.38660391020999274,
+            "num_test_triples": 6905
+          }
+        },
+        {
+          "client": 1,
+          "metrics": {
+            "num_queries": 13540,
+            "mrr": 0.15264289213600327,
+            "hits@1": 0.09128508124076809,
+            "hits@3": 0.16225997045790252,
+            "hits@10": 0.26661742983751846,
+            "num_test_triples": 6770
+          }
+        },
+        {
+          "client": 2,
+          "metrics": {
+            "num_queries": 13582,
+            "mrr": 0.20911998858316327,
+            "hits@1": 0.1361360624355765,
+            "hits@3": 0.2312619643646002,
+            "hits@10": 0.34847592401708144,
+            "num_test_triples": 6791
+          }
+        }
+      ],
+      "cumulative_mb_upload": 69.8
+    },
+    {
+      "round": 5,
+      "train_sec": 19.33,
+      "agg_sec": 0.0,
+      "eval_sec": 6.54,
+      "wall_sec": 25.88,
+      "metrics_all": {
+        "num_queries": 40932,
+        "mrr": 0.19287208423672283,
+        "hits@1": 0.1173653864946741,
+        "hits@3": 0.21325613212156747,
+        "hits@10": 0.34325222319945276
+      },
+      "per_client_own": [
+        {
+          "client": 0,
+          "metrics": {
+            "num_queries": 13810,
+            "mrr": 0.20983494973372585,
+            "hits@1": 0.1217233888486604,
+            "hits@3": 0.23454018826937,
+            "hits@10": 0.39616220130340335,
+            "num_test_triples": 6905
+          }
+        },
+        {
+          "client": 1,
+          "metrics": {
+            "num_queries": 13540,
+            "mrr": 0.15427138020051986,
+            "hits@1": 0.0895125553914328,
+            "hits@3": 0.1689069423929099,
+            "hits@10": 0.2740768094534712,
+            "num_test_triples": 6770
+          }
+        },
+        {
+          "client": 2,
+          "metrics": {
+            "num_queries": 13582,
+            "mrr": 0.2141057995945202,
+            "hits@1": 0.14070092769842438,
+            "hits@3": 0.23582682962744808,
+            "hits@10": 0.3584155499926373,
+            "num_test_triples": 6791
+          }
+        }
+      ],
+      "cumulative_mb_upload": 87.25
+    },
+    {
+      "round": 6,
+      "train_sec": 19.17,
+      "agg_sec": 0.0,
+      "eval_sec": 6.5,
+      "wall_sec": 25.67,
+      "metrics_all": {
+        "num_queries": 40932,
+        "mrr": 0.19758769665064496,
+        "hits@1": 0.1248900615655233,
+        "hits@3": 0.21357373204338903,
+        "hits@10": 0.3426170233558096
+      },
+      "per_client_own": [
+        {
+          "client": 0,
+          "metrics": {
+            "num_queries": 13810,
+            "mrr": 0.21484571342274902,
+            "hits@1": 0.13207820419985516,
+            "hits@3": 0.2343953656770456,
+            "hits@10": 0.3912382331643736,
+            "num_test_triples": 6905
+          }
+        },
+        {
+          "client": 1,
+          "metrics": {
+            "num_queries": 13540,
+            "mrr": 0.15499835218601424,
+            "hits@1": 0.0914327917282127,
+            "hits@3": 0.16587887740029542,
+            "hits@10": 0.272082717872969,
+            "num_test_triples": 6770
+          }
+        },
+        {
+          "client": 2,
+          "metrics": {
+            "num_queries": 13582,
+            "mrr": 0.22249761454189426,
+            "hits@1": 0.15093506111029303,
+            "hits@3": 0.23994993373582682,
+            "hits@10": 0.3634958032690325,
+            "num_test_triples": 6791
+          }
+        }
+      ],
+      "cumulative_mb_upload": 104.7
+    },
+    {
+      "round": 7,
+      "train_sec": 19.15,
+      "agg_sec": 0.0,
+      "eval_sec": 6.38,
+      "wall_sec": 25.53,
+      "metrics_all": {
+        "num_queries": 40932,
+        "mrr": 0.19601215417348056,
+        "hits@1": 0.12225153913808268,
+        "hits@3": 0.2116681325124597,
+        "hits@10": 0.3425193003029415
+      },
+      "per_client_own": [
+        {
+          "client": 0,
+          "metrics": {
+            "num_queries": 13810,
+            "mrr": 0.2120460482631189,
+            "hits@1": 0.1274438812454743,
+            "hits@3": 0.23120926864590877,
+            "hits@10": 0.3912382331643736,
+            "num_test_triples": 6905
+          }
+        },
+        {
+          "client": 1,
+          "metrics": {
+            "num_queries": 13540,
+            "mrr": 0.15167029083567496,
+            "hits@1": 0.08751846381093058,
+            "hits@3": 0.16233382570162483,
+            "hits@10": 0.27016248153618905,
+            "num_test_triples": 6770
+          }
+        },
+        {
+          "client": 2,
+          "metrics": {
+            "num_queries": 13582,
+            "mrr": 0.2239138364897194,
+            "hits@1": 0.15159770284199675,
+            "hits@3": 0.24098070976292152,
+            "hits@10": 0.3651155941687528,
+            "num_test_triples": 6791
+          }
+        }
+      ],
+      "cumulative_mb_upload": 122.15
+    },
+    {
+      "round": 8,
+      "train_sec": 19.56,
+      "agg_sec": 0.0,
+      "eval_sec": 6.4,
+      "wall_sec": 25.96,
+      "metrics_all": {
+        "num_queries": 40932,
+        "mrr": 0.19740845024044024,
+        "hits@1": 0.12254470829668719,
+        "hits@3": 0.21516173165249683,
+        "hits@10": 0.34462034593960716
+      },
+      "per_client_own": [
+        {
+          "client": 0,
+          "metrics": {
+            "num_queries": 13810,
+            "mrr": 0.2174807311658148,
+            "hits@1": 0.13526430123099203,
+            "hits@3": 0.23830557566980448,
+            "hits@10": 0.38660391020999274,
+            "num_test_triples": 6905
+          }
+        },
+        {
+          "client": 1,
+          "metrics": {
+            "num_queries": 13540,
+            "mrr": 0.1541592900826977,
+            "hits@1": 0.08818316100443131,
+            "hits@3": 0.16610044313146233,
+            "hits@10": 0.27710487444608567,
+            "num_test_triples": 6770
+          }
+        },
+        {
+          "client": 2,
+          "metrics": {
+            "num_queries": 13582,
+            "mrr": 0.2201146370285724,
+            "hits@1": 0.14386688263878664,
+            "hits@3": 0.24053894860845237,
+            "hits@10": 0.3692386982771315,
+            "num_test_triples": 6791
+          }
+        }
+      ],
+      "cumulative_mb_upload": 139.6
+    },
+    {
+      "round": 9,
+      "train_sec": 19.21,
+      "agg_sec": 0.0,
+      "eval_sec": 6.48,
+      "wall_sec": 25.7,
+      "metrics_all": {
+        "num_queries": 40932,
+        "mrr": 0.19605948691329428,
+        "hits@1": 0.12203166226912929,
+        "hits@3": 0.21215674777680055,
+        "hits@10": 0.3438629922798788
+      },
+      "per_client_own": [
+        {
+          "client": 0,
+          "metrics": {
+            "num_queries": 13810,
+            "mrr": 0.21086827636541963,
+            "hits@1": 0.12570601013758145,
+            "hits@3": 0.23113685734974657,
+            "hits@10": 0.3893555394641564,
+            "num_test_triples": 6905
+          }
+        },
+        {
+          "client": 1,
+          "metrics": {
+            "num_queries": 13540,
+            "mrr": 0.15317890527857636,
+            "hits@1": 0.08840472673559822,
+            "hits@3": 0.1655096011816839,
+            "hits@10": 0.2728951255539143,
+            "num_test_triples": 6770
+          }
+        },
+        {
+          "client": 2,
+          "metrics": {
+            "num_queries": 13582,
+            "mrr": 0.22375008649493225,
+            "hits@1": 0.15181858341923132,
+            "hits@3": 0.2393609188632013,
+            "hits@10": 0.36835517596819317,
+            "num_test_triples": 6791
+          }
+        }
+      ],
+      "cumulative_mb_upload": 157.05
+    },
+    {
+      "round": 10,
+      "train_sec": 19.19,
+      "agg_sec": 0.0,
+      "eval_sec": 6.49,
+      "wall_sec": 25.68,
+      "metrics_all": {
+        "num_queries": 40932,
+        "mrr": 0.19776054161636172,
+        "hits@1": 0.12445030782761654,
+        "hits@3": 0.21406234730772988,
+        "hits@10": 0.34300791556728233
+      },
+      "per_client_own": [
+        {
+          "client": 0,
+          "metrics": {
+            "num_queries": 13810,
+            "mrr": 0.21395676355272164,
+            "hits@1": 0.13077480086893556,
+            "hits@3": 0.2332367849384504,
+            "hits@10": 0.3879073135409124,
+            "num_test_triples": 6905
+          }
+        },
+        {
+          "client": 1,
+          "metrics": {
+            "num_queries": 13540,
+            "mrr": 0.15455370245162986,
+            "hits@1": 0.09098966026587887,
+            "hits@3": 0.16528803545051698,
+            "hits@10": 0.271122599704579,
+            "num_test_triples": 6770
+          }
+        },
+        {
+          "client": 2,
+          "metrics": {
+            "num_queries": 13582,
+            "mrr": 0.22436566100768637,
+            "hits@1": 0.15137682226476218,
+            "hits@3": 0.24318951553526727,
+            "hits@10": 0.36901781769989694,
+            "num_test_triples": 6791
+          }
+        }
+      ],
+      "cumulative_mb_upload": 174.5
+    }
+  ],
+  "final": {
+    "metrics_all": {
+      "num_queries": 40932,
+      "mrr": 0.19776054161636172,
+      "hits@1": 0.12445030782761654,
+      "hits@3": 0.21406234730772988,
+      "hits@10": 0.34300791556728233
+    },
+    "per_client_own": [
+      {
+        "client": 0,
+        "metrics": {
+          "num_queries": 13810,
+          "mrr": 0.21395676355272164,
+          "hits@1": 0.13077480086893556,
+          "hits@3": 0.2332367849384504,
+          "hits@10": 0.3879073135409124,
+          "num_test_triples": 6905
+        }
+      },
+      {
+        "client": 1,
+        "metrics": {
+          "num_queries": 13540,
+          "mrr": 0.15455370245162986,
+          "hits@1": 0.09098966026587887,
+          "hits@3": 0.16528803545051698,
+          "hits@10": 0.271122599704579,
+          "num_test_triples": 6770
+        }
+      },
+      {
+        "client": 2,
+        "metrics": {
+          "num_queries": 13582,
+          "mrr": 0.22436566100768637,
+          "hits@1": 0.15137682226476218,
+          "hits@3": 0.24318951553526727,
+          "hits@10": 0.36901781769989694,
+          "num_test_triples": 6791
+        }
+      }
+    ]
+  },
+  "time": {
+    "total_sec": 261.9
+  }
+}

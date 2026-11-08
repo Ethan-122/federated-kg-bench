@@ -1,0 +1,49 @@
+{
+  "config": {
+    "data_dir": "/mnt/d/university/company/HSBC/codecup/kg_bench/data/FB15k-237",
+    "split_file": "/mnt/d/university/company/HSBC/codecup/kg_bench/data/splits/rel_r5_seed42/split.json",
+    "client": 0,
+    "train_file": null,
+    "dim": 100,
+    "epochs": 100,
+    "batch_size": 1024,
+    "eval_batch_size": 256,
+    "lr": 0.001,
+    "margin": 1.0,
+    "neg_k": 1,
+    "seed": 42,
+    "device": "cpu",
+    "out": "/mnt/d/university/company/HSBC/codecup/kg_bench/logs/transe_local_client0_r5_seed42.json"
+  },
+  "split": "rel_r5_seed42",
+  "client": 0,
+  "data": {
+    "num_entities": 14541,
+    "num_relations": 237,
+    "num_train_triples": 55165,
+    "num_test_triples": 20466,
+    "num_queries": 40932
+  },
+  "time": {
+    "train_sec": 46.55,
+    "eval_sec": 4.2,
+    "total_sec": 50.76
+  },
+  "metrics": {
+    "test_all": {
+      "num_queries": 40932,
+      "mrr": 0.043289568933773795,
+      "hits@1": 0.024186455584872472,
+      "hits@3": 0.04558780416300205,
+      "hits@10": 0.08032834945763706
+    },
+    "test_own_subset": {
+      "num_queries": 10044,
+      "mrr": 0.17295696648977896,
+      "hits@1": 0.09757068896853843,
+      "hits@3": 0.18428912783751494,
+      "hits@10": 0.32277976901632816,
+      "num_test_triples": 5022
+    }
+  }
+}

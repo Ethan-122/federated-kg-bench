@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.ipynb_checkpoints/
+
+# 环境
+.venv/
+venv/
+
+# 日志：只忽略普通文本日志；logs/*.json 是实验结果，必须提交
+*.log
+
+# 快速自检产物（正式结果在 bench/logs/*.json）
+bench/logs/quick/
+
+# 系统
+.DS_Store
+Thumbs.db
+
+# 注意：不要忽略 bench/data/ —— 数据与切分需要随仓库提交，clone 后即可运行
