@@ -1,0 +1,82 @@
+[21:47:59] ================================================================================
+[21:47:59] 关系强度敏感性实验（纯合成）
+[21:47:59] python=3.14.3 numpy=2.4.3 xgboost=3.4.1
+[21:47:59] n=20000 seeds=[11, 22, 33] rhos=[0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9] cold_frac=0.4 evaluation=3-fold OOF
+[21:47:59] xgb_params={'n_estimators': 250, 'max_depth': 4, 'learning_rate': 0.05, 'subsample': 0.9, 'colsample_bytree': 0.9, 'min_child_weight': 5, 'reg_lambda': 1.0, 'tree_method': 'hist', 'n_jobs': 8, 'verbosity': 0}
+[21:47:59] ================================================================================
+[21:47:59] 
+---------- seed=11 ----------
+[21:47:59] data: n=20000 positives=686 rate=0.0343 edges_target=30634 deg_mean=3.063 deg_max=12 n_degree1=2741 cold=8000
+[21:47:59] evaluation: 3-fold OOF | main n=20000 pos=686 | cold n=8000 pos=290
+[21:48:12] main A/B OOF fitted in 13.2s | A lift5=3.265 auroc=0.6776 | B lift5=3.061 auroc=0.6813
+[21:48:25] cold A/B OOF fitted in 12.7s | A lift5=1.862 auroc=0.5767 | B lift5=2.207 auroc=0.6062
+[21:48:38] D arm (zero control) fitted in 13.7s | main lift5=3.003 auroc=0.6838 | cold lift5=1.655 auroc=0.5634 | z_corr=+0.006
+[21:48:52]   rho=0.0 | edges=30634 z_corr=+0.004 same_dec=0.104 | main A=3.265 B=3.061 C=3.032 D=3.003 | dCA=-0.233 dCB=-0.029 dDB=-0.058 dCD=+0.029 | cold dCA=-0.483 dCB=-0.828 | C_fit=6.8s total=13.9s
+[21:49:09]   rho=0.1 | edges=30634 z_corr=+0.052 same_dec=0.108 | main A=3.265 B=3.061 C=3.090 D=3.003 | dCA=-0.175 dCB=+0.029 dDB=-0.058 dCD=+0.087 | cold dCA=-0.069 dCB=-0.414 | C_fit=8.3s total=16.4s
+[21:49:25]   rho=0.2 | edges=30634 z_corr=+0.103 same_dec=0.118 | main A=3.265 B=3.061 C=3.032 D=3.003 | dCA=-0.233 dCB=-0.029 dDB=-0.058 dCD=+0.029 | cold dCA=+0.138 dCB=-0.207 | C_fit=8.3s total=16.6s
+[21:49:42]   rho=0.3 | edges=30634 z_corr=+0.209 same_dec=0.136 | main A=3.265 B=3.061 C=3.324 D=3.003 | dCA=+0.058 dCB=+0.262 dDB=-0.058 dCD=+0.321 | cold dCA=+0.000 dCB=-0.345 | C_fit=8.3s total=16.6s
+[21:49:58]   rho=0.4 | edges=30634 z_corr=+0.312 same_dec=0.157 | main A=3.265 B=3.061 C=3.644 D=3.003 | dCA=+0.379 dCB=+0.583 dDB=-0.058 dCD=+0.641 | cold dCA=+0.414 dCB=+0.069 | C_fit=8.2s total=16.1s
+[21:50:15]   rho=0.5 | edges=30634 z_corr=+0.483 same_dec=0.183 | main A=3.265 B=3.061 C=3.294 D=3.003 | dCA=+0.029 dCB=+0.233 dDB=-0.058 dCD=+0.292 | cold dCA=-0.207 dCB=-0.552 | C_fit=8.2s total=16.4s
+[21:50:31]   rho=0.6 | edges=30634 z_corr=+0.668 same_dec=0.226 | main A=3.265 B=3.061 C=3.178 D=3.003 | dCA=-0.087 dCB=+0.117 dDB=-0.058 dCD=+0.175 | cold dCA=+0.690 dCB=+0.345 | C_fit=8.3s total=16.6s
+[21:50:47]   rho=0.7 | edges=30634 z_corr=+0.810 same_dec=0.296 | main A=3.265 B=3.061 C=3.353 D=3.003 | dCA=+0.087 dCB=+0.292 dDB=-0.058 dCD=+0.350 | cold dCA=+0.759 dCB=+0.414 | C_fit=8.0s total=16.3s
+[21:51:03]   rho=0.8 | edges=30634 z_corr=+0.906 same_dec=0.414 | main A=3.265 B=3.061 C=3.411 D=3.003 | dCA=+0.146 dCB=+0.350 dDB=-0.058 dCD=+0.408 | cold dCA=+0.207 dCB=-0.138 | C_fit=8.0s total=16.0s
+[21:51:19]   rho=0.9 | edges=30634 z_corr=+0.966 same_dec=0.668 | main A=3.265 B=3.061 C=3.586 D=3.003 | dCA=+0.321 dCB=+0.525 dDB=-0.058 dCD=+0.583 | cold dCA=+0.897 dCB=+0.552 | C_fit=8.0s total=16.0s
+[21:51:19] seed=11 done in 200.6s cumulative
+[21:51:19] 
+---------- seed=22 ----------
+[21:51:19] data: n=20000 positives=730 rate=0.0365 edges_target=30537 deg_mean=3.054 deg_max=11 n_degree1=2760 cold=8000
+[21:51:19] evaluation: 3-fold OOF | main n=20000 pos=730 | cold n=8000 pos=294
+[21:51:35] main A/B OOF fitted in 16.0s | A lift5=3.562 auroc=0.7146 | B lift5=3.507 auroc=0.7129
+[21:51:51] cold A/B OOF fitted in 15.6s | A lift5=1.973 auroc=0.5685 | B lift5=1.429 auroc=0.6026
+[21:52:08] D arm (zero control) fitted in 16.8s | main lift5=3.233 auroc=0.7095 | cold lift5=1.905 auroc=0.5546 | z_corr=-0.001
+[21:52:24]   rho=0.0 | edges=30537 z_corr=-0.002 same_dec=0.101 | main A=3.562 B=3.507 C=3.370 D=3.233 | dCA=-0.192 dCB=-0.137 dDB=-0.274 dCD=+0.137 | cold dCA=-0.340 dCB=+0.204 | C_fit=7.9s total=16.4s
+[21:52:41]   rho=0.1 | edges=30537 z_corr=+0.053 same_dec=0.107 | main A=3.562 B=3.507 C=3.397 D=3.233 | dCA=-0.164 dCB=-0.110 dDB=-0.274 dCD=+0.164 | cold dCA=-0.204 dCB=+0.340 | C_fit=8.4s total=16.6s
+[21:52:58]   rho=0.2 | edges=30537 z_corr=+0.116 same_dec=0.122 | main A=3.562 B=3.507 C=3.342 D=3.233 | dCA=-0.219 dCB=-0.164 dDB=-0.274 dCD=+0.110 | cold dCA=-0.340 dCB=+0.204 | C_fit=8.3s total=16.7s
+[21:53:14]   rho=0.3 | edges=30537 z_corr=+0.205 same_dec=0.138 | main A=3.562 B=3.507 C=3.507 D=3.233 | dCA=-0.055 dCB=+0.000 dDB=-0.274 dCD=+0.274 | cold dCA=-0.748 dCB=-0.204 | C_fit=8.2s total=16.6s
+[21:53:31]   rho=0.4 | edges=30537 z_corr=+0.323 same_dec=0.159 | main A=3.562 B=3.507 C=3.205 D=3.233 | dCA=-0.356 dCB=-0.301 dDB=-0.274 dCD=-0.027 | cold dCA=-0.136 dCB=+0.408 | C_fit=8.3s total=16.5s
+[21:53:47]   rho=0.5 | edges=30537 z_corr=+0.482 same_dec=0.183 | main A=3.562 B=3.507 C=3.589 D=3.233 | dCA=+0.027 dCB=+0.082 dDB=-0.274 dCD=+0.356 | cold dCA=+0.748 dCB=+1.293 | C_fit=8.1s total=16.1s
+[21:54:03]   rho=0.6 | edges=30537 z_corr=+0.669 same_dec=0.227 | main A=3.562 B=3.507 C=3.726 D=3.233 | dCA=+0.164 dCB=+0.219 dDB=-0.274 dCD=+0.493 | cold dCA=+0.544 dCB=+1.088 | C_fit=8.5s total=16.4s
+[21:54:20]   rho=0.7 | edges=30537 z_corr=+0.807 same_dec=0.292 | main A=3.562 B=3.507 C=3.507 D=3.233 | dCA=-0.055 dCB=+0.000 dDB=-0.274 dCD=+0.274 | cold dCA=+0.204 dCB=+0.748 | C_fit=8.3s total=16.5s
+[21:54:36]   rho=0.8 | edges=30537 z_corr=+0.906 same_dec=0.412 | main A=3.562 B=3.507 C=3.562 D=3.233 | dCA=+0.000 dCB=+0.055 dDB=-0.274 dCD=+0.329 | cold dCA=+0.952 dCB=+1.497 | C_fit=8.4s total=16.6s
+[21:54:53]   rho=0.9 | edges=30537 z_corr=+0.967 same_dec=0.667 | main A=3.562 B=3.507 C=3.699 D=3.233 | dCA=+0.137 dCB=+0.192 dDB=-0.274 dCD=+0.466 | cold dCA=+1.293 dCB=+1.837 | C_fit=8.2s total=16.5s
+[21:54:53] seed=22 done in 414.1s cumulative
+[21:54:53] 
+---------- seed=33 ----------
+[21:54:53] data: n=20000 positives=665 rate=0.0333 edges_target=30460 deg_mean=3.046 deg_max=11 n_degree1=2798 cold=8000
+[21:54:53] evaluation: 3-fold OOF | main n=20000 pos=665 | cold n=8000 pos=275
+[21:55:09] main A/B OOF fitted in 16.1s | A lift5=2.947 auroc=0.7082 | B lift5=3.008 auroc=0.7091
+[21:55:24] cold A/B OOF fitted in 15.4s | A lift5=1.164 auroc=0.5029 | B lift5=1.164 auroc=0.5142
+[21:55:41] D arm (zero control) fitted in 16.2s | main lift5=3.308 auroc=0.7187 | cold lift5=0.582 auroc=0.4845 | z_corr=+0.008
+[21:55:55]   rho=0.0 | edges=30460 z_corr=-0.001 same_dec=0.101 | main A=2.947 B=3.008 C=2.977 D=3.308 | dCA=+0.030 dCB=-0.030 dDB=+0.301 dCD=-0.331 | cold dCA=-0.145 dCB=-0.145 | C_fit=6.9s total=14.2s
+[21:56:11]   rho=0.1 | edges=30460 z_corr=+0.044 same_dec=0.109 | main A=2.947 B=3.008 C=2.887 D=3.308 | dCA=-0.060 dCB=-0.120 dDB=+0.301 dCD=-0.421 | cold dCA=+0.291 dCB=+0.291 | C_fit=8.1s total=15.8s
+[21:56:27]   rho=0.2 | edges=30460 z_corr=+0.118 same_dec=0.121 | main A=2.947 B=3.008 C=3.338 D=3.308 | dCA=+0.391 dCB=+0.331 dDB=+0.301 dCD=+0.030 | cold dCA=-0.145 dCB=-0.145 | C_fit=8.1s total=16.0s
+[21:56:41]   rho=0.3 | edges=30460 z_corr=+0.204 same_dec=0.136 | main A=2.947 B=3.008 C=3.038 D=3.308 | dCA=+0.090 dCB=+0.030 dDB=+0.301 dCD=-0.271 | cold dCA=+0.000 dCB=+0.000 | C_fit=6.9s total=14.4s
+[21:56:57]   rho=0.4 | edges=30460 z_corr=+0.319 same_dec=0.158 | main A=2.947 B=3.008 C=2.857 D=3.308 | dCA=-0.090 dCB=-0.150 dDB=+0.301 dCD=-0.451 | cold dCA=+0.364 dCB=+0.364 | C_fit=8.2s total=16.1s
+[21:57:12]   rho=0.5 | edges=30460 z_corr=+0.477 same_dec=0.183 | main A=2.947 B=3.008 C=3.038 D=3.308 | dCA=+0.090 dCB=+0.030 dDB=+0.301 dCD=-0.271 | cold dCA=+0.291 dCB=+0.291 | C_fit=7.7s total=15.2s
+[21:57:29]   rho=0.6 | edges=30460 z_corr=+0.665 same_dec=0.227 | main A=2.947 B=3.008 C=3.398 D=3.308 | dCA=+0.451 dCB=+0.391 dDB=+0.301 dCD=+0.090 | cold dCA=+0.727 dCB=+0.727 | C_fit=8.4s total=16.2s
+[21:57:44]   rho=0.7 | edges=30460 z_corr=+0.808 same_dec=0.294 | main A=2.947 B=3.008 C=2.977 D=3.308 | dCA=+0.030 dCB=-0.030 dDB=+0.301 dCD=-0.331 | cold dCA=+0.800 dCB=+0.800 | C_fit=7.6s total=15.2s
+[21:58:00]   rho=0.8 | edges=30460 z_corr=+0.902 same_dec=0.415 | main A=2.947 B=3.008 C=3.820 D=3.308 | dCA=+0.872 dCB=+0.812 dDB=+0.301 dCD=+0.511 | cold dCA=+1.164 dCB=+1.164 | C_fit=7.9s total=16.3s
+[21:58:17]   rho=0.9 | edges=30460 z_corr=+0.966 same_dec=0.672 | main A=2.947 B=3.008 C=3.459 D=3.308 | dCA=+0.511 dCB=+0.451 dDB=+0.301 dCD=+0.150 | cold dCA=+2.327 dCB=+2.327 | C_fit=8.2s total=17.2s
+[21:58:17] seed=33 done in 618.6s cumulative
+[21:58:17] 
+聚合结果 ...
+[21:58:18] 
+结果已写入：
+  D:\university\company\HSBC\codecup\KG\relation_sensitivity\results\results.json
+  D:\university\company\HSBC\codecup\KG\relation_sensitivity\results\per_seed_metrics.csv
+  D:\university\company\HSBC\codecup\KG\relation_sensitivity\results\per_seed_deltas.csv
+  D:\university\company\HSBC\codecup\KG\relation_sensitivity\results\tables.md
+  D:\university\company\HSBC\codecup\KG\relation_sensitivity\results\curve_dlift5.png
+[21:58:18] 总耗时 619.0s
+[21:58:18] 
+关键数字：
+[21:58:18] [main] rho* C-A=0.23959146077156507 C-B=0.15938487177573815 C-D=0.15005720966097047
+[21:58:18]   rho=0.0: dCA_l5=-0.132 dCB_l5=-0.065 dDB_l5=-0.011 dCD_l5=-0.055
+[21:58:18]   rho=0.3: dCA_l5=+0.031 dCB_l5=+0.097 dDB_l5=-0.011 dCD_l5=+0.108
+[21:58:18]   rho=0.6: dCA_l5=+0.176 dCB_l5=+0.242 dDB_l5=-0.011 dCD_l5=+0.253
+[21:58:18]   rho=0.9: dCA_l5=+0.323 dCB_l5=+0.389 dDB_l5=-0.011 dCD_l5=+0.400
+[21:58:18] [cold] rho* C-A=0.0981888319955715 C-B=0.07797104207030169 C-D=0.011316772765015224
+[21:58:18]   rho=0.0: dCA_l5=-0.323 dCB_l5=-0.256 dDB_l5=-0.219 dCD_l5=-0.037
+[21:58:18]   rho=0.3: dCA_l5=-0.249 dCB_l5=-0.183 dDB_l5=-0.219 dCD_l5=+0.036
+[21:58:18]   rho=0.6: dCA_l5=+0.654 dCB_l5=+0.720 dDB_l5=-0.219 dCD_l5=+0.939
+[21:58:18]   rho=0.9: dCA_l5=+1.505 dCB_l5=+1.572 dDB_l5=-0.219 dCD_l5=+1.791

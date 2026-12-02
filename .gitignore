@@ -10,6 +10,8 @@ venv/
 
 # 日志：只忽略普通文本日志；logs/*.json 是实验结果，必须提交
 *.log
+# experiments/ 下归档的实验日志需要随仓库提交
+!experiments/**/*.log
 
 # 快速自检产物（正式结果在 bench/logs/*.json）
 bench/logs/quick/
