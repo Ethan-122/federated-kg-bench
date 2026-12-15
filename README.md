@@ -16,8 +16,8 @@
   评估口径、合成数据、工作台）。
 - `experiments/`：6 个实验，每个目录一份 README（问题 / 方法 / 复现命令 / 结果表）、
   配置与 `results/`。
-- `docs/`：架构、方法（防泄漏 / 零对照 / 选 k）、数据要求、结果总览；
-  调研类文档降权到 [docs/research/](docs/research/)。
+- `docs/`：架构、方法（防泄漏 / 零对照 / 选 k）、数据要求、结果总览、环境与版本；
+  变更记录见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 架构
 
@@ -124,6 +124,10 @@ python -m fkgb.workbench --open
 ```
 federated-kg-bench/
 ├── pyproject.toml
+├── constraints.txt            # 跑出结果的依赖版本
+├── CHANGELOG.md               # 变更记录
+├── LICENSE                    # Apache-2.0
+├── .github/workflows/ci.yml   # pytest + 打包冒烟
 ├── src/fkgb/                  # 可安装包
 │   ├── data/                  # FB15k-237 下载校验、联邦切分
 │   ├── kge/                   # TransE、FedE 聚合
@@ -142,8 +146,8 @@ federated-kg-bench/
 │   ├── real_anchor/               # Berka 真实共同账户
 │   └── sparse_splice/             # Pokec + Santander 拼接
 ├── docs/
-│   ├── architecture.md  methods.md  data.md  results.md
-│   └── research/        # 调研资料（降权，不作为主体）
+│   ├── architecture.md  methods.md  data.md  results.md  environment.md
+│   └── ../CHANGELOG.md   # 版本与变更记录
 └── tests/
 ```
 
@@ -177,9 +181,33 @@ federated-kg-bench/
   仓库也不分发，重构后未重跑，其数字仅来自旧的 `logs/*.json`。
 - **Berka 数字依赖 sklearn 版本**：重跑（sklearn 1.9.1）与仓库内旧结果有 216/656 个数值不同，
   但"原始脚本 + 同一补丁"与重构后脚本逐项对比差异为 0，说明差异来自 sklearn 版本而非重构；
-  结论方向不变。详见 `experiments/real_anchor/results/repro_check.md`。
-- 调研结论与早期口径记录在 `docs/research/`，与当前实现可能不同步，以代码与
-  `docs/methods.md` 为准。
+  结论方向不变。详见 `experiments/real_anchor/results/repro_check.md` 与
+  [docs/environment.md](docs/environment.md)。
+
+## 环境与版本
+
+实际跑出结果的版本组合（Windows 11 / CPython 3.14.3）见 [docs/environment.md](docs/environment.md)，
+`pip` 复现请用 [constraints.txt](constraints.txt)：
+
+```bash
+pip install -e ".[all]" -c constraints.txt
+```
+
+数字对 sklearn / xgboost 版本敏感：Berka 重跑在 sklearn 1.9.1 上 AUROC 由 0.9157 变为 0.9167
+（同代码同数据，仅版本不同），因此对照旧结果前先核对版本表。
+
+## 持续集成
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) 在 Python 3.10 / 3.12 上跑两组任务：
+
+| Job | 内容 | 覆盖范围 |
+|---|---|---|
+| `test` | `pytest --ignore=tests/test_federated.py` | 路径搜索、Lift、时间切分、联邦切分（纯 CPU、零数据） |
+| `test`（第 2 步） | `pytest tests/test_federated.py` | 联邦聚合（先装 CPU 版 torch；装不上则整步跳过，不判失败） |
+| `package` | `python -m build --wheel` → 装 wheel → `import fkgb` / `fkgb --help` | 打包与 CLI 冒烟 |
+
+**CI 不覆盖**：需要真实数据集的实验（FB15k-237 训练、Berka 重跑、Pokec 拼接、DGraphFin）
+与工作台的 HTTP 交互。这些以本地 `run_all.sh` / `run_all.ps1` 与各实验 README 为准。
 
 ## 引用
 
