@@ -373,9 +373,12 @@ def oof_predict(X, y, seed):
     p = np.zeros(len(y), dtype=float)
     Xv = X.values if hasattr(X, "values") else X
     for tr, te in skf.split(Xv, y):
+        # 全缺失列（如 B3 臂里 100% 缺失的邻居坏账）在 sklearn>=1.6 的分箱里会直接报错，
+        # 这些列本身没有信息量，按训练折丢弃即可，不影响其余列的分箱。
+        keep = ~np.isnan(Xv[tr]).all(axis=0)
         m = make_model(seed)
-        m.fit(Xv[tr], y[tr])
-        p[te] = m.predict_proba(Xv[te])[:, 1]
+        m.fit(Xv[tr][:, keep], y[tr])
+        p[te] = m.predict_proba(Xv[te][:, keep])[:, 1]
     return p
 
 

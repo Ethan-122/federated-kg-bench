@@ -57,3 +57,18 @@ docs/               Berka 官方说明 PDF
 report.md           完整报告
 config.json         参数与数据校验信息
 ```
+
+## 复现状态（2026-12-15）
+
+- 用真实 Berka 数据全量重跑通过（10 次重复 5 折 + 2000 bootstrap + 1000 次保度重连）。
+- 与仓库内旧 `results.json` 相比 216/656 个数值不同，原因是 **sklearn 版本**（旧环境未记录版本，
+  重跑为 1.9.1）；用"原始脚本 + 同一补丁"对照，与重构后脚本差异为 **0**。
+- 顺带修掉一个既有崩溃：B3 臂的邻居坏账字段 100% 缺失，sklearn ≥1.6 会对全 NaN 列抛
+  `ValueError: window shape cannot be larger than input array shape`，现在按训练折丢弃全缺失列。
+- 旧数字见 `results/results.json`，重跑见 `results/results_rerun_sklearn191.json`，
+  逐项对照与归因见 `results/repro_check.md`。
+
+## 依赖
+
+`numpy pandas scikit-learn scipy`（`pip install -e ".[scipy]"`）。数据放 `data/berka/`，
+或用 `--data-dir` 指向解压后的 8 张 `.asc`；`config.json` 里有行数与 sha256。
