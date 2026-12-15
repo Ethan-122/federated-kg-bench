@@ -92,6 +92,33 @@ N 扫描（seed=42）：
 
 来源：[`docs/research/阶段小结.md`](research/阶段小结.md)。
 
+## 8. 复现校验（2026-12-15，本机重跑）
+
+重构后逐项重跑并比对旧产物。判定标准：数值字段逐个对比（浮点容差 1e-9），只有
+`runtime_seconds` 允许变（受并发/机器影响）。
+
+| 实验 | 重跑范围 | 结果 | 说明 |
+|---|---|---|---|
+| real_anchor（Berka） | 全量（10 重复 × 5 折 + 2000 bootstrap + 1000 次零对照） | **216/656 个数字变化**，结论不变 | 见下节归因；旧 `results.json` 保留，重跑另存 `results_rerun_sklearn191.json` |
+| potential_customer（多跳） | 全量（3 seed × 7 ρ，n=20000） | **4904 个数值全部一致** | 唯一差异是 `runtime_seconds`（120.7→235.2，与其它任务并发所致）与新增字段 `meta.holdings_mode` |
+| relation_sensitivity | 全量（3 seed × 10 ρ × 2 队列 × 3 折） | **6519 个数值全部一致** | 仅 `runtime_seconds`（618.6→635.8） |
+| sparse_splice（Pokec） | 核心一档：`03_eval.py`（3 seed × 2 版本 × 2 段） | **87 个数值一致**，`select_verify.csv` 逐字节一致 | 仅 `runtime_seconds`（93.8→153.1）；`01_graph.py` / `02_splice.py` 未重跑（需 542 MB Pokec 原始边与画像） |
+| relation_lift_exp（DGraphFin） | **未重跑** | **无法验证** | 本机没有 `dgraph.npz`（769 MB），仓库也不分发该文件 |
+
+### Berka 的 216 个差异来自 sklearn 版本，不是重构
+
+- **重构前后完全一致**：拿原始脚本（`KG/real_anchor/run_experiment.py`）加上同一处补丁重跑，与重构后
+  脚本对比 656 个数值字段，**差异为 0**。
+- **对本机复现不出来**：连不含任何缺失列的 A 臂都从 AUROC 0.9157 变成 0.9167（Lift@5% 与
+  `pos_in_top_5%` 不变），说明是 `HistGradientBoostingClassifier` 跨版本实现漂移
+  （旧环境未记录版本，本机 1.9.1）。
+- **B3 臂在旧环境以外根本跑不起来**：邻居坏账字段 100% 缺失 → 全 NaN 列 → sklearn ≥1.6 的分箱抛
+  `ValueError: window shape cannot be larger than input array shape`。原始脚本在本机同样报此错，
+  属于既有问题；本仓库在 `oof_predict` 里按训练折丢弃全缺失列后恢复可跑。
+- **结论方向不变**：A→B1 的 +0.013 增量、B1=B2=B3 的"邻居内容零增益"、零对照几乎不动，新旧两版一致。
+
+细节见 [`experiments/real_anchor/results/repro_check.md`](../experiments/real_anchor/results/repro_check.md)。
+
 ## 数字与产物对照
 
 | 结论 | 产物 |

@@ -70,3 +70,9 @@ config.json 参数快照
 ```
 
 数据（Pokec / Berka / Santander 拼接产物，合计约 555 MB）不入库，由上述脚本现场生成。
+
+## 复现状态（2026-12-15）
+
+- `03_eval.py` 用本机 Pokec 拼接产物（`data/engine/` 已存在）重跑核心一档：87 个数值与旧
+  `eval_results.json` 完全一致，`select_verify.csv` 逐字节一致，仅 `runtime_seconds` 变化。
+- `01_graph.py` / `02_splice.py` 未重跑（要读 542 MB Pokec 原始边与画像，产物未入库）。

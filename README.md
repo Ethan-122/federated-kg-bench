@@ -73,6 +73,12 @@ bash experiments/fb15k237_vertical_fede/run_all.sh --quick
 bash experiments/fb15k237_vertical_fede/run_all.sh
 ```
 
+Windows 下用等价入口（参数完全相同，实测通过）：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File experiments\fb15k237_vertical_fede\run_all.ps1 --quick
+```
+
 数据在首次运行时下载并按 sha256 校验（见 `experiments/fb15k237_vertical_fede/data/README.md`）。
 
 ### 2) 多跳挖掘 + 工作台
@@ -167,6 +173,11 @@ federated-kg-bench/
   （`make-splits --mode entity` 只生成切分）。
 - **统计强度有限**：多 seed 只覆盖 R3（n=3）；敏感性分析为纯合成；Berka 样本 1,738 人 /
   869 对只能检出大效应。
+- **一个实验无法验证**：DGraphFin（`relation_lift_exp`）需要 769 MB `dgraph.npz`，本机没有、
+  仓库也不分发，重构后未重跑，其数字仅来自旧的 `logs/*.json`。
+- **Berka 数字依赖 sklearn 版本**：重跑（sklearn 1.9.1）与仓库内旧结果有 216/656 个数值不同，
+  但"原始脚本 + 同一补丁"与重构后脚本逐项对比差异为 0，说明差异来自 sklearn 版本而非重构；
+  结论方向不变。详见 `experiments/real_anchor/results/repro_check.md`。
 - 调研结论与早期口径记录在 `docs/research/`，与当前实现可能不同步，以代码与
   `docs/methods.md` 为准。
 
@@ -176,4 +187,9 @@ federated-kg-bench/
   （FB15k-237）；建议一并引用 Toutanova et al., 2015。
 - DGraphFin、Berka PKDD'99、SNAP soc-pokec 的出处见 [docs/data.md](docs/data.md)。
 
-本仓库尚未添加 `LICENSE` 文件，代码许可待仓库所有者确认。
+## 许可
+
+本仓库代码以 **Apache License 2.0** 发布，全文见 [LICENSE](LICENSE)，版权行 `Copyright 2026 Ethan-122`。
+
+数据集不随仓库分发，各自遵循上游许可（FB15k-237 / DGraphFin / Berka PKDD'99 / SNAP soc-pokec），
+商用前请自行核对 [docs/data.md](docs/data.md) 中列出的来源与条款。

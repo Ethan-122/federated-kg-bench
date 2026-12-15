@@ -62,3 +62,8 @@ logs/               result.json / decompose.json / run.log / decompose.log
 report.md           完整报告
 config.json         参数快照
 ```
+
+## 复现状态（2026-12-15）
+
+- **无法验证**：本机没有 `dgraph.npz`（769 MB），仓库也不分发；`logs/*.json` 是历史产物，
+  重构后没有再跑过。复现时按 `report.md` 的下载说明取数据后执行本目录脚本。
