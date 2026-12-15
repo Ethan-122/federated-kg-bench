@@ -3,21 +3,32 @@ __pycache__/
 *.py[cod]
 *.pyo
 .ipynb_checkpoints/
+*.egg-info/
+build/
+dist/
 
 # 环境
 .venv/
 venv/
 
-# 日志：只忽略普通文本日志；logs/*.json 是实验结果，必须提交
+# 日志（保留各实验归档的实验日志）
 *.log
-# experiments/ 下归档的实验日志需要随仓库提交
 !experiments/**/*.log
 
-# 快速自检产物（正式结果在 bench/logs/*.json）
-bench/logs/quick/
+# 数据与生成物：一律不入库，只保留下载/生成脚本与校验信息
+experiments/*/data/
+experiments/*/out/
+experiments/*/tmp/
+/data/
+*.npz
+*.part
+
+# 测试缓存
+.pytest_cache/
+
+# 快速自检产物（正式结果在 experiments/*/results/）
+experiments/*/results/logs/quick/
 
 # 系统
 .DS_Store
 Thumbs.db
-
-# 注意：不要忽略 bench/data/ —— 数据与切分需要随仓库提交，clone 后即可运行

@@ -1,0 +1,1403 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>潜在客户挖掘工作台 · 本地版</title>
+<style>
+  :root{
+    --bg:#f5f7fb; --card:#ffffff; --ink:#1f2937; --muted:#64748b; --line:#e2e8f0;
+    --blue:#2563eb; --green:#059669; --amber:#d97706; --red:#dc2626; --violet:#7c3aed;
+    --path:#f59e0b; --soft:#f8fafc;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--ink); line-height:1.65;
+    font-family:"Microsoft YaHei","PingFang SC","Hiragino Sans GB","Noto Sans SC",sans-serif;
+  }
+  .wrap{max-width:1360px;margin:0 auto;padding:24px 20px 48px}
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:16px;
+    box-shadow:0 8px 24px rgba(15,23,42,.05);margin-top:16px;
+  }
+  header.top{
+    background:linear-gradient(135deg,#ffffff 0%,#fbfdff 60%,#f4f8ff 100%);
+    border:1px solid var(--line);border-radius:16px;padding:24px 28px;
+    box-shadow:0 8px 24px rgba(15,23,42,.05);
+  }
+  header.top h1{margin:0 0 6px;font-size:25px;letter-spacing:.4px}
+  header.top .lead{margin:0;color:var(--muted);font-size:14px}
+  header.top .lead b{color:#b45309}
+  .badges{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+  .badge{
+    display:inline-flex;align-items:center;gap:6px;padding:3px 11px;border-radius:999px;
+    font-size:12px;background:var(--soft);border:1px solid var(--line);color:#334155;
+  }
+  .badge i{width:8px;height:8px;border-radius:50%;background:var(--c,var(--blue));display:inline-block}
+  .badge.green{background:#ecfdf5;border-color:#a7f3d0;color:#047857}
+  .badge.amber{background:#fffbeb;border-color:#fde68a;color:#92400e}
+  .badge.red{background:#fef2f2;border-color:#fecaca;color:#b91c1c}
+
+  .modes{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+  .mode{
+    border:1px solid var(--line);background:#fff;border-radius:12px;padding:10px 16px;
+    cursor:pointer;font-size:14px;font-weight:700;color:#334155;display:flex;align-items:center;gap:8px;
+    transition:.15s ease;
+  }
+  .mode.active{border-color:var(--blue);background:#eff6ff;color:#1d4ed8;box-shadow:0 0 0 3px rgba(37,99,235,.08)}
+  .mode.disabled{color:#94a3b8;background:#f8fafc;cursor:not-allowed}
+  .mode .mini{font-size:11px;font-weight:400;color:var(--muted)}
+  .mode .tag{font-size:11px;padding:1px 7px;border-radius:999px;background:#fef2f2;color:#b91c1c;border:1px solid #fecaca}
+
+  .section{padding:20px 22px 22px}
+  .section-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap}
+  .section-title{display:flex;align-items:center;gap:10px}
+  .step{
+    width:26px;height:26px;border-radius:50%;background:#eff6ff;color:#1d4ed8;
+    display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;
+  }
+  .section-title h2{margin:0;font-size:19px}
+  .section-title p{margin:2px 0 0;color:var(--muted);font-size:13px}
+  .section-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+
+  button,.btn{
+    border:1px solid var(--line);background:#fff;color:#334155;border-radius:10px;
+    padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;
+    transition:.15s ease;text-decoration:none;display:inline-flex;align-items:center;gap:6px;
+  }
+  button:hover,.btn:hover{border-color:#cbd5e1;background:#f8fafc}
+  button.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+  button.primary:hover{background:#1d4ed8;border-color:#1d4ed8}
+  button.green{background:var(--green);border-color:var(--green);color:#fff}
+  button.green:hover{background:#047857;border-color:#047857}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button:disabled:hover{background:#fff;border-color:var(--line)}
+
+  .slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:16px}
+  .slot{
+    border:1.5px dashed #cbd5e1;border-radius:14px;padding:14px;background:#fbfdff;
+    transition:.15s ease;min-width:0;
+  }
+  .slot.dragover{border-color:var(--blue);background:#eff6ff;box-shadow:0 0 0 3px rgba(37,99,235,.08)}
+  .slot.loaded{border-style:solid;border-color:#bbf7d0;background:#f7fffb}
+  .slot-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .slot-head b{font-size:14px}
+  .slot-status{font-size:11px;padding:2px 8px;border-radius:999px;background:#f1f5f9;color:#64748b;border:1px solid var(--line)}
+  .slot.loaded .slot-status{background:#ecfdf5;color:#047857;border-color:#a7f3d0}
+  .drop{
+    margin-top:10px;border-radius:10px;padding:14px 10px;text-align:center;cursor:pointer;
+    background:#fff;border:1px solid var(--line);
+  }
+  .drop:hover{border-color:#93c5fd;background:#f8fbff}
+  .drop .big{font-size:14px;font-weight:700;color:#334155}
+  .drop .small{font-size:12px;color:var(--muted);margin-top:3px}
+  .drop input{display:none}
+  .filemeta{margin-top:10px;font-size:12px;color:var(--muted);line-height:1.6;word-break:break-all}
+  .filemeta b{color:#334155}
+  .mapping{margin-top:10px;display:grid;gap:6px}
+  .map-row{display:grid;grid-template-columns:86px minmax(0,1fr);align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+  .map-row select{
+    width:100%;min-width:0;border:1px solid var(--line);border-radius:8px;padding:5px 7px;
+    font-family:inherit;font-size:12px;background:#fff;color:#334155;
+  }
+  .map-row select:focus{outline:none;border-color:#93c5fd;box-shadow:0 0 0 3px rgba(59,130,246,.1)}
+
+  .controls{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-top:18px;
+    padding-top:16px;border-top:1px dashed #e2e8f0}
+  .field{display:grid;gap:5px}
+  .field label{font-size:12px;color:var(--muted)}
+  .field select,.field input[type=text]{
+    border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;
+    font-family:inherit;background:#fff;color:#334155;min-width:190px;
+  }
+  .field select:focus,.field input[type=text]:focus{outline:none;border-color:#93c5fd;box-shadow:0 0 0 3px rgba(59,130,246,.1)}
+  .demo-tier{display:flex;align-items:center;gap:8px}
+  .demo-tier label{font-size:12px;color:var(--muted)}
+  .demo-tier select{
+    border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;
+    font-family:inherit;background:#fff;color:#334155;
+  }
+  .demo-tier select:focus{outline:none;border-color:#93c5fd;box-shadow:0 0 0 3px rgba(59,130,246,.1)}
+  .hint{font-size:12px;color:var(--muted);margin:10px 0 0}
+  .hint b{color:#b45309}
+
+  .checks{display:grid;gap:8px;margin-top:14px}
+  .check{display:flex;gap:10px;align-items:flex-start;padding:9px 12px;border-radius:10px;
+    border:1px solid var(--line);background:#fff;font-size:13px}
+  .check .dot{width:8px;height:8px;border-radius:50%;margin-top:7px;flex:0 0 auto;background:#94a3b8}
+  .check.ok{background:#f7fffb;border-color:#d1fae5}
+  .check.ok .dot{background:var(--green)}
+  .check.warn{background:#fffbeb;border-color:#fde68a}
+  .check.warn .dot{background:var(--amber)}
+  .check.error{background:#fef2f2;border-color:#fecaca}
+  .check.error .dot{background:var(--red)}
+  .check b{font-weight:700}
+  .check span{color:var(--muted)}
+
+  .stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:14px}
+  .stat{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-width:0}
+  .stat .k{font-size:11px;color:var(--muted)}
+  .stat .v{font-size:18px;font-weight:800;letter-spacing:.2px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .stat .v small{font-size:11px;font-weight:400;color:var(--muted)}
+
+  .summary{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+  .pill{padding:6px 11px;border-radius:999px;background:var(--soft);border:1px solid var(--line);font-size:12px;color:#475569}
+  .pill b{color:#0f172a}
+
+  .table-tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-top:14px}
+  .table-tools .left{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .table-wrap{overflow:auto;max-height:560px;border:1px solid var(--line);border-radius:12px;margin-top:10px}
+  table.rank{width:100%;border-collapse:collapse;font-size:13px;min-width:620px}
+  table.rank thead th{
+    position:sticky;top:0;z-index:1;background:#f8fafc;color:#475569;text-align:left;
+    padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap;font-weight:700;
+  }
+  table.rank thead th.sortable{cursor:pointer;user-select:none}
+  table.rank thead th.sortable:hover{color:var(--blue)}
+  table.rank tbody td{padding:9px 12px;border-bottom:1px solid #f1f5f9}
+  table.rank tbody tr{cursor:pointer}
+  table.rank tbody tr:hover{background:#f8fbff}
+  table.rank td.num{font-variant-numeric:tabular-nums;font-weight:700}
+  .scorebar{display:flex;align-items:center;gap:8px;min-width:150px}
+  .scorebar .bar{flex:1;height:6px;border-radius:999px;background:#eef2f7;overflow:hidden}
+  .scorebar .bar i{display:block;height:100%;background:linear-gradient(90deg,#60a5fa,#2563eb);border-radius:999px}
+  .path-preview{font-size:11px;color:var(--muted);max-width:380px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+  .muted{color:var(--muted)}
+  .empty{padding:22px;text-align:center;color:var(--muted);font-size:13px}
+
+  .preview{margin-top:14px;padding:11px 13px;border-radius:10px;font-size:13px;
+    background:#fffbeb;border:1px solid #fde68a;color:#92400e}
+  .preview.ok{background:#f0fdf4;border-color:#bbf7d0;color:#047857}
+  .preview.bad{background:#fef2f2;border-color:#fecaca;color:#b91c1c}
+  .split-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:14px}
+  .split-grid .stat .v{font-size:16px}
+  .split-text{margin-top:12px;padding:12px 14px;border-radius:10px;background:#f8fafc;
+    border-left:3px solid var(--amber);font-size:13px;color:#475569}
+  .split-text b{color:#92400e}
+  .notes{margin:12px 0 0;padding-left:18px;color:var(--muted);font-size:12px}
+  .notes li{margin:4px 0}
+
+  table.metrics{width:100%;border-collapse:collapse;font-size:13px;margin-top:14px}
+  table.metrics th{text-align:right;padding:9px 10px;background:#f8fafc;color:#475569;
+    border-bottom:1px solid var(--line);white-space:nowrap}
+  table.metrics th:first-child,table.metrics td:first-child{text-align:left}
+  table.metrics td{padding:9px 10px;border-bottom:1px solid #f1f5f9;text-align:right;font-variant-numeric:tabular-nums}
+  table.metrics tr.model td{background:#eff6ff;font-weight:700}
+  table.metrics tr.model td:first-child{color:#1d4ed8}
+  table.metrics tr.tier-start td{border-top:2px solid #e2e8f0}
+  table.metrics tr.best-row td{background:#f0fdf4}
+  table.metrics td.best-cell{color:#047857;font-weight:800;background:#ecfdf5}
+  table.metrics tr.baseline-row td{color:#64748b;background:#fcfcfd}
+
+  .scan-banner{margin-top:14px;padding:14px 16px;border-radius:12px;
+    background:linear-gradient(135deg,#eff6ff,#f8fbff);border:1px solid #bfdbfe;
+    display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+  .scan-banner .big{font-size:17px;font-weight:800;color:#1d4ed8}
+  .scan-banner .why{font-size:13px;color:#475569;margin-top:3px;max-width:900px}
+  .scan-banner .why b{color:#0f172a}
+  .curve-wrap{margin-top:14px;border:1px solid var(--line);border-radius:12px;background:#fff;padding:12px 10px 6px}
+  .curve-svg{width:100%;height:auto;display:block}
+  .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--muted);padding:2px 8px 8px}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .legend i{width:16px;height:3px;border-radius:2px;display:inline-block}
+  .compare-wrap{overflow:auto;border:1px solid var(--line);border-radius:12px;margin-top:14px}
+  table.compare{width:100%;border-collapse:collapse;font-size:13px;min-width:980px}
+  table.compare th{background:#f8fafc;color:#475569;text-align:right;padding:9px 10px;
+    border-bottom:1px solid var(--line);white-space:nowrap}
+  table.compare th:nth-child(1),table.compare th:nth-child(2),table.compare th:last-child{text-align:left}
+  table.compare td{padding:9px 10px;border-bottom:1px solid #f1f5f9;text-align:right;
+    font-variant-numeric:tabular-nums;vertical-align:top}
+  table.compare td:nth-child(1),table.compare td:nth-child(2),table.compare td:last-child{text-align:left}
+  table.compare tr:hover td{background:#f8fbff}
+  table.compare td.best-cell{color:#047857;font-weight:800;background:#ecfdf5}
+  table.compare .tier-name{font-weight:800;color:#0f172a}
+  table.compare .tier-sub{font-size:11px;color:var(--muted);font-weight:400}
+  .reason-cell{max-width:420px;color:#475569;font-size:12px;line-height:1.55;text-align:left}
+
+  .loading{position:fixed;inset:0;background:rgba(15,23,42,.28);z-index:60;display:flex;
+    align-items:center;justify-content:center;backdrop-filter:blur(2px)}
+  .loading[hidden]{display:none}
+  .loading .box{background:#fff;border-radius:16px;padding:22px 26px;box-shadow:0 18px 50px rgba(15,23,42,.2);
+    display:flex;align-items:center;gap:14px;max-width:min(520px,90vw)}
+  .spinner{width:22px;height:22px;border-radius:50%;border:3px solid #dbeafe;border-top-color:var(--blue);
+    animation:spin .8s linear infinite;flex:0 0 auto}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  #loadingText{font-size:14px;font-weight:700;color:#334155}
+
+  .modal{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:70;display:flex;
+    align-items:center;justify-content:center;padding:18px}
+  .modal[hidden]{display:none}
+  .modal-card{background:#fff;border-radius:16px;width:min(1240px,96vw);height:min(880px,92vh);
+    display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 70px rgba(15,23,42,.3)}
+  .modal-head{display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:13px 16px;border-bottom:1px solid var(--line);background:#fbfdff}
+  .modal-head b{font-size:15px}
+  .modal-head .sub{font-size:12px;color:var(--muted);margin-left:8px;font-weight:400}
+  .modal iframe{flex:1;width:100%;border:0;background:#f5f7fb}
+
+  .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(12px);
+    background:#0f172a;color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;
+    opacity:0;pointer-events:none;transition:.2s ease;z-index:80;max-width:min(680px,92vw)}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .toast.error{background:#b91c1c}
+  .toast.ok{background:#047857}
+
+  footer{margin-top:24px;text-align:center;color:#94a3b8;font-size:12px}
+
+  @media (max-width:1080px){
+    .slots{grid-template-columns:1fr}
+    .stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+    .split-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  }
+  @media (max-width:640px){
+    .wrap{padding:14px 12px 34px}
+    .section{padding:16px}
+    .stats,.split-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    header.top{padding:18px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <h1>潜在客户挖掘工作台</h1>
+    <p class="lead">老客加购 · 多跳关系找潜在客户。三张表只在 <b>本机</b> 处理，不联网、不引外部 CDN、不上传任何外部服务。</p>
+    <div class="badges">
+      <span class="badge green"><i style="--c:#059669"></i>本地服务</span>
+      <span class="badge"><i style="--c:#2563eb"></i>复用 engine.py 打分</span>
+      <span class="badge"><i style="--c:#7c3aed"></i>复用 render_graph.py 出图</span>
+      <span class="badge amber"><i style="--c:#d97706"></i>合成样例仅用于演示</span>
+    </div>
+    <div class="modes">
+      <div class="mode active" data-mode="cross_sell">
+        <span>老客加购</span><span class="mini">当前唯一可用模式</span>
+      </div>
+      <div class="mode disabled" data-mode="new_customer" title="新客获取未实现">
+        <span>新客获取</span><span class="tag">未实现</span>
+      </div>
+    </div>
+  </header>
+
+  <section class="card">
+    <div class="section">
+      <div class="section-head">
+        <div class="section-title">
+          <span class="step">1</span>
+          <div><h2>三张表</h2><p>客户表、关系表、持有表；支持拖拽或点击选择本地 CSV。</p></div>
+        </div>
+        <div class="section-actions">
+          <div class="demo-tier">
+            <label for="demoTierSelect">样例关系强度</label>
+            <select id="demoTierSelect">
+              <option value="weak">弱关系（ρ=0.20）</option>
+              <option value="medium" selected>中关系（ρ=0.60）</option>
+              <option value="strong">强关系（ρ=0.95）</option>
+            </select>
+          </div>
+          <button id="btnDemo" type="button">载入样例</button>
+        </div>
+      </div>
+
+      <div class="slots" id="slots"></div>
+      <p class="hint" id="demoMeta">样例分弱 / 中 / 强三档，使用同一批客户与随机种子，只有关系结构（ρ）与分期采纳时间不同；切换档位会重新载入三张表。</p>
+
+      <div class="controls">
+        <div class="field">
+          <label for="targetSelect">目标产品（老客加购）</label>
+          <select id="targetSelect" disabled><option value="">先载入持有表</option></select>
+        </div>
+        <div class="field">
+          <label for="hopModeSelect">跳数策略</label>
+          <select id="hopModeSelect">
+            <option value="auto" selected>自动选（回测扫 0–3 跳）</option>
+            <option value="fixed">固定 k</option>
+          </select>
+        </div>
+        <div class="field" id="hopsField" hidden>
+          <label for="hopsSelect">固定跳数 k</label>
+          <select id="hopsSelect">
+            <option value="0">0 跳（不看关系）</option>
+            <option value="1">1 跳</option>
+            <option value="2">2 跳</option>
+            <option value="3" selected>3 跳</option>
+            <option value="4">4 跳</option>
+            <option value="5">5 跳</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="scanDepthSelect">扫描范围</label>
+          <select id="scanDepthSelect">
+            <option value="3" selected>0–3 跳（默认，快）</option>
+            <option value="5">0–5 跳（深度，较慢）</option>
+          </select>
+        </div>
+        <button id="btnRun" class="primary" type="button" disabled>开始挖掘</button>
+        <span class="muted" id="runHint" style="font-size:12px">先完成数据体检。</span>
+      </div>
+      <p class="hint"><b>口径：</b>只对“尚未持有目标产品”的客户打分排序；已持有客户不进入候选名单。0 跳就是只看客户自身特征，k&gt;0 表示最多使用几跳关系。k≥4 时只保留最强的一条解释路径。</p>
+    </div>
+  </section>
+
+  <section class="card" id="healthCard">
+    <div class="section">
+      <div class="section-head">
+        <div class="section-title">
+          <span class="step">2</span>
+          <div><h2>数据体检</h2><p>先认列、再看规模、候选池、正例率与回测条件；不满足会明确说明缺什么。</p></div>
+        </div>
+        <div class="section-actions"><span class="badge" id="healthState">等待数据</span></div>
+      </div>
+      <div class="checks" id="checks">
+        <div class="check"><span class="dot"></span><div><b>等待载入三张表</b><br><span>可以点右上角“载入样例”先跑通（可选弱 / 中 / 强三档）。</span></div></div>
+      </div>
+      <div class="stats" id="stats"></div>
+    </div>
+  </section>
+
+  <section class="card" id="resultsCard" hidden>
+    <div class="section">
+      <div class="section-head">
+        <div class="section-title">
+          <span class="step">3</span>
+          <div><h2>候选名单</h2><p>按分数排序；点任意一行打开该候选的多跳路径图。</p></div>
+        </div>
+        <div class="section-actions">
+          <a class="btn" id="btnExport" href="#" download>导出完整 CSV</a>
+        </div>
+      </div>
+      <div class="summary" id="summary"></div>
+      <div class="table-tools">
+        <div class="left">
+          <input id="searchInput" type="text" placeholder="按 customer_id 过滤…"
+                 style="border:1px solid var(--line);border-radius:10px;padding:8px 11px;font-size:13px;font-family:inherit;min-width:220px">
+          <span class="muted" id="tableInfo" style="font-size:12px"></span>
+        </div>
+        <div class="muted" id="sortInfo" style="font-size:12px">默认按排名升序</div>
+      </div>
+      <div class="table-wrap">
+        <table class="rank">
+          <thead>
+            <tr>
+              <th class="sortable" data-sort="rank">排名</th>
+              <th class="sortable" data-sort="customer_id">customer_id</th>
+              <th class="sortable" data-sort="score">分数</th>
+              <th>分数条</th>
+              <th>跳数依据</th>
+              <th>解释路径</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="rankBody"></tbody>
+        </table>
+      </div>
+      <p class="hint" id="tableHint"></p>
+    </div>
+  </section>
+
+  <section class="card" id="backtestCard">
+    <div class="section">
+      <div class="section-head">
+        <div class="section-title">
+          <span class="step">4</span>
+          <div><h2>回测卡</h2><p>有日期时按时间切分，算 Lift@1%/5%/10%，和随机、只用自身特征、只用度数对比。</p></div>
+        </div>
+        <div class="section-actions">
+          <button id="btnCompare" type="button">三档样例扫描 0–5 跳</button>
+          <button id="btnBacktest" class="green" type="button" disabled>扫描 0–3 跳</button>
+        </div>
+      </div>
+      <div class="preview" id="btPreview">等数据体检完成后显示回测条件。</div>
+      <div id="btResult"></div>
+      <div id="btCompare"></div>
+    </div>
+  </section>
+
+  <footer>本地单页工作台 · 无外部依赖 · 名单与图由 engine.py / render_graph.py 生成</footer>
+</div>
+
+<div class="loading" id="loading" hidden><div class="box"><div class="spinner"></div><div id="loadingText">处理中…</div></div></div>
+
+<div class="modal" id="graphModal" hidden>
+  <div class="modal-card">
+    <div class="modal-head">
+      <div><b id="graphTitle">候选解释图</b><span class="sub">红色实线 = 已购；红色虚线 = 本单候选未购</span></div>
+      <button type="button" id="btnCloseGraph">关闭</button>
+    </div>
+    <iframe id="graphFrame" sandbox title="候选路径图"></iframe>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const SLOT_SPECS = [
+  {key:'customers', label:'客户表', hint:'customer_id + 任意特征列',
+   required:[['customer_id','客户主键']], optional:[]},
+  {key:'relations', label:'关系表', hint:'src, dst, rel_type[, ts]',
+   required:[['src','起点'],['dst','终点'],['rel_type','关系类型']],
+   optional:[['ts','时间列（可选）']]},
+  {key:'holdings', label:'持有表', hint:'customer_id, product[, date]',
+   required:[['customer_id','客户主键'],['product','产品']],
+   optional:[['date','日期列（回测用）']]},
+];
+
+const DEMO_TIER_LABELS = {weak:'弱关系', medium:'中关系', strong:'强关系'};
+
+const state = {
+  sessionId: null,
+  inspection: null,
+  userMapping: {},
+  target: '',
+  hopMode: 'auto',
+  maxHops: 3,
+  scanMax: 3,
+  selectedK: null,
+  scan: null,
+  demoTier: 'medium',
+  demoMeta: null,
+  compareData: null,
+  rows: [],
+  summary: null,
+  sortKey: 'rank',
+  sortDir: 'asc',
+  search: '',
+};
+
+const $ = (sel, root=document) => root.querySelector(sel);
+const $$ = (sel, root=document) => Array.from(root.querySelectorAll(sel));
+
+function esc(s){
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function escAttr(s){ return esc(s); }
+function fmtInt(v){
+  const n = Number(v);
+  return Number.isFinite(n) ? n.toLocaleString('zh-CN') : String(v ?? '-');
+}
+function fmtPct(v, d=2){
+  const n = Number(v);
+  return Number.isFinite(n) ? (n*100).toFixed(d)+'%' : '-';
+}
+function fmtScore(v, d=4){
+  const n = Number(v);
+  return Number.isFinite(n) ? n.toFixed(d) : '-';
+}
+function fmtSize(bytes){
+  const n = Number(bytes)||0;
+  if (n > 1024*1024) return (n/1024/1024).toFixed(1)+' MB';
+  if (n > 1024) return (n/1024).toFixed(1)+' KB';
+  return n+' B';
+}
+
+async function api(path, {method='GET', body=null}={}){
+  const opts = {method, headers:{}};
+  if (body !== null){
+    opts.headers['Content-Type'] = 'application/json';
+    opts.body = JSON.stringify(body);
+  }
+  const r = await fetch(path, opts);
+  const ct = r.headers.get('content-type') || '';
+  const data = ct.includes('application/json') ? await r.json() : await r.text();
+  if (!r.ok){
+    const msg = (data && (data.error || data.reason)) || `请求失败（HTTP ${r.status}）`;
+    throw new Error(msg);
+  }
+  return data;
+}
+
+function showToast(msg, kind=''){
+  const el = $('#toast');
+  el.textContent = msg;
+  el.className = 'toast show ' + kind;
+  clearTimeout(el._timer);
+  el._timer = setTimeout(()=>{ el.className = 'toast'; }, 4200);
+}
+function showLoading(text){
+  $('#loadingText').textContent = text || '处理中…';
+  $('#loading').hidden = false;
+}
+function hideLoading(){ $('#loading').hidden = true; }
+
+function renderSlots(){
+  const wrap = $('#slots');
+  wrap.innerHTML = SLOT_SPECS.map(s => `
+    <div class="slot" data-slot="${s.key}">
+      <div class="slot-head">
+        <b>${esc(s.label)}</b>
+        <span class="slot-status" data-role="status">未选择</span>
+      </div>
+      <label class="drop">
+        <div class="big">拖入 CSV 或点击选择</div>
+        <div class="small">${esc(s.hint)}</div>
+        <input type="file" accept=".csv,text/csv" data-role="file">
+      </label>
+      <div class="filemeta" data-role="meta">还没有载入文件。</div>
+      <div class="mapping" data-role="mapping"></div>
+    </div>
+  `).join('');
+
+  SLOT_SPECS.forEach(spec => {
+    const slot = $(`.slot[data-slot="${spec.key}"]`);
+    const fileInput = $('input[data-role="file"]', slot);
+    const drop = $('.drop', slot);
+    fileInput.addEventListener('change', () => {
+      if (fileInput.files && fileInput.files[0]){
+        uploadFile(spec.key, fileInput.files[0]);
+        fileInput.value = '';
+      }
+    });
+    ['dragenter','dragover'].forEach(ev => drop.addEventListener(ev, e => {
+      e.preventDefault(); e.stopPropagation(); slot.classList.add('dragover');
+    }));
+    ['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => {
+      e.preventDefault(); e.stopPropagation(); slot.classList.remove('dragover');
+    }));
+    drop.addEventListener('drop', e => {
+      const f = e.dataTransfer.files && e.dataTransfer.files[0];
+      if (f) uploadFile(spec.key, f);
+    });
+  });
+}
+
+async function uploadFile(slot, file){
+  if (!state.sessionId) return;
+  if (!/\.csv$/i.test(file.name)) {
+    showToast('请选择 .csv 文件；当前工作台只读取 CSV。', 'error');
+    return;
+  }
+  const slotEl = $(`.slot[data-slot="${slot}"]`);
+  $('[data-role="status"]', slotEl).textContent = '上传中…';
+  try {
+    const r = await fetch('/api/upload', {
+      method:'POST',
+      headers:{
+        'X-Session': state.sessionId,
+        'X-Slot': slot,
+        'X-Filename': encodeURIComponent(file.name),
+      },
+      body: file,
+    });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || '上传失败');
+    delete state.userMapping[slot];
+    state.target = '';
+    hideResults();
+    hideCompare();
+    state.compareData = null;
+    await inspectAll();
+    showToast(`${slotLabel(slot)}已载入：${file.name}`, 'ok');
+  } catch (err) {
+    $('[data-role="status"]', slotEl).textContent = '失败';
+    showToast(err.message, 'error');
+  }
+}
+
+function slotLabel(key){
+  return (SLOT_SPECS.find(s => s.key === key) || {}).label || key;
+}
+
+async function loadDemo(){
+  const tier = $('#demoTierSelect').value || state.demoTier || 'medium';
+  try {
+    showLoading(`正在载入${DEMO_TIER_LABELS[tier] || tier}样例…`);
+    const res = await api('/api/demo', {method:'POST', body:{session_id: state.sessionId, tier}});
+    state.demoTier = res.tier || tier;
+    state.demoMeta = res.meta || null;
+    state.userMapping = {};
+    state.target = '';
+    hideResults();
+    hideBacktestResult();
+    if (state.compareData) renderCompare(state.compareData); else hideCompare();
+    renderDemoMeta(res);
+    await inspectAll();
+    showToast(`已载入${res.tier_label || DEMO_TIER_LABELS[tier] || tier}样例三表。`, 'ok');
+  } catch (err) {
+    showToast(err.message, 'error');
+  } finally {
+    hideLoading();
+  }
+}
+
+function renderDemoMeta(res){
+  const el = $('#demoMeta');
+  const m = (res && res.meta) || {};
+  const label = (res && res.tier_label) || DEMO_TIER_LABELS[state.demoTier] || state.demoTier;
+  const rho = m.rho != null ? Number(m.rho).toFixed(2) : '-';
+  const graph = m.graph || {};
+  const sg = graph.same_group_rate != null ? fmtPct(graph.same_group_rate, 0) : '-';
+  const adopt = m.adoption || {};
+  const buyers = adopt.n_buyers != null ? fmtInt(adopt.n_buyers) : '-';
+  el.innerHTML = `当前样例：<b>${esc(label)}</b> · ρ=${esc(rho)} · 同群体边 ${esc(sg)} · `
+    + `${esc(adopt.horizon_months || 24)} 个月内有 <b>${buyers}</b> 人分期购买 TARGET。`
+    + ' 三档使用同一批客户与随机种子，只有关系结构（ρ）与由此决定的采纳时间不同；切换档位会重新载入三张表。';
+}
+
+async function inspectAll(){
+  if (!state.sessionId) return;
+  const body = {
+    session_id: state.sessionId,
+    target_product: state.target || null,
+    mapping: state.userMapping,
+  };
+  let res;
+  try {
+    res = await api('/api/inspect', {method:'POST', body});
+  } catch (err) {
+    showToast(err.message, 'error');
+    return;
+  }
+  if (res.ok === false){
+    showToast(res.error || '数据体检失败', 'error');
+    state.inspection = res;
+    renderInspection(res);
+    return;
+  }
+
+  // 首次有产品时自动选 TARGET（没有就选第一个），再体检一次拿到目标产品指标
+  if ((!state.target || !res.products.some(p => p.name === state.target)) && res.products.length){
+    const preferred = res.products.find(p => String(p.name).toLowerCase() === 'target') || res.products[0];
+    state.target = preferred.name;
+    try {
+      res = await api('/api/inspect', {
+        method:'POST',
+        body:{session_id: state.sessionId, target_product: state.target, mapping: state.userMapping},
+      });
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  }
+
+  state.inspection = res;
+  renderInspection(res);
+}
+
+function renderInspection(res){
+  // 文件信息 + 映射
+  SLOT_SPECS.forEach(spec => {
+    const slot = $(`.slot[data-slot="${spec.key}"]`);
+    if (!slot) return;
+    const file = res.files && res.files[spec.key];
+    const status = $('[data-role="status"]', slot);
+    const meta = $('[data-role="meta"]', slot);
+    if (file){
+      slot.classList.add('loaded');
+      status.textContent = '已载入';
+      meta.innerHTML = `<b>${esc(file.name)}</b><br>${fmtInt(file.rows)} 行 · ${file.columns.length} 列 · ${fmtSize(file.size)}`;
+    } else {
+      slot.classList.remove('loaded');
+      status.textContent = '未选择';
+      meta.textContent = '还没有载入文件。';
+    }
+    renderMapping(spec, file, res);
+  });
+
+  // 产品下拉
+  const targetSel = $('#targetSelect');
+  const products = res.products || [];
+  targetSel.innerHTML = products.length
+    ? products.map(p => `<option value="${escAttr(p.name)}">${esc(p.name)}（${fmtInt(p.count)} 条）</option>`).join('')
+    : '<option value="">持有表里没有产品</option>';
+  if (state.target && products.some(p => p.name === state.target)) targetSel.value = state.target;
+  targetSel.disabled = !products.length;
+
+  // 体检状态
+  const checks = res.checks || [];
+  $('#checks').innerHTML = checks.length
+    ? checks.map(c => `
+      <div class="check ${esc(c.level)}">
+        <span class="dot"></span>
+        <div><b>${esc(c.title)}</b><br><span>${esc(c.detail)}</span></div>
+      </div>`).join('')
+    : '<div class="check"><span class="dot"></span><div><b>等待载入三张表</b></div></div>';
+
+  const errors = checks.filter(c => c.level === 'error').length;
+  const warns = checks.filter(c => c.level === 'warn').length;
+  const hs = $('#healthState');
+  if (res.ready) {
+    hs.className = 'badge green';
+    hs.textContent = warns ? `可运行 · ${warns} 条提醒` : '可运行';
+  } else if (errors) {
+    hs.className = 'badge red';
+    hs.textContent = `不可运行 · ${errors} 个问题`;
+  } else {
+    hs.className = 'badge amber';
+    hs.textContent = '待补充';
+  }
+
+  // 统计卡
+  const s = res.stats || {};
+  const stats = [
+    ['客户数', s.n_customers != null ? fmtInt(s.n_customers) : '-'],
+    ['关系边', s.n_relations != null ? fmtInt(s.n_relations) : '-'],
+    ['平均度', s.avg_degree != null ? Number(s.avg_degree).toFixed(2) : '-'],
+    ['候选池', s.candidate_pool != null ? fmtInt(s.candidate_pool) : '-'],
+    ['目标正例率', s.positive_rate != null ? fmtPct(s.positive_rate) : '-'],
+    ['关系类型', s.n_rel_types != null ? fmtInt(s.n_rel_types) : '-'],
+  ];
+  $('#stats').innerHTML = stats.map(([k,v]) => `
+    <div class="stat"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div></div>
+  `).join('');
+
+  // 运行按钮
+  updateRunAvailability();
+
+  // 回测预览
+  renderBacktestPreview(res);
+  hideBacktestResult();
+}
+
+function updateRunAvailability(){
+  const res = state.inspection;
+  const ready = !!(res && res.ready && state.target);
+  const autoBlocked = state.hopMode === 'auto'
+    && !(res && res.backtest && res.backtest.feasible);
+  $('#btnRun').disabled = !ready || autoBlocked;
+  const s = (res && res.stats) || {};
+  if (!ready){
+    $('#runHint').textContent = '数据未通过体检，暂不能运行。';
+  } else if (autoBlocked){
+    $('#runHint').textContent = '没有可回测日期/标签，自动选 k 不可用；请切到固定 k。';
+  } else if (state.hopMode === 'auto'){
+    $('#runHint').textContent = `自动模式：先扫 0–${state.scanMax} 跳，按 Lift@5% 选最优；候选池 ${fmtInt(s.candidate_pool)} 人。`;
+  } else {
+    $('#runHint').textContent = `固定 k=${state.maxHops} · 候选池 ${fmtInt(s.candidate_pool)} 人 · 正例 ${fmtInt(s.n_holders)} 人`;
+  }
+  $('#btnBacktest').disabled = !(res && res.backtest && res.backtest.feasible);
+  $('#btnBacktest').textContent = `扫描 0–${state.scanMax} 跳`;
+}
+
+function renderMapping(spec, file, res){
+  const slotEl = $(`.slot[data-slot="${spec.key}"]`);
+  const box = $('[data-role="mapping"]', slotEl);
+  if (!file){ box.innerHTML = ''; return; }
+  const fields = [...spec.required.map(x => [x[0], x[1], true]), ...spec.optional.map(x => [x[0], x[1], false])];
+  const mapped = (res.mapping && res.mapping[spec.key]) || {};
+  box.innerHTML = fields.map(([field, label, required]) => {
+    const val = mapped[field] || '';
+    const noneLabel = required ? '（未识别）' : '（不使用）';
+    const opts = [`<option value="__none__"${val ? '' : ' selected'}>${noneLabel}</option>`]
+      .concat(file.columns.map(c => `<option value="${escAttr(c)}"${c === val ? ' selected' : ''}>${esc(c)}</option>`));
+    return `<label class="map-row"><span>${esc(label)}</span><select data-slot="${spec.key}" data-field="${field}" data-required="${required}">${opts.join('')}</select></label>`;
+  }).join('');
+
+  $$('select', box).forEach(sel => {
+    sel.addEventListener('change', () => {
+      const slot = sel.dataset.slot;
+      const field = sel.dataset.field;
+      state.userMapping[slot] = state.userMapping[slot] || {};
+      state.userMapping[slot][field] = sel.value;
+      inspectAll();
+    });
+  });
+}
+
+function renderBacktestPreview(res){
+  const el = $('#btPreview');
+  const bt = res.backtest || {};
+  if (!state.target){
+    el.className = 'preview';
+    el.textContent = '先选择目标产品，才能判断回测条件。';
+    return;
+  }
+  if (bt.feasible){
+    el.className = 'preview ok';
+    el.innerHTML = `可回测 · 截止点 <b>${esc(bt.cutoff_display ?? bt.cutoff)}</b> · `
+      + `训练正例 ${fmtInt(bt.pre_holders)} · 未来新增 ${fmtInt(bt.post_holders)} · `
+      + `候选 ${fmtInt(bt.eval_candidates)} · 基线 ${fmtPct(bt.base_rate)}`;
+  } else {
+    el.className = 'preview bad';
+    el.innerHTML = `暂不能做时间切分回测：${esc(bt.reason || '数据不足。')}`;
+  }
+}
+
+function hideResults(){
+  state.rows = [];
+  state.summary = null;
+  $('#resultsCard').hidden = true;
+  $('#rankBody').innerHTML = '';
+}
+function hideBacktestResult(){ $('#btResult').innerHTML = ''; state.scan = null; }
+function hideCompare(){ $('#btCompare').innerHTML = ''; }
+
+async function runMining(kOverride=null){
+  if (!state.sessionId || !state.target) return;
+  $('#btnRun').disabled = true;
+  try {
+    let k;
+    const hasOverride = kOverride != null && Number.isFinite(Number(kOverride));
+    if (hasOverride){
+      k = Number(kOverride);
+      state.hopMode = 'fixed';
+      $('#hopModeSelect').value = 'fixed';
+      $('#hopsField').hidden = false;
+      state.maxHops = k;
+      $('#hopsSelect').value = String(k);
+    } else if (state.hopMode === 'auto'){
+      showLoading(`自动模式：正在扫描 0–${state.scanMax} 跳，并按 Lift@5% 选最优…`);
+      const scan = await scanHops(true);
+      if (!scan || !scan.ok) return;
+      k = Number(scan.best_k);
+      state.maxHops = k;
+      $('#hopsSelect').value = String(k);
+    } else {
+      k = Number($('#hopsSelect').value);
+      if (!Number.isFinite(k)) { k = 3; $('#hopsSelect').value = '3'; }
+      state.maxHops = k;
+    }
+    state.selectedK = k;
+
+    showLoading(`正在按 k=${k} 调用 engine.py 打分并生成解释路径…`);
+    const res = await api('/api/run', {
+      method:'POST',
+      body:{session_id: state.sessionId, target_product: state.target, max_hops: k},
+    });
+    state.rows = res.rows || [];
+    state.summary = res.summary || {};
+    state.sortKey = 'rank';
+    state.sortDir = 'asc';
+    state.search = '';
+    $('#searchInput').value = '';
+    renderResults(res);
+    if (state.scan) renderScanResult(state.scan);
+    $('#resultsCard').hidden = false;
+    $('#resultsCard').scrollIntoView({behavior:'smooth', block:'start'});
+    showToast(`名单已生成：k=${k}，${fmtInt(state.summary.n_candidates)} 个候选，用时 ${state.summary.elapsed_sec}s`, 'ok');
+  } catch (err) {
+    showToast(err.message, 'error');
+  } finally {
+    hideLoading();
+    updateRunAvailability();
+  }
+}
+
+function renderResults(res){
+  const s = res.summary || {};
+  const kUsed = s.hop_used != null ? Number(s.hop_used) : state.selectedK;
+  const pills = [
+    ['候选客户', fmtInt(s.n_candidates)],
+    ['本单跳数', kUsed === 0 ? 'k=0（不看关系）' : `k=${kUsed}`],
+    ['训练正例', fmtInt(s.n_pos)],
+    ['Top10 分数', `${fmtScore(s.top10_min)} ~ ${fmtScore(s.top10_max)}`],
+    ['全体分数', `${fmtScore(s.score_min)} ~ ${fmtScore(s.score_max)}`],
+    ['已解释', fmtInt(s.n_explained)],
+    ['其中无路径', fmtInt(s.n_without_path)],
+    ['耗时', `${s.elapsed_sec}s`],
+  ];
+  if (state.scan && state.scan.best_k != null){
+    pills.splice(2, 0, ['回测最优', `k=${state.scan.best_k}（Lift@5% ${Number(state.scan.best_lift_5).toFixed(2)}）`]);
+  }
+  if (s.path_policy) pills.push(['解释路径', s.path_policy]);
+  $('#summary').innerHTML = pills.map(([k,v]) => `<span class="pill">${esc(k)} <b>${esc(v)}</b></span>`).join('');
+  $('#btnExport').href = `/api/export?session_id=${encodeURIComponent(state.sessionId)}`;
+  $('#btnExport').setAttribute('download', `potential_customers_${state.target}_k${kUsed}.csv`);
+  renderTable();
+  const total = res.rows_total || state.rows.length;
+  let hint = `当前显示前 <b>${fmtInt(state.rows.length)}</b> 条，共 ${fmtInt(total)} 条候选；`
+    + `完整名单请点“导出完整 CSV”（含 hop_used 列）。点某一行可打开该候选的解释图。`;
+  if (state.scan && state.scan.best_k != null && kUsed !== state.scan.best_k){
+    hint += ` <b style="color:#b45309">当前名单 k=${kUsed}，回测最优 k=${state.scan.best_k}；可在回测卡点“采用最优 k”。</b>`;
+  }
+  $('#tableHint').innerHTML = hint;
+}
+
+function renderTable(){
+  const q = state.search.trim().toLowerCase();
+  let rows = state.rows.filter(r => !q || String(r.customer_id).toLowerCase().includes(q));
+  const key = state.sortKey;
+  const dir = state.sortDir === 'asc' ? 1 : -1;
+  rows = rows.slice().sort((a,b) => {
+    let av = a[key], bv = b[key];
+    if (key === 'score' || key === 'rank'){ av = Number(av); bv = Number(bv); }
+    else { av = String(av); bv = String(bv); }
+    if (av < bv) return -1*dir;
+    if (av > bv) return 1*dir;
+    return 0;
+  });
+  const maxScore = state.rows.length ? Math.max(...state.rows.map(r => Number(r.score)||0)) : 1;
+  const body = $('#rankBody');
+  if (!rows.length){
+    body.innerHTML = `<tr><td colspan="7"><div class="empty">没有匹配的候选。</div></td></tr>`;
+  } else {
+    body.innerHTML = rows.map(r => {
+      const score = Number(r.score)||0;
+      const width = Math.max(3, Math.min(100, score / (maxScore || 1) * 100));
+      const kUsed = r.hop_used != null ? Number(r.hop_used) : state.selectedK;
+      const basis = kUsed === 0
+        ? '<b>k=0</b><div class="path-preview">不看关系，只用自身特征</div>'
+        : `<b>k=${kUsed}</b><div class="path-preview">${r.path_hops != null ? `首条路径 ${r.path_hops} 跳` : '当前候选无路径'}</div>`;
+      const pc = (r.path_count == null) ? '<span class="muted">未生成</span>'
+        : (r.path_count > 0
+            ? `<b>${r.path_count}</b> 条<div class="path-preview" title="${escAttr(r.path_preview || '')}">${esc(r.path_preview || '')}</div>`
+            : (kUsed === 0
+                ? '<span class="muted">k=0，不画关系图</span>'
+                : '<span class="muted">无路径（不可画图）</span>'));
+      return `<tr data-cid="${escAttr(r.customer_id)}">
+        <td class="num">${fmtInt(r.rank)}</td>
+        <td><b>${esc(r.customer_id)}</b></td>
+        <td class="num">${fmtScore(score)}</td>
+        <td><div class="scorebar"><div class="bar"><i style="width:${width}%"></i></div></div></td>
+        <td>${basis}</td>
+        <td>${pc}</td>
+        <td><span class="muted">点开看图 →</span></td>
+      </tr>`;
+    }).join('');
+    $$('#rankBody tr[data-cid]').forEach(tr => tr.addEventListener('click', () => openGraph(tr.dataset.cid)));
+  }
+  $('#tableInfo').textContent = `显示 ${fmtInt(rows.length)} / ${fmtInt(state.rows.length)} 条`;
+  $('#sortInfo').textContent = `排序：${key === 'rank' ? '排名' : key === 'score' ? '分数' : 'customer_id'} ${state.sortDir === 'asc' ? '升序' : '降序'}`;
+}
+
+function openGraph(cid){
+  const k = state.summary && state.summary.hop_used != null ? state.summary.hop_used : state.selectedK;
+  $('#graphTitle').textContent = `候选 ${cid} · k=${k} 路径图`;
+  const url = `/api/graph?session_id=${encodeURIComponent(state.sessionId)}&candidate=${encodeURIComponent(cid)}`;
+  $('#graphFrame').src = url;
+  $('#graphModal').hidden = false;
+}
+function closeGraph(){
+  $('#graphModal').hidden = true;
+  $('#graphFrame').src = 'about:blank';
+}
+
+async function scanHops(keepLoading=false){
+  if (!state.sessionId || !state.target) return null;
+  const scanMax = state.scanMax === 5 ? 5 : 3;
+  if (!keepLoading) showLoading(`正在扫描 0–${scanMax} 跳并做时间切分回测…`);
+  try {
+    const res = await api('/api/hop_scan', {
+      method:'POST',
+      body:{
+        session_id: state.sessionId, target_product: state.target,
+        scan_max: scanMax,
+        hops: Array.from({length: scanMax + 1}, (_, i) => i),
+      },
+    });
+    if (!res.ok){
+      renderScanResult(res);
+      showToast(res.reason || '回测不可用', 'error');
+      return res;
+    }
+    state.scan = res;
+    state.selectedK = res.best_k;
+    state.maxHops = res.best_k;
+    $('#hopsSelect').value = String(res.best_k);
+    renderScanResult(res);
+    return res;
+  } catch (err) {
+    showToast(err.message, 'error');
+    return null;
+  } finally {
+    if (!keepLoading) hideLoading();
+  }
+}
+
+async function runBacktest(){
+  if (!state.sessionId || !state.target) return;
+  $('#btnBacktest').disabled = true;
+  try {
+    const res = await scanHops(false);
+    if (res && res.ok){
+      showToast(`扫描完成：最优 k=${res.best_k}，Lift@5% ${Number(res.best_lift_5).toFixed(2)}`, 'ok');
+    }
+  } finally {
+    $('#btnBacktest').disabled = !(state.inspection && state.inspection.backtest && state.inspection.backtest.feasible);
+  }
+}
+
+function liftCurveSvg(scan){
+  const curve = (scan.curve || []).slice().sort((a,b) => a.k - b.k);
+  if (!curve.length) return '';
+  const W=860, H=330, L=54, R=118, T=28, B=48;
+  const usableW = W - L - R;
+  const usableH = H - T - B;
+  const step = curve.length > 1 ? usableW / (curve.length - 1) : 0;
+  const xAt = i => L + i * step;
+  const base = scan.baselines || {};
+  const rnd = base.random && base.random.lifts && base.random.lifts['5'] ? base.random.lifts['5'].lift : null;
+  const deg = base.degree_only && base.degree_only.lifts && base.degree_only.lifts['5']
+    ? base.degree_only.lifts['5'].lift : null;
+  const values = [];
+  curve.forEach(c => {
+    ['lift_1','lift_5','lift_10'].forEach(key => {
+      if (c[key] != null) values.push(Number(c[key]));
+    });
+  });
+  [rnd, deg].forEach(v => { if (v != null) values.push(Number(v)); });
+  const yMax = Math.max(1.2, ...values) * 1.15;
+  const yAt = v => T + (1 - Number(v) / yMax) * usableH;
+
+  const grid = [0, .25, .5, .75, 1].map(f => {
+    const v = yMax * f;
+    const y = yAt(v);
+    return `<line x1="${L}" y1="${y}" x2="${W-R}" y2="${y}" stroke="#eef2f7"/>`
+      + `<text x="${L-8}" y="${y+4}" text-anchor="end" font-size="11" fill="#94a3b8">${v.toFixed(1)}</text>`;
+  }).join('');
+
+  const seriesSpec = [
+    ['lift_1', 'Lift@1%', '#94a3b8', 2],
+    ['lift_5', 'Lift@5%', '#2563eb', 3],
+    ['lift_10', 'Lift@10%', '#7c3aed', 2],
+  ];
+  const series = seriesSpec.map(([key, _label, color, width]) => {
+    const pts = [];
+    const dots = [];
+    curve.forEach((c, i) => {
+      if (c[key] == null) return;
+      const cx = xAt(i), cy = yAt(c[key]);
+      pts.push(`${cx},${cy}`);
+      dots.push(`<circle cx="${cx}" cy="${cy}" r="4" fill="${color}"/>`);
+    });
+    if (!pts.length) return '';
+    return `<polyline points="${pts.join(' ')}" fill="none" stroke="${color}" stroke-width="${width}" `
+      + `stroke-linejoin="round" stroke-linecap="round"/>${dots.join('')}`;
+  }).join('');
+
+  const baselineLines = [];
+  const addBaseline = (v, label, color) => {
+    if (v == null) return;
+    const y = yAt(v);
+    baselineLines.push(`<line x1="${L}" y1="${y}" x2="${W-R}" y2="${y}" stroke="${color}" `
+      + `stroke-width="1.4" stroke-dasharray="6 5"/>`
+      + `<text x="${W-R+6}" y="${y+4}" font-size="11" fill="${color}">${label} ${Number(v).toFixed(2)}</text>`);
+  };
+  addBaseline(rnd, '随机', '#94a3b8');
+  addBaseline(deg, '度数', '#d97706');
+
+  const best = curve.find(c => c.k === scan.best_k);
+  let bestMark = '';
+  if (best && best.lift_5 != null){
+    const i = curve.indexOf(best);
+    const cx = xAt(i), cy = yAt(best.lift_5);
+    bestMark = `<circle cx="${cx}" cy="${cy}" r="9" fill="#fff" stroke="#2563eb" stroke-width="3"/>`
+      + `<circle cx="${cx}" cy="${cy}" r="4" fill="#2563eb"/>`
+      + `<text x="${cx}" y="${cy-14}" text-anchor="middle" font-size="12" font-weight="700" fill="#1d4ed8">最优 k=${best.k}</text>`;
+  }
+
+  let currentMark = '';
+  const curK = state.selectedK;
+  if (curK != null && curK !== scan.best_k){
+    const cur = curve.find(c => c.k === curK);
+    if (cur && cur.lift_5 != null){
+      const i = curve.indexOf(cur);
+      const cx = xAt(i), cy = yAt(cur.lift_5);
+      currentMark = `<circle cx="${cx}" cy="${cy}" r="7" fill="#fff" stroke="#d97706" stroke-width="3"/>`
+        + `<text x="${cx}" y="${cy+20}" text-anchor="middle" font-size="11" font-weight="700" fill="#b45309">当前 k=${cur.k}</text>`;
+    }
+  }
+
+  const xTicks = curve.map((c, i) =>
+    `<text x="${xAt(i)}" y="${H-B+22}" text-anchor="middle" font-size="12" fill="#475569">k=${c.k}</text>`
+  ).join('');
+
+  return `<svg class="curve-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="k 与 Lift 曲线">`
+    + grid
+    + `<line x1="${L}" y1="${H-B}" x2="${W-R}" y2="${H-B}" stroke="#cbd5e1"/>`
+    + baselineLines.join('')
+    + series
+    + bestMark
+    + currentMark
+    + xTicks
+    + `<text x="${L}" y="${T-8}" font-size="11" fill="#94a3b8">Lift（相对评估集基线）</text>`
+    + `</svg>`;
+}
+
+function renderScanResult(scan){
+  const box = $('#btResult');
+  if (!scan || scan.ok === false){
+    box.innerHTML = `<div class="preview bad" style="margin-top:14px">${esc((scan && scan.reason) || '回测不可用。')}</div>`;
+    return;
+  }
+  const sp = scan.split || {};
+  const curve = scan.curve || [];
+  const bestK = scan.best_k;
+  const bestLift = scan.best_lift_5;
+  const splitCards = [
+    ['截止点', sp.cutoff_display ?? sp.cutoff ?? '-'],
+    ['训练正例', fmtInt(sp.pre_holders)],
+    ['未来新增', fmtInt(sp.post_holders)],
+    ['评估候选', fmtInt(sp.eval_candidates)],
+    ['基线正例率', fmtPct(sp.base_rate)],
+  ];
+  const bestLabel = bestK === 0 ? '0 跳（不看关系）' : `k=${bestK} 跳`;
+  const currentK = state.summary && state.summary.hop_used != null
+    ? state.summary.hop_used : state.selectedK;
+  const currentNote = currentK == null ? '当前还没有出名单。'
+    : (currentK === bestK ? `当前名单 k=${currentK}，与回测最优一致。`
+      : `当前名单 k=${currentK}，回测最优是 k=${bestK}；可点右边按钮按最优 k 重出。`);
+  const adoptDisabled = currentK === bestK && state.summary != null;
+
+  const rows = curve.map(c => {
+    const isBest = c.k === bestK;
+    const cell = key => c[key] != null ? Number(c[key]).toFixed(2) : '-';
+    return `<tr class="${isBest ? 'best-row' : ''}">
+      <td><b>${esc(c.label)}</b></td>
+      <td class="${isBest ? 'best-cell' : ''}">${cell('lift_1')}</td>
+      <td class="${isBest ? 'best-cell' : ''}">${cell('lift_5')}</td>
+      <td class="${isBest ? 'best-cell' : ''}">${cell('lift_10')}</td>
+      <td>${fmtInt(c.hits_1)}</td><td>${fmtInt(c.hits_5)}</td><td>${fmtInt(c.hits_10)}</td>
+      <td>${c.auroc != null ? Number(c.auroc).toFixed(3) : '-'}</td>
+      <td>${c.sec != null ? Number(c.sec).toFixed(2) : '-'}</td>
+      <td>${c.paths_total != null ? `${fmtInt(c.paths_total)}<div class="path-preview">${fmtInt(c.candidates_with_path)}/${fmtInt(c.path_sample_n)} 人有路径</div>` : '-'}<div class="path-preview">${c.top_path_hops_mean != null ? `首条均值 ${Number(c.top_path_hops_mean).toFixed(2)} 跳` : ''}</div></td>
+    </tr>`;
+  }).join('');
+
+  const base = scan.baselines || {};
+  const baseRows = [
+    ['随机（基线）', base.random],
+    ['只用度数（基线）', base.degree_only],
+  ].map(([label, a]) => {
+    const l = (a && a.lifts) || {};
+    const cell = key => l[key] && l[key].lift != null ? Number(l[key].lift).toFixed(2) : '-';
+    return `<tr class="baseline-row"><td>${esc(label)}</td>
+      <td>${cell('1')}</td><td>${cell('5')}</td><td>${cell('10')}</td>
+      <td>${l['1'] ? fmtInt(l['1'].hits) : '-'}</td>
+      <td>${l['5'] ? fmtInt(l['5'].hits) : '-'}</td>
+      <td>${l['10'] ? fmtInt(l['10'].hits) : '-'}</td>
+      <td>${a && a.auroc != null ? Number(a.auroc).toFixed(3) : '-'}</td>
+      <td>-</td><td>-</td></tr>`;
+  }).join('');
+
+  const legend = `<div class="legend">
+    <span><i style="background:#94a3b8"></i>Lift@1%</span>
+    <span><i style="background:#2563eb"></i>Lift@5%</span>
+    <span><i style="background:#7c3aed"></i>Lift@10%</span>
+    <span><i style="background:#94a3b8;opacity:.55"></i>随机基线（虚线）</span>
+    <span><i style="background:#d97706;opacity:.75"></i>度数基线（虚线）</span>
+    <span><i style="background:#fff;border:2px solid #2563eb;border-radius:50%;width:10px;height:10px"></i>回测最优</span>
+  </div>`;
+
+  box.innerHTML = `
+    <div class="split-grid">
+      ${splitCards.map(([k,v]) => `<div class="stat"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div></div>`).join('')}
+    </div>
+    <div class="scan-banner">
+      <div>
+        <div class="big">这份数据该用 ${esc(bestLabel)}</div>
+        <div class="why">Lift@5% = <b>${bestLift != null ? Number(bestLift).toFixed(2) : '-'}</b>；${esc(scan.reason || '')}</div>
+      </div>
+      <button class="primary" type="button" data-adopt-k="${bestK}" ${adoptDisabled ? 'disabled' : ''}>
+        ${adoptDisabled ? `当前名单已是 k=${bestK}` : `采用 k=${bestK} 重新出名单`}
+      </button>
+    </div>
+    <div class="curve-wrap">${liftCurveSvg(scan)}${legend}</div>
+    <table class="metrics">
+      <thead><tr>
+        <th>跳数</th><th>Lift@1%</th><th>Lift@5%</th><th>Lift@10%</th>
+        <th>命中@1%</th><th>命中@5%</th><th>命中@10%</th><th>AUROC</th>
+        <th>耗时(s)</th><th>路径条数（前 ${fmtInt(scan.path_sample_n || 30)} 名）</th>
+      </tr></thead>
+      <tbody>${rows}${baseRows}</tbody>
+    </table>
+    <div class="split-text">
+      <b>这次回测的切分方式：</b>${esc(sp.method || '')}<br>
+      日期列 <b>${esc(sp.date_column || '-')}</b> ·
+      截止点 <b>${esc(sp.cutoff_display ?? sp.cutoff ?? '-')}</b>（按目标产品首次持有日期的
+      ${sp.cutoff_quantile != null ? Number(sp.cutoff_quantile).toFixed(2) : '-'} 分位）·
+      训练持有行 <b>${fmtInt(sp.holdings_train_rows)}</b><br>
+      ${esc(sp.relations_note || '')}<br>
+      <b>${esc(currentNote)}</b><br>
+      <b>成本：</b>扫描范围 0–${esc(scan.scan_max ?? (curve.length ? Math.max(...curve.map(c => c.k)) : '-'))} 跳 ·
+      关系特征一次性算到最大跳 ${scan.feature_sec != null ? `${scan.feature_sec}s` : '-'} ·
+      本档扫描总耗时 ${scan.elapsed_sec != null ? `${scan.elapsed_sec}s` : '-'}<br>
+      <b>解释路径：</b>k≥4 只保留权重最高的一条；路径条数按前 ${fmtInt(scan.path_sample_n || 30)} 名候选抽样统计。
+    </div>
+    <ul class="notes">${(scan.notes || []).map(n => `<li>${esc(n)}</li>`).join('')}</ul>
+  `;
+  $$('[data-adopt-k]', box).forEach(btn => {
+    btn.addEventListener('click', () => adoptK(Number(btn.dataset.adoptK)));
+  });
+}
+
+async function adoptK(k){
+  state.hopMode = 'fixed';
+  $('#hopModeSelect').value = 'fixed';
+  $('#hopsField').hidden = false;
+  state.maxHops = Number(k);
+  $('#hopsSelect').value = String(k);
+  updateRunAvailability();
+  await runMining(Number(k));
+}
+
+async function runCompare(){
+  $('#btnCompare').disabled = true;
+  showLoading('正在对弱 / 中 / 强三档分别扫描 0–5 跳并回测（比 0–3 慢，约 1–2 倍）…');
+  try {
+    const res = await api('/api/demo_compare', {
+      method:'POST',
+      body:{target_product:'TARGET', scan_max:5},
+    });
+    renderCompare(res);
+    showToast('三档扫描完成：每档的最优 k 已更新', 'ok');
+  } catch (err) {
+    showToast(err.message, 'error');
+  } finally {
+    hideLoading();
+    $('#btnCompare').disabled = false;
+  }
+}
+
+function renderCompare(res){
+  state.compareData = res;
+  const box = $('#btCompare');
+  const tiers = (res && res.tiers) || [];
+  if (!tiers.length){
+    box.innerHTML = '<div class="preview bad" style="margin-top:14px">没有返回三档结果。</div>';
+    return;
+  }
+  const kSet = new Set();
+  tiers.forEach(t => (t.curve || []).forEach(c => kSet.add(c.k)));
+  const curveKs = Array.from(kSet).sort((a, b) => a - b);
+  if (!curveKs.length) curveKs.push(0, 1, 2, 3);
+  const baseCell = (a, pct) => {
+    const l = a && a.lifts && a.lifts[pct];
+    return l && l.lift != null ? Number(l.lift).toFixed(2) : '-';
+  };
+  let rows = '';
+  tiers.forEach(t => {
+    const label = esc(t.label || DEMO_TIER_LABELS[t.tier] || t.tier);
+    const rho = t.rho != null ? Number(t.rho).toFixed(2) : '-';
+    const current = t.tier === state.demoTier;
+    if (!t.ok){
+      rows += `<tr><td><div class="tier-name">${label}${current ? ' · 当前' : ''}</div>`
+        + `<div class="tier-sub">ρ=${esc(rho)}</div></td>`
+        + `<td colspan="${3 + curveKs.length + 4}" class="muted">回测不可用：${esc(t.reason || '数据不足')}</td></tr>`;
+      return;
+    }
+    const sp = t.split || {};
+    const byK = {};
+    (t.curve || []).forEach(c => { byK[c.k] = c; });
+    const bestK = t.best_k;
+    const liftTd = k => {
+      const c = byK[k];
+      if (!c || c.lift_5 == null) return '<td class="muted">-</td>';
+      return `<td class="${k === bestK ? 'best-cell' : ''}">${Number(c.lift_5).toFixed(2)}</td>`;
+    };
+    rows += `<tr>
+      <td>
+        <div class="tier-name">${label}${current ? ' · 当前' : ''}</div>
+        <div class="tier-sub">ρ=${esc(rho)} · 候选 ${fmtInt(sp.eval_candidates)} · 未来新增 ${fmtInt(sp.post_holders)}${t.elapsed_sec != null ? ` · 扫描 ${Number(t.elapsed_sec).toFixed(1)}s` : ''}</div>
+      </td>
+      <td><b>k=${bestK}</b><div class="tier-sub">${bestK === 0 ? '不看关系' : `最多 ${bestK} 跳`}</div></td>
+      <td><b>${Number(t.best_lift_5).toFixed(2)}</b></td>
+      ${curveKs.map(liftTd).join('')}
+      <td>${baseCell(t.baselines && t.baselines.random, '5')}</td>
+      <td>${baseCell(t.baselines && t.baselines.degree_only, '5')}</td>
+      <td class="reason-cell">${esc(t.reason || '')}</td>
+      <td><button type="button" class="btn" data-load-tier="${escAttr(t.tier)}">载入此档</button></td>
+    </tr>`;
+  });
+  box.innerHTML = `
+    <div class="split-text" style="margin-top:16px;border-left-color:var(--blue)">
+      <b>三档结论（由每档自己的回测 Lift@5% 生成）：</b>${esc(res.conclusion || '')}
+    </div>
+    <div class="compare-wrap">
+      <table class="compare">
+        <thead><tr>
+          <th>样例档位</th><th>最优 k</th><th>最优 Lift@5%</th>
+          ${curveKs.map(k => `<th>k=${k}</th>`).join('')}
+          <th>随机@5%</th><th>度数@5%</th><th>选择理由</th><th>操作</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+    <ul class="notes">
+      <li>k=0 就是只用客户自身特征；k&gt;0 表示最多使用几跳关系特征。</li>
+      <li>每档单独做时间切分：训练 = 截止日前已购买 TARGET 的客户；评估 = 截止日后首次购买；候选 = 截止日前未购买。</li>
+      <li>每档的最优 k 只由该档自己的 Lift@5% 决定；弱关系档如果多跳反而低于 0 跳，会照实写出来。</li>
+      <li>k≥4 只保留最强的一条解释路径；深跳更慢，扫描耗时见各档副标题。</li>
+    </ul>
+  `;
+  $$('[data-load-tier]', box).forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const tier = btn.dataset.loadTier;
+      state.demoTier = tier;
+      $('#demoTierSelect').value = tier;
+      await loadDemo();
+    });
+  });
+}
+
+function bindEvents(){
+  $('#btnDemo').addEventListener('click', loadDemo);
+  $('#demoTierSelect').addEventListener('change', loadDemo);
+  $('#btnRun').addEventListener('click', () => runMining());
+  $('#btnBacktest').addEventListener('click', runBacktest);
+  $('#btnCompare').addEventListener('click', runCompare);
+  $('#scanDepthSelect').addEventListener('change', e => {
+    state.scanMax = Number(e.target.value) === 5 ? 5 : 3;
+    updateRunAvailability();
+    if (state.scan) renderScanResult(state.scan);
+  });
+  $('#btnCloseGraph').addEventListener('click', closeGraph);
+  $('#graphModal').addEventListener('click', e => { if (e.target.id === 'graphModal') closeGraph(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#graphModal').hidden) closeGraph(); });
+
+  $('#targetSelect').addEventListener('change', e => {
+    state.target = e.target.value;
+    hideResults();
+    hideBacktestResult();
+    inspectAll();
+  });
+  $('#hopsSelect').addEventListener('change', e => {
+    state.maxHops = Number(e.target.value);
+    if (!Number.isFinite(state.maxHops)) state.maxHops = 0;
+    state.selectedK = state.maxHops;
+    hideResults();
+    if (state.scan) renderScanResult(state.scan);
+    updateRunAvailability();
+  });
+  $('#hopModeSelect').addEventListener('change', e => {
+    state.hopMode = e.target.value === 'fixed' ? 'fixed' : 'auto';
+    $('#hopsField').hidden = state.hopMode !== 'fixed';
+    hideResults();
+    if (state.hopMode === 'fixed'){
+      if (state.scan && state.scan.best_k != null){
+        state.maxHops = state.scan.best_k;
+        state.selectedK = state.scan.best_k;
+        $('#hopsSelect').value = String(state.scan.best_k);
+        renderScanResult(state.scan);
+      } else {
+        let k = Number($('#hopsSelect').value);
+        if (!Number.isFinite(k)) { k = 3; $('#hopsSelect').value = '3'; }
+        state.maxHops = k;
+        state.selectedK = k;
+      }
+    }
+    updateRunAvailability();
+  });
+  $('#searchInput').addEventListener('input', e => {
+    state.search = e.target.value;
+    renderTable();
+  });
+  $$('th.sortable').forEach(th => th.addEventListener('click', () => {
+    const key = th.dataset.sort;
+    if (state.sortKey === key) state.sortDir = state.sortDir === 'asc' ? 'desc' : 'asc';
+    else { state.sortKey = key; state.sortDir = key === 'score' ? 'desc' : 'asc'; }
+    renderTable();
+  }));
+  $$('.mode').forEach(m => m.addEventListener('click', () => {
+    if (m.dataset.mode === 'new_customer'){
+      showToast('新客获取未实现：当前只支持老客加购（对尚未持有目标产品的客户排序）。', 'error');
+    }
+  }));
+}
+
+async function init(){
+  renderSlots();
+  bindEvents();
+  try {
+    const res = await api('/api/session', {method:'POST'});
+    state.sessionId = res.session_id;
+  } catch (err) {
+    showToast('无法连接本地服务：' + err.message, 'error');
+    return;
+  }
+  await loadDemo();
+}
+
+init();
+</script>
+</body>
+</html>

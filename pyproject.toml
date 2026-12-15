@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fkgb"
+version = "0.1.0"
+description = "纵向联邦知识图谱：联邦嵌入训练、多跳关系挖掘与防泄漏评估"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Proprietary" }
+authors = [{ name = "federated-kg-bench" }]
+dependencies = [
+    "numpy>=1.24",
+    "pandas>=2.0",
+    "scikit-learn>=1.3",
+]
+
+[project.optional-dependencies]
+# 联邦 KGE 实验（FB15k-237 + TransE）需要 torch
+kge = ["torch>=2.0"]
+# 关系增益实验需要 scipy 稀疏矩阵
+scipy = ["scipy>=1.10"]
+# 曲线绘制
+plots = ["matplotlib>=3.7"]
+dev = ["pytest>=7"]
+all = ["torch>=2.0", "scipy>=1.10", "matplotlib>=3.7", "pytest>=7"]
+
+[project.scripts]
+fkgb = "fkgb.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 110
