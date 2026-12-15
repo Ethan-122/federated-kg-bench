@@ -1,0 +1,28 @@
+# 本仓库结果所对应的版本（2026-12-15 采集，Windows 11 / CPython 3.14.3）
+#
+# 用法（只约束版本，不引入新依赖）：
+#   pip install -e ".[all]" -c constraints.txt
+#   pip install -e . -c constraints.txt          # 只装核心：numpy/pandas/scikit-learn
+#
+# 说明：
+# - torch 用 CPU 轮子（PyPI 默认轮子即 CPU 版；GPU 轮子请自建索引并放宽此项）。
+# - 数值结论对 scikit-learn / xgboost 版本敏感，详见 docs/environment.md。
+
+# 核心
+numpy==2.4.3
+pandas==3.1.1
+scikit-learn==1.9.1
+
+# 实验可选依赖
+scipy==1.18.1
+torch==2.15.0
+xgboost==3.4.1
+pillow==13.0.0
+matplotlib==3.11.2
+
+# 测试
+pytest==9.2.0
+
+# 关键传递依赖（版本漂移会影响结果或安装）
+joblib==1.6.0
+threadpoolctl==3.8.0
