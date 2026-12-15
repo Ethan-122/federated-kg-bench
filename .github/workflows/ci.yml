@@ -56,6 +56,7 @@ jobs:
           python -m pip install --upgrade pip build
           python -m build --wheel
           python -m pip install dist/*.whl
-          python -c "import fkgb, fkgb.eval.lift, fkgb.kge.transe, fkgb.graph.relgraph; print('fkgb import ok')"
+          # 只导入核心模块：torch / xgboost 属于可选 extras，不装也要能 import
+          python -c "import fkgb, fkgb.kge, fkgb.eval.lift, fkgb.graph.relgraph, fkgb.features.scoring, fkgb.mining.customer, fkgb.workbench.app, fkgb.data.fb15k237; print('fkgb core import ok', fkgb.__version__)"
       - name: CLI 冒烟
         run: fkgb --help
