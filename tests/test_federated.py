@@ -127,3 +127,13 @@ def test_read_id_map_and_triples(tmp_path):
     (tmp_path / "train.txt").write_text("a\tr\tb\n", encoding="utf-8")
     assert read_id_map(tmp_path / "entity2id.txt") == {"a": 0, "b": 1}
     assert read_triples(tmp_path / "train.txt") == [("a", "r", "b")]
+
+
+def test_kge_package_exports_lazily():
+    """torch 是可选依赖：import fkgb.kge 不应在包初始化阶段就拉 torch。"""
+    import fkgb.kge as kge
+
+    assert "train_local" in dir(kge)
+    assert callable(kge.train_local)
+    # 惰性导出会把符号缓存进模块命名空间
+    assert "train_local" in vars(kge)

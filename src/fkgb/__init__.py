@@ -14,6 +14,6 @@
 子模块按需导入，``import fkgb`` 不拉起重依赖（torch / sklearn 均延迟加载）。
 """
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = ["__version__"]

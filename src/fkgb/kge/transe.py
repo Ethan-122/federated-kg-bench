@@ -18,9 +18,15 @@ from collections import defaultdict
 from pathlib import Path
 
 import numpy as np
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
+
+try:  # torch 属于可选依赖（pip install -e ".[kge]"）：缺失时只让 kge 模块报错，不影响 import fkgb
+    import torch
+    import torch.nn as nn
+    import torch.nn.functional as F
+except ModuleNotFoundError as exc:  # pragma: no cover - 取决于环境
+    raise ModuleNotFoundError(
+        "fkgb.kge 需要 PyTorch：pip install -e '.[kge]' 或 pip install torch"
+    ) from exc
 
 
 def read_triples(path: Path):

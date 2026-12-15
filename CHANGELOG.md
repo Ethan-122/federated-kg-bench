@@ -5,6 +5,13 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- `fkgb.kge` 惰性导出：`import fkgb` / `import fkgb.kge` 不再在包初始化阶段强依赖 torch，
+  缺 torch 时只在访问 `train_local` / `TransE` 等符号时抛出带安装提示的 `ModuleNotFoundError`。
+  （GitHub Actions 首跑暴露：`package` job 未装 extras，`import fkgb.kge.transe` 直接失败。）
+- `fkgb.__version__` 与 `pyproject.toml` 同步为 0.2.0。
+
 ## [0.2.0] - 2026-12-15
 
 工程化重构：从"调研 + 脚本"收敛为一个可安装、可复现、可测试的纵向联邦知识图谱系统。
