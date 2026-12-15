@@ -1,5 +1,8 @@
 # federated-kg-bench
 
+[![CI](https://github.com/Ethan-122/federated-kg-bench/actions/workflows/ci.yml/badge.svg)](https://github.com/Ethan-122/federated-kg-bench/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+
 纵向联邦知识图谱实验系统：**实体（客户）空间跨机构共享、关系按机构互斥切分**，
 在此设定下回答三个问题，并且把负结果一并报告。
 
@@ -198,16 +201,28 @@ pip install -e ".[all]" -c constraints.txt
 
 ## 持续集成
 
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml) 在 Python 3.10 / 3.12 上跑两组任务：
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) 在 Python 3.10 / 3.12 上跑两个 job。
 
-| Job | 内容 | 覆盖范围 |
-|---|---|---|
-| `test` | `pytest --ignore=tests/test_federated.py` | 路径搜索、Lift、时间切分、联邦切分（纯 CPU、零数据） |
-| `test`（第 2 步） | `pytest tests/test_federated.py` | 联邦聚合（先装 CPU 版 torch；装不上则整步跳过，不判失败） |
-| `package` | `python -m build --wheel` → 装 wheel → `import fkgb` / `fkgb --help` | 打包与 CLI 冒烟 |
+**远端首跑**：[run 49517426291](https://github.com/Ethan-122/federated-kg-bench/actions/runs/49517426291)
+（2026-12-15，`success`，整轮 59 秒；jobs 并行）。
 
-**CI 不覆盖**：需要真实数据集的实验（FB15k-237 训练、Berka 重跑、Pokec 拼接、DGraphFin）
-与工作台的 HTTP 交互。这些以本地 `run_all.sh` / `run_all.ps1` 与各实验 README 为准。
+| Job | 耗时 | 内容 | 结果 |
+|---|---:|---|---|
+| `test (3.10)` | 54s | 装 `.[dev]` → `pytest --ignore=tests/test_federated.py`（35 例）→ 装 `torch 2.14.1+cpu` → `pytest tests/test_federated.py`（7 例） | ✓ |
+| `test (3.12)` | 55s | 同上，torch 为 2.15.0+cpu | ✓ |
+| `package` | 30s | `python -m build --wheel` → 装 wheel → 导入核心子包（`fkgb.kge` 走惰性导出）→ `fkgb --help` | ✓ |
+
+覆盖：路径搜索、Lift/AUROC、时间切分、零对照、联邦切分、联邦聚合（真跑 2 轮训练）、
+wheel 打包与 CLI 入口。
+
+**不覆盖**：需要真实数据集的实验（FB15k-237 训练、Berka 重跑、Pokec 拼接、DGraphFin）
+与工作台的 HTTP 交互；这些以本地 `run_all.sh` / `run_all.ps1` 与各实验 README 为准。
+CI 用的是「当前最新」依赖而非 `constraints.txt`，所以它验证的是**可移植性**，
+不是本仓库数字的可复现性（版本对齐见 [docs/environment.md](docs/environment.md)）。
+
+> 首跑曾失败：`package` job 未装 extras，`import fkgb.kge.transe` 因顶层 `import torch`
+> 直接崩。修复方式是把 `fkgb.kge` 改为惰性导出、缺 torch 时给出安装提示（见 CHANGELOG 的
+> `Unreleased / Fixed`），没有删测试或跳过步骤。
 
 ## 引用
 
