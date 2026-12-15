@@ -1,0 +1,487 @@
+{
+  "target": "ind_recibo_ult1",
+  "target_name": "RECIBO",
+  "target_prevalence_ever": 0.166,
+  "n_customers": 7434,
+  "months_observed": 16,
+  "month_labels": [
+    "2015-01-28",
+    "2015-02-28",
+    "2015-03-28",
+    "2015-04-28",
+    "2015-05-28",
+    "2015-06-28",
+    "2015-07-28",
+    "2015-08-28",
+    "2015-09-28",
+    "2015-10-28",
+    "2015-11-28",
+    "2015-12-28",
+    "2016-01-28",
+    "2016-02-28",
+    "2016-03-28",
+    "2016-04-28"
+  ],
+  "segments": {
+    "seg1": {
+      "as_of": 8,
+      "window_end": 12
+    },
+    "seg2": {
+      "as_of": 12,
+      "window_end": 16
+    }
+  },
+  "region_strata": {
+    "k": 5,
+    "method": "地区规模分位对齐：每个地区占规模轴一段，实体在区间内均匀落点后按分位切段"
+  },
+  "exact_bucket_note": "精确桶=同一地区分位段且同一公历年龄段；其余按同地区段年龄秩对齐",
+  "age_band_customers": {
+    "18-24": 1994,
+    "35-44": 1472,
+    "45-54": 1306,
+    "25-34": 1225,
+    "65+": 689,
+    "55-64": 645,
+    "<18": 56
+  },
+  "age_band_nodes": {
+    "18-24": 3937,
+    "<18": 2080,
+    "25-34": 1144,
+    "35-44": 223,
+    "45-54": 42,
+    "55-64": 6,
+    "65+": 2
+  },
+  "per_seed": [
+    {
+      "seed": 0,
+      "fallback": {
+        "exact": 3367,
+        "same_stratum_age_rank": 4009,
+        "other": 58
+      },
+      "homophily": {
+        "seg1": {
+          "base_holder_rate": 0.1041,
+          "node_attr": {
+            "same_age_band": 0.5243,
+            "same_region_stratum": 0.3494,
+            "both_holder": 0.0149,
+            "one_holder": 0.207
+          },
+          "cust_attr": {
+            "same_age_band": 0.2478,
+            "same_region_stratum": 0.3481,
+            "both_holder": 0.0149,
+            "one_holder": 0.207
+          },
+          "random_permutation": {
+            "same_age_band_mean": 0.1852,
+            "same_age_band_sd": 0.0029,
+            "same_region_stratum_mean": 0.1998,
+            "same_region_stratum_sd": 0.0018,
+            "both_holder_mean": 0.01085,
+            "both_holder_sd": 0.00145
+          },
+          "analytic_random": {
+            "same_age_band": 0.1877,
+            "same_region_stratum": 0.2,
+            "both_holder": 0.01084
+          },
+          "assortativity_lift": {
+            "same_age_band": 1.32,
+            "same_region_stratum": 1.74,
+            "both_holder": 1.373
+          },
+          "exact_subset": {
+            "n_edges": 8896,
+            "same_age_band": 0.6061,
+            "same_region_stratum": 0.3429,
+            "both_holder": 0.0031,
+            "one_holder": 0.1007
+          }
+        },
+        "seg2": {
+          "base_holder_rate": 0.1149,
+          "node_attr": {
+            "same_age_band": 0.5243,
+            "same_region_stratum": 0.3494,
+            "both_holder": 0.0175,
+            "one_holder": 0.2238
+          },
+          "cust_attr": {
+            "same_age_band": 0.2478,
+            "same_region_stratum": 0.3481,
+            "both_holder": 0.0175,
+            "one_holder": 0.2238
+          },
+          "random_permutation": {
+            "same_age_band_mean": 0.1852,
+            "same_age_band_sd": 0.0029,
+            "same_region_stratum_mean": 0.1998,
+            "same_region_stratum_sd": 0.0018,
+            "both_holder_mean": 0.01327,
+            "both_holder_sd": 0.00155
+          },
+          "analytic_random": {
+            "same_age_band": 0.1877,
+            "same_region_stratum": 0.2,
+            "both_holder": 0.0132
+          },
+          "assortativity_lift": {
+            "same_age_band": 1.32,
+            "same_region_stratum": 1.74,
+            "both_holder": 1.328
+          },
+          "exact_subset": {
+            "n_edges": 8896,
+            "same_age_band": 0.6061,
+            "same_region_stratum": 0.3429,
+            "both_holder": 0.004,
+            "one_holder": 0.1221
+          }
+        }
+      },
+      "coverage": {
+        "seg1": {
+          "customers_present": 6685,
+          "linked_present": 1326,
+          "coverage_present": 0.1984,
+          "visible_holders": 141,
+          "all_holders": 774,
+          "candidate_pool": 5911,
+          "candidate_pool_linked": 1185
+        },
+        "seg2": {
+          "customers_present": 7250,
+          "linked_present": 1441,
+          "coverage_present": 0.1988,
+          "visible_holders": 157,
+          "all_holders": 854,
+          "candidate_pool": 6396,
+          "candidate_pool_linked": 1284
+        }
+      },
+      "version_A_original_degree": {
+        "n_edges": 19385,
+        "mean_degree_graph_nodes": 5.215,
+        "mean_degree_customers": 2.899,
+        "mean_degree_linked": 14.494,
+        "median_degree_linked": 7.0,
+        "p99_degree_linked": 99.1200000000008,
+        "max_degree_linked": 627,
+        "coverage_customers": 0.2,
+        "coverage_linked": 1.0,
+        "nodes_with_edge": 5607,
+        "edge_types": {
+          "C-C": 2167,
+          "C-P": 17218
+        }
+      },
+      "version_B_berka_sparse": {
+        "n_edges": 1858,
+        "mean_degree_graph_nodes": 0.5,
+        "mean_degree_customers": 0.29,
+        "mean_degree_linked": 1.452,
+        "median_degree_linked": 1.0,
+        "p99_degree_linked": 5.0,
+        "max_degree_linked": 52,
+        "coverage_customers": 0.2,
+        "coverage_linked": 1.0,
+        "nodes_with_edge": 2471,
+        "edge_types": {
+          "C-C": 301,
+          "C-P": 1557
+        }
+      }
+    },
+    {
+      "seed": 1,
+      "fallback": {
+        "exact": 3364,
+        "same_stratum_age_rank": 4038,
+        "other": 32
+      },
+      "homophily": {
+        "seg1": {
+          "base_holder_rate": 0.1041,
+          "node_attr": {
+            "same_age_band": 0.5243,
+            "same_region_stratum": 0.3494,
+            "both_holder": 0.0154,
+            "one_holder": 0.2089
+          },
+          "cust_attr": {
+            "same_age_band": 0.2507,
+            "same_region_stratum": 0.349,
+            "both_holder": 0.0154,
+            "one_holder": 0.2089
+          },
+          "random_permutation": {
+            "same_age_band_mean": 0.1853,
+            "same_age_band_sd": 0.0032,
+            "same_region_stratum_mean": 0.1998,
+            "same_region_stratum_sd": 0.0019,
+            "both_holder_mean": 0.01087,
+            "both_holder_sd": 0.00134
+          },
+          "analytic_random": {
+            "same_age_band": 0.1877,
+            "same_region_stratum": 0.2,
+            "both_holder": 0.01084
+          },
+          "assortativity_lift": {
+            "same_age_band": 1.336,
+            "same_region_stratum": 1.745,
+            "both_holder": 1.419
+          },
+          "exact_subset": {
+            "n_edges": 8713,
+            "same_age_band": 0.6286,
+            "same_region_stratum": 0.339,
+            "both_holder": 0.0034,
+            "one_holder": 0.093
+          }
+        },
+        "seg2": {
+          "base_holder_rate": 0.1149,
+          "node_attr": {
+            "same_age_band": 0.5243,
+            "same_region_stratum": 0.3494,
+            "both_holder": 0.0186,
+            "one_holder": 0.2225
+          },
+          "cust_attr": {
+            "same_age_band": 0.2507,
+            "same_region_stratum": 0.349,
+            "both_holder": 0.0186,
+            "one_holder": 0.2225
+          },
+          "random_permutation": {
+            "same_age_band_mean": 0.1853,
+            "same_age_band_sd": 0.0032,
+            "same_region_stratum_mean": 0.1998,
+            "same_region_stratum_sd": 0.0019,
+            "both_holder_mean": 0.01323,
+            "both_holder_sd": 0.00154
+          },
+          "analytic_random": {
+            "same_age_band": 0.1877,
+            "same_region_stratum": 0.2,
+            "both_holder": 0.0132
+          },
+          "assortativity_lift": {
+            "same_age_band": 1.336,
+            "same_region_stratum": 1.745,
+            "both_holder": 1.407
+          },
+          "exact_subset": {
+            "n_edges": 8713,
+            "same_age_band": 0.6286,
+            "same_region_stratum": 0.339,
+            "both_holder": 0.0046,
+            "one_holder": 0.1035
+          }
+        }
+      },
+      "coverage": {
+        "seg1": {
+          "customers_present": 6685,
+          "linked_present": 1335,
+          "coverage_present": 0.1997,
+          "visible_holders": 150,
+          "all_holders": 774,
+          "candidate_pool": 5911,
+          "candidate_pool_linked": 1185
+        },
+        "seg2": {
+          "customers_present": 7250,
+          "linked_present": 1447,
+          "coverage_present": 0.1996,
+          "visible_holders": 162,
+          "all_holders": 854,
+          "candidate_pool": 6396,
+          "candidate_pool_linked": 1285
+        }
+      },
+      "version_A_original_degree": {
+        "n_edges": 19444,
+        "mean_degree_graph_nodes": 5.231,
+        "mean_degree_customers": 2.911,
+        "mean_degree_linked": 14.553,
+        "median_degree_linked": 7.0,
+        "p99_degree_linked": 103.1400000000001,
+        "max_degree_linked": 546,
+        "coverage_customers": 0.2,
+        "coverage_linked": 1.0,
+        "nodes_with_edge": 5508,
+        "edge_types": {
+          "C-C": 2196,
+          "C-P": 17248
+        }
+      },
+      "version_B_berka_sparse": {
+        "n_edges": 1858,
+        "mean_degree_graph_nodes": 0.5,
+        "mean_degree_customers": 0.294,
+        "mean_degree_linked": 1.468,
+        "median_degree_linked": 1.0,
+        "p99_degree_linked": 5.1400000000001,
+        "max_degree_linked": 35,
+        "coverage_customers": 0.2,
+        "coverage_linked": 1.0,
+        "nodes_with_edge": 2424,
+        "edge_types": {
+          "C-C": 325,
+          "C-P": 1533
+        }
+      }
+    },
+    {
+      "seed": 2,
+      "fallback": {
+        "exact": 3378,
+        "same_stratum_age_rank": 4022,
+        "other": 34
+      },
+      "homophily": {
+        "seg1": {
+          "base_holder_rate": 0.1041,
+          "node_attr": {
+            "same_age_band": 0.5243,
+            "same_region_stratum": 0.3489,
+            "both_holder": 0.013,
+            "one_holder": 0.1939
+          },
+          "cust_attr": {
+            "same_age_band": 0.2512,
+            "same_region_stratum": 0.3486,
+            "both_holder": 0.013,
+            "one_holder": 0.1939
+          },
+          "random_permutation": {
+            "same_age_band_mean": 0.1849,
+            "same_age_band_sd": 0.0028,
+            "same_region_stratum_mean": 0.1999,
+            "same_region_stratum_sd": 0.0017,
+            "both_holder_mean": 0.01075,
+            "both_holder_sd": 0.0013
+          },
+          "analytic_random": {
+            "same_age_band": 0.1877,
+            "same_region_stratum": 0.2,
+            "both_holder": 0.01084
+          },
+          "assortativity_lift": {
+            "same_age_band": 1.338,
+            "same_region_stratum": 1.743,
+            "both_holder": 1.202
+          },
+          "exact_subset": {
+            "n_edges": 8788,
+            "same_age_band": 0.6148,
+            "same_region_stratum": 0.3599,
+            "both_holder": 0.004,
+            "one_holder": 0.1032
+          }
+        },
+        "seg2": {
+          "base_holder_rate": 0.1149,
+          "node_attr": {
+            "same_age_band": 0.5243,
+            "same_region_stratum": 0.3489,
+            "both_holder": 0.0153,
+            "one_holder": 0.2076
+          },
+          "cust_attr": {
+            "same_age_band": 0.2512,
+            "same_region_stratum": 0.3486,
+            "both_holder": 0.0153,
+            "one_holder": 0.2076
+          },
+          "random_permutation": {
+            "same_age_band_mean": 0.1849,
+            "same_age_band_sd": 0.0028,
+            "same_region_stratum_mean": 0.1999,
+            "same_region_stratum_sd": 0.0017,
+            "both_holder_mean": 0.01328,
+            "both_holder_sd": 0.00154
+          },
+          "analytic_random": {
+            "same_age_band": 0.1877,
+            "same_region_stratum": 0.2,
+            "both_holder": 0.0132
+          },
+          "assortativity_lift": {
+            "same_age_band": 1.338,
+            "same_region_stratum": 1.743,
+            "both_holder": 1.159
+          },
+          "exact_subset": {
+            "n_edges": 8788,
+            "same_age_band": 0.6148,
+            "same_region_stratum": 0.3599,
+            "both_holder": 0.0026,
+            "one_holder": 0.1097
+          }
+        }
+      },
+      "coverage": {
+        "seg1": {
+          "customers_present": 6685,
+          "linked_present": 1342,
+          "coverage_present": 0.2007,
+          "visible_holders": 146,
+          "all_holders": 774,
+          "candidate_pool": 5911,
+          "candidate_pool_linked": 1196
+        },
+        "seg2": {
+          "customers_present": 7250,
+          "linked_present": 1457,
+          "coverage_present": 0.201,
+          "visible_holders": 168,
+          "all_holders": 854,
+          "candidate_pool": 6396,
+          "candidate_pool_linked": 1289
+        }
+      },
+      "version_A_original_degree": {
+        "n_edges": 19259,
+        "mean_degree_graph_nodes": 5.181,
+        "mean_degree_customers": 2.87,
+        "mean_degree_linked": 14.348,
+        "median_degree_linked": 7.0,
+        "p99_degree_linked": 103.7000000000005,
+        "max_degree_linked": 330,
+        "coverage_customers": 0.2,
+        "coverage_linked": 1.0,
+        "nodes_with_edge": 5627,
+        "edge_types": {
+          "C-C": 2077,
+          "C-P": 17182
+        }
+      },
+      "version_B_berka_sparse": {
+        "n_edges": 1858,
+        "mean_degree_graph_nodes": 0.5,
+        "mean_degree_customers": 0.295,
+        "mean_degree_linked": 1.473,
+        "median_degree_linked": 1.0,
+        "p99_degree_linked": 6.0,
+        "max_degree_linked": 29,
+        "coverage_customers": 0.2,
+        "coverage_linked": 1.0,
+        "nodes_with_edge": 2440,
+        "edge_types": {
+          "C-C": 333,
+          "C-P": 1525
+        }
+      }
+    }
+  ],
+  "runtime_seconds": 7.8
+}

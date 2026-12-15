@@ -1,0 +1,19 @@
+{
+  "experiment": "real_anchor",
+  "question": "真实银行的客户关系（共同账户）里有没有可利用的坏账信号？",
+  "data": {
+    "name": "Berka PKDD'99",
+    "tables": ["account", "client", "disp", "loan", "order", "trans", "card", "district"],
+    "mirror": "https://codeload.github.com/inderrana/Financial-Datamart-Analytical-Base-Table/tar.gz/refs/heads/main",
+    "archive_bytes": 21221515,
+    "archive_sha256": "aa623a57b9639fc0396ed09a40145e8781d11ece09ad484969ea761e48cc18d9",
+    "note": "原始 .asc 不入库；run_experiment.py 启动时按行数与 sha256 校验"
+  },
+  "evaluation": {
+    "protocol": "10×5 折交叉验证 + bootstrap 95% CI",
+    "null_control": "保度随机重连 1000 次（OWNER/DISPONENT 随机双射）",
+    "metrics": ["auroc", "lift@5%", "lift@10%", "lift@20%", "top 名单命中数"]
+  },
+  "cohort": {"customers": 1738, "pairs": 869, "bad_loans": 76},
+  "outputs": ["results/"]
+}

@@ -1,0 +1,21 @@
+{
+  "experiment": "relation_lift_exp",
+  "question": "真实图上的关系特征增益，来自关系内容还是连接规模？（零对照：同类内随机重连，保留出度）",
+  "data": {
+    "name": "DGraphFin",
+    "mirror": "https://hf-mirror.com/datasets/cryoushiwo/DGraph (DGraph/raw/dgraph.npz)",
+    "note": "不入库（约 769 MB）；镜像版本 20 维特征 / 欺诈 13,183，与官方 README 的 17 维 / 15,509 不一致",
+    "time_split": {"boundaries": [369, 434, 569, 822], "quantiles": [0.70, 0.80, 0.90]}
+  },
+  "arms": {
+    "A_features_only": "仅 20 维节点特征",
+    "B_plus_relations": "A + 按时间截断的真实关系特征",
+    "C_shuffled_relations": "A + 同类内随机重连后的关系特征（保留出度）",
+    "D_leak_labels": "B + 邻域标签均值（全部标签，故意泄漏）",
+    "D_hist_labels": "B + 邻域标签均值（仅评分时点前出现的节点）"
+  },
+  "model": {"type": "HistGradientBoostingClassifier", "max_iter": 120,
+            "learning_rate": 0.1, "max_leaf_nodes": 31, "early_stopping": true},
+  "metrics": ["auroc", "ap", "lift@1%", "lift@5%", "lift@10%"],
+  "outputs": ["logs/result.json", "logs/decompose.json"]
+}

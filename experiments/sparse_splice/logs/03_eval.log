@@ -1,0 +1,13 @@
+﻿[20:58:27] seed0 A_original_degree seg1: 候选主口径 5,813，正例 228，k0=5.43 k3=5.17 (13.6s)
+[20:58:41] seed0 A_original_degree seg2: 候选主口径 6,243，正例 180，k0=5.00 k3=5.00 (13.5s)
+[20:58:43] seed0 B_berka_sparse seg1: 候选主口径 5,813，正例 228，k0=5.43 k3=5.69 (2.5s)
+[20:58:46] seed0 B_berka_sparse seg2: 候选主口径 6,243，正例 180，k0=5.00 k3=5.00 (2.5s)
+[20:58:59] seed1 A_original_degree seg1: 候选主口径 5,813，正例 228，k0=5.43 k3=5.43 (13.5s)
+[20:59:12] seed1 A_original_degree seg2: 候选主口径 6,243，正例 180，k0=5.00 k3=5.00 (13.0s)
+[20:59:15] seed1 B_berka_sparse seg1: 候选主口径 5,813，正例 228，k0=5.43 k3=5.26 (2.5s)
+[20:59:17] seed1 B_berka_sparse seg2: 候选主口径 6,243，正例 180，k0=5.00 k3=4.67 (2.5s)
+[20:59:30] seed2 A_original_degree seg1: 候选主口径 5,813，正例 228，k0=5.43 k3=5.26 (12.8s)
+[20:59:42] seed2 A_original_degree seg2: 候选主口径 6,243，正例 180，k0=5.00 k3=4.67 (12.4s)
+[20:59:45] seed2 B_berka_sparse seg1: 候选主口径 5,813，正例 228，k0=5.43 k3=5.43 (2.5s)
+[20:59:47] seed2 B_berka_sparse seg2: 候选主口径 6,243，正例 180，k0=5.00 k3=4.67 (2.5s)
+[20:59:47] 完成，用时 93.8s；写出 results/eval_metrics.csv, select_verify.csv, tables.md, eval_results.json

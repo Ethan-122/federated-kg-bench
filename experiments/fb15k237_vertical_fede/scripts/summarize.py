@@ -141,7 +141,7 @@ def section_coverage(log_dir, split_dir, clients, fede_tag):
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--log-dir", type=Path, default=ROOT / "logs")
+    parser.add_argument("--log-dir", type=Path, default=ROOT / "results" / "logs")
     parser.add_argument("--split-dir", type=Path, default=ROOT / "data" / "splits")
     parser.add_argument("--seeds", type=int, nargs="+", default=[42, 43, 44])
     parser.add_argument("--clients", type=int, nargs="+", default=[3, 5, 10])

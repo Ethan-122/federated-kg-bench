@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+﻿#!/usr/bin/env python
 # -*- coding: utf-8 -*-
 """
 DGraphFin 关系增益对照实验（三臂 + 泄漏对照）
@@ -25,7 +25,9 @@ import time
 import numpy as np
 from scipy import sparse
 from sklearn.ensemble import HistGradientBoostingClassifier
-from sklearn.metrics import average_precision_score, roc_auc_score
+
+from fkgb.eval.lift import evaluate_periods as evaluate
+from fkgb.eval.nullcontrol import shuffle_edges
 
 RNG = 42
 N_TYPES = 11
@@ -53,20 +55,6 @@ def node_first_appearance(ei, ts, n):
     np.minimum.at(t, ei[:, 1], ts)
     return t
 
-
-def shuffle_edges(ei, et, ts, seed):
-    """在同类边内随机重连 dst，保持每个节点的出度与各类型的边数、时间分布不变。"""
-    rng = np.random.default_rng(seed)
-    src = ei[:, 0].copy()
-    dst = ei[:, 1].copy()
-    new_dst = dst.copy()
-    for k in range(1, N_TYPES + 1):
-        idx = np.where(et == k)[0]
-        if idx.size > 1:
-            perm = rng.permutation(idx.size)
-            new_dst[idx] = dst[idx[perm]]
-    # 保持 ts 与位置绑定；src 不变 → 各类型出度不变
-    return np.stack([src, new_dst], axis=1), dst
 
 
 def build_relation_features(x, ei, et, ts, cutoff, label, has_label, t_first, seed=None):
@@ -163,36 +151,6 @@ def to_matrix(feats, base, rows):
     return np.concatenate(cols, axis=1).astype(np.float32)
 
 
-def evaluate(y_true, score, periods, period_idx):
-    out = {}
-    out["n"] = int(y_true.size)
-    out["pos"] = int(y_true.sum())
-    out["base_rate"] = float(y_true.mean()) if y_true.size else 0.0
-    if y_true.size and 0 < y_true.sum() < y_true.size:
-        out["auroc"] = float(roc_auc_score(y_true, score))
-        out["ap"] = float(average_precision_score(y_true, score))
-    else:
-        out["auroc"] = None
-        out["ap"] = None
-    out["periods"] = []
-    for p in periods:
-        sel = period_idx == p
-        yt = y_true[sel]
-        sc = score[sel]
-        rec = {"period": p, "n": int(yt.size), "pos": int(yt.sum()),
-               "base_rate": float(yt.mean()) if yt.size else 0.0, "lifts": {}}
-        order = np.argsort(-sc)
-        for kp in (1, 5, 10):
-            take = max(1, int(round(yt.size * kp / 100.0)))
-            hits = float(yt[order[:take]].sum())
-            prec = hits / take
-            rec["lifts"][f"{kp}%"] = {
-                "k": int(take), "precision": float(prec),
-                "lift": float(prec / yt.mean()) if yt.size and yt.mean() > 0 else None,
-                "hits": hits,
-            }
-        out["periods"].append(rec)
-    return out
 
 
 def main():

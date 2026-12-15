@@ -1,0 +1,35 @@
+{
+  "experiment": "potential_customer",
+  "question": "多跳关系特征在什么同配强度下才开始优于客户自身特征？增益来自关系内容还是连接规模？",
+  "data": {
+    "type": "synthetic",
+    "generator": "fkgb.synth.customer",
+    "n": 6000,
+    "n_groups": 300,
+    "target_rate": 0.05,
+    "train_frac": 0.5,
+    "rhos": [0.0, 0.2, 0.4, 0.5, 0.6, 0.8, 1.0],
+    "seeds": [1, 2, 3],
+    "note": "数据不入库；run_eval.py 会按 seed/rho 现场生成到 --data-root"
+  },
+  "arms": {
+    "random": "均匀随机分数",
+    "self_only": "仅客户自身特征（max_hops=0）",
+    "degree_only": "仅度数（连接规模）",
+    "hop1": "自身特征 + 1 跳关系特征",
+    "hop2": "自身特征 + 1..2 跳",
+    "hop3": "自身特征 + 1..3 跳",
+    "hop3_rewired": "同 hop3，但关系边同类内随机重连（零对照，保留度数与类型边数）"
+  },
+  "engine": {
+    "max_hops": 3,
+    "hop_decay": 0.5,
+    "model": "HistGradientBoostingClassifier(max_iter=250, lr=0.06, max_leaf_nodes=15, class_weight=balanced)",
+    "seed": 42
+  },
+  "metrics": ["auroc", "ap", "lift_1", "lift_5", "lift_10", "hits_1", "hits_5", "hits_10"],
+  "outputs": {
+    "results": ["results/results.json", "results/per_seed_metrics.csv", "results/tables.md"],
+    "logs": ["logs/run.log"]
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "experiment": "relation_sensitivity",
+  "question": "关系两端的同配强度要到多少，邻域关系特征才开始有用？增量来自关系内容还是度数？",
+  "data": {"type": "synthetic", "n": 20000, "n_features": 5, "n_products": 8,
+           "target_rate": 0.035, "cold_frac": 0.40},
+  "design": {
+    "seeds": [11, 22, 33],
+    "rhos": [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9],
+    "arms": {
+      "A": "仅自身行为特征",
+      "B": "A + 结构标量（度数）",
+      "C": "B + 邻域聚合特征",
+      "D": "C 的零对照：保留每点度数、同类内随机打乱边"
+    }
+  },
+  "model": {"type": "XGBClassifier", "n_estimators": 250, "max_depth": 4,
+            "learning_rate": 0.05, "tree_method": "hist"},
+  "metrics": ["auroc", "pr_auc", "lift_1", "lift_5"],
+  "outputs": ["results/results.json", "results/tables.md", "results/curve_dlift5.png"]
+}

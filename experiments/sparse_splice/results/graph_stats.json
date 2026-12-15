@@ -1,0 +1,64 @@
+{
+  "source": {
+    "relationship_url": "https://snap.stanford.edu/data/soc-pokec-relationships.txt.gz",
+    "profile_url": "https://snap.stanford.edu/data/soc-pokec-profiles.txt.gz",
+    "relationship_sha256": "1A23E0EC8A4E497752125F6B3F01696FEA7FCDB696FA61D1E822FAF4D0D69B14",
+    "profile_sha256": "D4C6B0151CFA3571A7864EA12B06A7C5367E33ECBFE20358CF5420D76E40BAD9",
+    "snap_official": {
+      "nodes": 1632803,
+      "directed_edges": 30622564,
+      "avg_clustering": 0.1094,
+      "diameter": 11,
+      "effective_diameter_90pct": 5.2
+    }
+  },
+  "full_graph": {
+    "nodes_with_edges": 1632803,
+    "directed_rows": 30622564,
+    "unique_undirected_edges": 22301964,
+    "reciprocal_duplicate_rows": 8320600,
+    "degree_mean": 27.3174,
+    "degree_median": 13.0,
+    "degree_p99": 177.0,
+    "degree_max": 14854,
+    "global_transitivity_sampled": 0.0472,
+    "avg_path_length_20src": 4.8113
+  },
+  "subgraph": {
+    "target_n": 7434,
+    "bfs_seed": 20261214,
+    "start_node": 1283870,
+    "n_nodes": 7434,
+    "n_edges": 53813,
+    "degree_mean": 14.4775,
+    "degree_median": 7.0,
+    "degree_p99": 102.34000000000015,
+    "degree_max": 627,
+    "avg_local_clustering": 0.2096,
+    "global_transitivity": 0.0799,
+    "triangles": 76392,
+    "avg_path_length_800src": 3.5381,
+    "age_band_counts": {
+      "18-24": 3937,
+      "<18": 2080,
+      "25-34": 1144,
+      "35-44": 223,
+      "45-54": 42,
+      "55-64": 6,
+      "65+": 2
+    },
+    "region_counts": {
+      "presovsky kraj": 1976,
+      "kosicky kraj": 1789,
+      "zahranicie": 1388,
+      "banskobystricky kraj": 770,
+      "ceska republika": 450,
+      "bratislavsky kraj": 344,
+      "nitriansky kraj": 262,
+      "zilinsky kraj": 181,
+      "trnavsky kraj": 144,
+      "trenciansky kraj": 130
+    }
+  },
+  "runtime_seconds": 68.2
+}

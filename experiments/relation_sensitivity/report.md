@@ -1,6 +1,6 @@
-# 关系强度敏感性实验报告
+﻿# 关系强度敏感性实验报告
 
-**实验目录**：`d:\university\company\HSBC\codecup\KG\relation_sensitivity\`
+**实验目录**：`relation_sensitivity\`
 **性质**：纯合成数据的敏感性分析，不依赖任何外部数据；未改动 `federated_learning_new` 的任何文件。
 
 ---
@@ -324,8 +324,8 @@ D−B 的 seed 间波动（主队列 −0.274 到 +0.301）比其均值大一个
 ### 7.2 复现
 
 ```powershell
-py d:\university\company\HSBC\codecup\KG\relation_sensitivity\run_experiment.py `
-   --out-dir d:\university\company\HSBC\codecup\KG\relation_sensitivity
+py relation_sensitivity\run_experiment.py `
+   --out-dir relation_sensitivity
 ```
 
 - Python 3.14.3；numpy 2.4.3；xgboost 3.4.1；scipy；Pillow（仅用于出图）。

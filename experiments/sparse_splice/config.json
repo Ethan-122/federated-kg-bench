@@ -1,0 +1,22 @@
+{
+  "experiment": "sparse_splice",
+  "question": "真实社交图（Pokec 朋友关系）的同配水平，在 20% 覆盖率下能否让多跳关系特征有用？",
+  "data": {
+    "graph": "SNAP soc-pokec（不入库，约 555 MB）",
+    "santander": "仓库根目录 santander_cross_sell.csv（不入库）",
+    "berka_recheck": "experiments/real_anchor/data/berka（复核用）",
+    "segments": {
+      "seg1": {"as_of_month": 8, "eval_window": "(8,12]", "role": "选 k"},
+      "seg2": {"as_of_month": 12, "eval_window": "(12,16]", "role": "只验一次"}
+    },
+    "versions": ["A_original_degree", "B_berka_sparse"],
+    "seeds": [0, 1, 2],
+    "ks": [0, 1, 2, 3],
+    "coverage": 0.20
+  },
+  "arms": ["random", "degree_only", "linked_only", "rel_only", "k0", "k1", "k2", "k3"],
+  "label": "窗口内持有状态 0→1（含停用后重启）；主口径剔除随访不完整的右删失客户",
+  "metrics": ["lift@1%", "lift@5%", "lift@10%", "auroc"],
+  "outputs": ["results/eval_metrics.csv", "results/select_verify.csv", "results/tables.md",
+              "results/eval_results.json", "results/diagnose.json"]
+}

@@ -1,0 +1,39 @@
+{
+  "experiment": "fb15k237_vertical_fede",
+  "question": "纵向联邦（关系互斥、实体共享）只交换实体表，能否恢复集中式训练的可用性？",
+  "dataset": {
+    "name": "FB15k-237",
+    "entities": 14541,
+    "relations": 237,
+    "train_triples": 272115,
+    "valid_triples": 17535,
+    "test_triples": 20466,
+    "note": "数据不入库，由 fkgb prepare-data 下载并按 sha256 校验"
+  },
+  "split": {
+    "mode": "relation",
+    "clients": [3, 5, 10],
+    "seeds": [42, 43, 44],
+    "description": "关系按 seed 随机排序后贪心分配给当前负载最小的客户端；实体 id 空间全局共享；valid/test 全局不切分"
+  },
+  "arms": {
+    "local_only": {"client": 0, "epochs": 100},
+    "centralized": {"epochs": 100},
+    "fede": {"rounds": 10, "local_epochs": 10, "total_epochs_per_client": 100}
+  },
+  "training": {
+    "model": "TransE",
+    "dim": 100,
+    "lr": 0.001,
+    "batch_size": 1024,
+    "margin": 1.0,
+    "neg_k": 1,
+    "device": "cpu"
+  },
+  "evaluation": {
+    "protocol": "filtered",
+    "filter_source": "train+valid+test 全部已知真三元组",
+    "metrics": ["mrr", "hits@1", "hits@3", "hits@10"],
+    "direction": "tail 与 head 双向平均"
+  }
+}

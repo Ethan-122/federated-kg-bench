@@ -1,0 +1,176 @@
+{
+  "config": {
+    "seeds": [
+      0,
+      1,
+      2
+    ],
+    "versions": [
+      "A_original_degree",
+      "B_berka_sparse"
+    ],
+    "segments": [
+      "seg1",
+      "seg2"
+    ],
+    "ks": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "target": "RECIBO",
+    "primary_pool": "present & ~holder & complete_followup",
+    "label": "window 内持有状态 0->1（含重启）"
+  },
+  "curve": {
+    "A_original_degree|seg1": {
+      "vals": {
+        "0": [
+          5.432100000000001,
+          1.0877919644084146e-15
+        ],
+        "1": [
+          5.227633333333333,
+          0.281630899109692
+        ],
+        "2": [
+          5.1108,
+          0.18235394155323348
+        ],
+        "3": [
+          5.286033333333333,
+          0.13386576609922848
+        ]
+      },
+      "best_k": 0
+    },
+    "A_original_degree|seg2": {
+      "vals": {
+        "0": [
+          5.0024,
+          0.0
+        ],
+        "1": [
+          4.742999999999999,
+          0.2314252147022878
+        ],
+        "2": [
+          5.039433333333333,
+          0.16980625233875618
+        ],
+        "3": [
+          4.891233333333333,
+          0.19254631477474013
+        ]
+      },
+      "best_k": 2
+    },
+    "B_berka_sparse|seg1": {
+      "vals": {
+        "0": [
+          5.432100000000001,
+          1.0877919644084146e-15
+        ],
+        "1": [
+          5.3444,
+          0.0
+        ],
+        "2": [
+          5.286033333333333,
+          0.13386576609922848
+        ],
+        "3": [
+          5.461266666666667,
+          0.22050152682766896
+        ]
+      },
+      "best_k": 3
+    },
+    "B_berka_sparse|seg2": {
+      "vals": {
+        "0": [
+          5.0024,
+          0.0
+        ],
+        "1": [
+          5.0024,
+          0.11119999999999974
+        ],
+        "2": [
+          5.039433333333333,
+          0.32089127961559427
+        ],
+        "3": [
+          4.7800666666666665,
+          0.19254631477474013
+        ]
+      },
+      "best_k": 2
+    }
+  },
+  "select_verify": [
+    {
+      "version": "A_original_degree",
+      "seed": 0,
+      "k_star": 0,
+      "seg1_kstar": 5.4321,
+      "seg1_k0": 5.4321,
+      "seg2_kstar": 5.0024,
+      "seg2_k0": 5.0024,
+      "seg2_delta": 0.0
+    },
+    {
+      "version": "A_original_degree",
+      "seed": 1,
+      "k_star": 0,
+      "seg1_kstar": 5.4321,
+      "seg1_k0": 5.4321,
+      "seg2_kstar": 5.0024,
+      "seg2_k0": 5.0024,
+      "seg2_delta": 0.0
+    },
+    {
+      "version": "A_original_degree",
+      "seed": 2,
+      "k_star": 0,
+      "seg1_kstar": 5.4321,
+      "seg1_k0": 5.4321,
+      "seg2_kstar": 5.0024,
+      "seg2_k0": 5.0024,
+      "seg2_delta": 0.0
+    },
+    {
+      "version": "B_berka_sparse",
+      "seed": 0,
+      "k_star": 3,
+      "seg1_kstar": 5.6949,
+      "seg1_k0": 5.4321,
+      "seg2_kstar": 5.0024,
+      "seg2_k0": 5.0024,
+      "seg2_delta": 0.0
+    },
+    {
+      "version": "B_berka_sparse",
+      "seed": 1,
+      "k_star": 0,
+      "seg1_kstar": 5.4321,
+      "seg1_k0": 5.4321,
+      "seg2_kstar": 5.0024,
+      "seg2_k0": 5.0024,
+      "seg2_delta": 0.0
+    },
+    {
+      "version": "B_berka_sparse",
+      "seed": 2,
+      "k_star": 0,
+      "seg1_kstar": 5.4321,
+      "seg1_k0": 5.4321,
+      "seg2_kstar": 5.0024,
+      "seg2_k0": 5.0024,
+      "seg2_delta": 0.0
+    }
+  ],
+  "n_records": 384,
+  "runtime_seconds": 93.8
+}
