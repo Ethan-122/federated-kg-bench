@@ -8,6 +8,10 @@
 2. 关系表 ``relations``：src / dst / rel_type / basis / ts。关系类型只允许
    ``guardian`` / ``joint_account`` / ``co_borrower`` / ``policyholder_insured`` /
    ``shared_address``；角色（母亲、配偶、成年子女……）由单据方向与双方年龄推出。
+   装载时校验该列：默认严格模式，出现未登记的类型直接报错并列出未知值、行号与
+   该列取值计数；``BankConfig.strict_rel_types=False``（CLI
+   ``--allow-unknown-rel-types``）为宽松模式，未知类型按兜底权重 0.3 进图，
+   并在体检结果 ``rel_type_check`` 里列出清单与占比。
 3. 归属表 ``affiliations``：customer_id / org_type / org_id / start_date / end_date。
 4. 持有表 ``holdings``：customer_id / product_id / role / amount / start_date
    （可选 policy_id）。
@@ -188,6 +192,8 @@ class BankInputs:
         self.hold = hold
         self.target_product = str(cfg.target_product)
         self.join_issues = {"relations": 0, "affiliations": 0, "holdings": 0}
+        # 关系类型校验结果（未知类型清单 / 占比），由 load_bank_inputs 填入
+        self.rel_type_audit = {}
 
         months = []
         for p in people:
@@ -291,8 +297,84 @@ def _one_hot(values, prefix, categories):
     return cols, [f"{prefix}={c}" for c in cats]
 
 
+def allowed_rel_types(cfg: BankConfig):
+    """允许出现在关系表里的类型：内置五种 + 配置里显式给了权重的自定义类型。"""
+    return set(BANK_REL_TYPES) | set(cfg.role_weights or {})
+
+
+def _unknown_rel_type_message(audit):
+    detail = "；".join(
+        f"{v['rel_type']} × {v['rows']} 行（占比 {v['share']:.2%}，CSV 行号 "
+        f"{', '.join(map(str, v['sample_lines'])) or '—'}）"
+        for v in audit["unknown"])
+    counts = "；".join(f"{k}={v}" for k, v in audit["counts"].items())
+    return (
+        "关系表 rel_type 出现未登记的类型，已停止装载（严格模式）：\n"
+        f"  未登记：{detail}\n"
+        f"  该列取值计数：{counts}\n"
+        f"  允许的类型：{' / '.join(BANK_REL_TYPES)}"
+        f"（或在 role_weights 里显式给出自定义类型的权重）\n"
+        "处理方式二选一：\n"
+        "  1) 改数据：把上面的值改成允许的类型（全小写、下划线分隔、无空格，"
+        "直接改这几行的 rel_type 列即可）；\n"
+        "  2) 确实要保留这些类型：在 role_weights / --role-weights 里给它们设权重，"
+        "或加 --allow-unknown-rel-types（BankConfig(strict_rel_types=False)）走宽松模式——"
+        "未知类型按兜底权重 0.3 进路径通道，并在体检结果的 rel_type_check 里列出清单与占比。"
+    )
+
+
+def audit_rel_types(rel, cfg: BankConfig):
+    """校验关系表 ``rel_type`` 列，返回取值计数与未登记类型的明细。
+
+    严格模式（``cfg.strict_rel_types=True``，默认）遇到未登记类型直接 ``ValueError``，
+    错误信息带上未知值、行号与该列取值计数，便于直接改数据；宽松模式只返回审计结果，
+    由 ``diagnostics`` 写进体检结果。
+    """
+    total = 0
+    counts = {}
+    samples = {}
+    audit = {"column_present": "rel_type" in rel.columns, "strict": bool(cfg.strict_rel_types),
+             "n_rows": 0, "n_unknown_rows": 0, "share": 0.0, "unknown": [], "counts": {},
+             "allowed": sorted(allowed_rel_types(cfg))}
+    if not audit["column_present"]:
+        return audit
+    allowed = allowed_rel_types(cfg)
+    for pos, raw in zip(rel.index, rel["rel_type"].tolist()):
+        rt = _s(raw)
+        if not rt:
+            # 空类型行本来就不进图，不算"未知类型"
+            continue
+        total += 1
+        counts[rt] = counts.get(rt, 0) + 1
+        if rt not in allowed:
+            lines = samples.setdefault(rt, [])
+            if len(lines) < 3:
+                lines.append(int(pos) + 2)
+    unknown = {rt: n for rt, n in counts.items() if rt not in allowed}
+    audit.update({
+        "n_rows": total,
+        "n_unknown_rows": int(sum(unknown.values())),
+        "share": round(sum(unknown.values()) / total, 4) if total else 0.0,
+        "unknown": [{"rel_type": rt, "rows": n, "share": round(n / total, 4),
+                     "weight": cfg.role_weight_of(rt), "sample_lines": samples.get(rt, [])}
+                    for rt, n in sorted(unknown.items(), key=lambda kv: (-kv[1], kv[0]))],
+        "counts": dict(sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))),
+    })
+    if unknown:
+        audit["note"] = ("未知类型已按兜底权重进图：这些边只走路径通道（不计入亲属关系，"
+                         "界面上的“无亲属关系”切面把它们当非亲属）；"
+                         "占比按 rel_type 整列统计，as_of 之后或客户号对不上的行不会进图")
+        if cfg.strict_rel_types:
+            raise ValueError(_unknown_rel_type_message(audit))
+    return audit
+
+
 def load_bank_inputs(cfg: BankConfig, frames=None) -> BankInputs:
-    """读取（或接受内存中的）四表，按 as_of 截断后构造特征与索引。"""
+    """读取（或接受内存中的）四表，按 as_of 截断后构造特征与索引。
+
+    关系表的 ``rel_type`` 按 ``cfg.strict_rel_types`` 校验：严格模式（默认）
+    遇到未登记的类型直接报错，宽松模式放行并写进体检结果 ``rel_type_check``。
+    """
     if frames is None:
         frames = read_tables(cfg)
     cust = frames["customers"].copy()
@@ -304,6 +386,7 @@ def load_bank_inputs(cfg: BankConfig, frames=None) -> BankInputs:
         raise ValueError("客户表 customer_id 有重复")
 
     rel = frames["relations"].copy()
+    rel_type_audit = audit_rel_types(rel, cfg)
     rel["_ts"] = _month_column(rel, "ts")
     aff = frames["affiliations"].copy()
     aff["_start"] = _month_column(aff, "start_date")
@@ -340,6 +423,7 @@ def load_bank_inputs(cfg: BankConfig, frames=None) -> BankInputs:
         year = (as_of_abs // 12) if as_of_abs is not None else 2024
         p["age"] = max(0, int(year - p["birth_year"]))
     inputs = BankInputs(ids, people, cust, rel, aff, hold, cfg)
+    inputs.rel_type_audit = rel_type_audit
     if as_of_abs is None:
         as_of_abs = inputs.as_of_abs
         for p in people:
@@ -1471,6 +1555,7 @@ def diagnostics(inputs: BankInputs, cfg: BankConfig, model=None):
         },
         "join_issues": dict(inputs.join_issues),
         "relation_types": rel_types,
+        "rel_type_check": dict(inputs.rel_type_audit or {}),
         "company_size": dist(company_sizes),
         "industry_size": dist(industry_sizes),
         "profile_bucket_size": dist(profile_sizes),
@@ -1494,6 +1579,7 @@ def diagnostics(inputs: BankInputs, cfg: BankConfig, model=None):
             "max_hops": cfg.max_hops,
             "hop_decay": cfg.hop_decay,
             "prior_strength": cfg.prior_strength,
+            "strict_rel_types": bool(cfg.strict_rel_types),
             "role_weights": cfg.role_weights,
             "hop_definition": "1 跳 = 跨过 1 张业务单据（监护人/联名账户/共同借款/保单/同住地址）",
         },
@@ -2154,6 +2240,9 @@ def add_mine_arguments(p):
     p.add_argument("--hop-decay", type=float, default=0.5)
     p.add_argument("--prior-strength", type=float, default=20.0)
     p.add_argument("--role-weights", default=None, help="type=value，逗号分隔")
+    p.add_argument("--allow-unknown-rel-types", action="store_true",
+                   help="宽松模式：未登记的 rel_type 不报错，按兜底权重 0.3 进路径通道，"
+                        "并在体检结果的 rel_type_check 里列出清单与占比")
     p.add_argument("--max-explain", type=int, default=500)
     p.add_argument("--top-paths", type=int, default=3)
     p.add_argument("--lookalike-k", type=int, default=50)
@@ -2175,6 +2264,7 @@ def cfg_from_args(args) -> BankConfig:
         hop_decay=args.hop_decay,
         prior_strength=args.prior_strength,
         role_weights={**BANK_ROLE_WEIGHTS, **parse_weights(args.role_weights)},
+        strict_rel_types=not args.allow_unknown_rel_types,
         max_explain=args.max_explain,
         top_paths=args.top_paths,
         lookalike_k=args.lookalike_k,

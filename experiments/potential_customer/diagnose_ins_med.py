@@ -3,10 +3,15 @@
 复现口径与工作台 ``/api/backtest`` 完全一致：四张 CSV 按 ``dtype=str`` 读入后经
 ``normalize_slot`` 归一，再调用 ``fkgb.mining.bank.evaluate(seed=42)``。
 
+训练窗口与 ``evaluate()`` 对齐：训练快照 ``cutoff - horizon``（默认 12 个月），
+训练标签同为 12 个月新增，见下方「口径变更」。要复现旧的 24 个月窗口加
+``--train-months 24``（只用于对照，不能与当前主线结果并列引用）。
+
 用法::
 
     py experiments/potential_customer/diagnose_ins_med.py            # 全部阶段
     py experiments/potential_customer/diagnose_ins_med.py --stage arms
+    py experiments/potential_customer/diagnose_ins_med.py --train-months 24   # 旧口径对照
 
 阶段
 ----
@@ -15,6 +20,36 @@
              收缩强度 k 的敏感性、公司级别的"存量持有率 vs 未来新增率"。
 ``pool``     候选池口径核对：训练池 / 评估池 / 标签窗口是否重叠、是否混入已持有者。
 ``control``  同一流程换 INS_CI 的对照数字。
+
+口径变更（2026-12）
+-------------------
+``build_eval`` 原先用 ``cutoff - 2 * horizon`` 作训练快照、训练标签也是 24 个月，
+而主评估 ``evaluate()`` 早已改为 ``cutoff - horizon``（12 个月训练窗）。两者训练期
+重叠方式不同，旧数字不能与仓库里的主线结果比较。现已改为 12 个月。
+
+同一份 4,000 人演示数据（seed 101）、``seed=42``、``merge`` 阶段的前后对照
+（``--train-months 24`` 可复现"旧"列）：
+
+* 训练快照：2021-12 → **2022-12**
+* 训练期新增标签基数：22.0% → **11.1%**
+* 拟合权重 self / path：0.142 / 0.169 → **0.325 / 0.164**
+* 拟合权重 公司 / 行业：0 / 0.027 → **0.032 / 0**
+* 训练期群体 llr vs 训练标签 AUC：0.509 → **0.506**
+* 评估期群体 llr 单变量 AUC（与训练窗无关）：0.524 → **0.524**
+* 评估期全模型 AUROC：0.590 → **0.585**
+* 评估候选 / 正例：1,381 / 174（两窗口相同，只换训练期）
+
+结论方向没变：医疗险的同群通道**测不出**（评估期公司+行业合计的群体 llr 单变量
+AUC 0.524，95% CI [0.481, 0.568] 跨 0.5；分通道公司 0.521 [0.474, 0.565]、
+行业 0.537 [0.495, 0.581] 也都跨 0.5），评估候选 1,381 人 / 174 正例，训练期群体
+llr 对训练标签的 AUC 0.506 也在 0.5 附近。变的是"哪个子通道被置零"：
+旧窗口下公司通道训练期为负被置零、行业通道 +0.027；新窗口反过来——公司 +0.032、
+行业为负被置零。因此「训练期群体权重为负、整条通道置零」这句只在新口径的行业
+子通道上成立，不能再说成整个群体通道。
+
+文档里 ``group_only 0.479 / 权重 −0.065`` 那组数字来自更早的数据生成与候选池
+口径（当时评估候选 1,667、正例 231），在本仓库当前的 4,000 人演示数据上即使把
+窗口退回 24 个月也复现不出来（旧窗口重跑仍是 0.521）。引用负结果时请用上面这张表。
 """
 
 from __future__ import annotations
@@ -154,18 +189,22 @@ def _year_months(frames):
     return all_months
 
 
-def build_eval(frames, product, max_hops=2, prior_strength=20.0):
-    """复刻 ``engine.evaluate`` 的快照 / 标签 / 拟合，返回全部中间量。"""
+def build_eval(frames, product, max_hops=2, prior_strength=20.0, train_months=12):
+    """复刻 ``engine.evaluate`` 的快照 / 标签 / 拟合，返回全部中间量。
+
+    ``train_months`` 默认 12，与 ``evaluate()`` 的 ``cutoff - horizon`` 一致；
+    传 24 只用于复现旧口径做对照。
+    """
     base_cfg = cfg_for(product, max_hops=max_hops, prior_strength=prior_strength)
     horizon = int(base_cfg.horizon_months)
     max_month = max(_year_months(frames))
     cutoff_abs = max_month - horizon
-    train_abs = cutoff_abs - 2 * horizon
+    train_abs = cutoff_abs - int(train_months)
     train_cfg = dataclasses.replace(base_cfg,
                                     as_of=engine.month_label_abs(train_abs))
     eval_cfg = dataclasses.replace(base_cfg, as_of=engine.month_label_abs(cutoff_abs))
 
-    y_train = engine._future_labels(frames, product, train_abs, 2 * horizon)
+    y_train = engine._future_labels(frames, product, train_abs, int(train_months))
     y_future = engine._future_labels(frames, product, cutoff_abs, horizon)
 
     inp_tr = engine.load_bank_inputs(train_cfg, frames)
@@ -261,10 +300,10 @@ def _group_level(ev, kind="company"):
     }
 
 
-def stage_merge(frames, products):
+def stage_merge(frames, products, train_months=12):
     out = {}
     for product in products:
-        ev = build_eval(frames, product)
+        ev = build_eval(frames, product, train_months=train_months)
         inp_ev, applied, fitted, inp_tr = ev["inp_ev"], ev["applied"], ev["fitted"], ev["inp_tr"]
         cand, y = ev["cand"], ev["y"]
         idxs = np.nonzero(cand)[0]
@@ -338,7 +377,7 @@ def stage_merge(frames, products):
                 "nonzero_rate": float((llr_all[idxs] != 0).mean()),
             }
 
-        # 训练快照上：同一群体分数与训练标签（未来 24 个月新增）的关系
+        # 训练快照上：同一群体分数与训练标签（训练窗口内新增）的关系
         tr_el = inp_tr.eligible
         tr_llr = ev["fitted"]["group_llr"]
         rec["trained_snapshot"] = {
@@ -400,11 +439,11 @@ def stage_merge(frames, products):
 # ---------------------------------------------------------------------------
 # 阶段：候选池口径
 # ---------------------------------------------------------------------------
-def stage_pool(frames, products):
+def stage_pool(frames, products, train_months=12):
     out = {}
     cust_ids = [str(c) for c in frames["customers"]["customer_id"]]
     for product in products:
-        ev = build_eval(frames, product)
+        ev = build_eval(frames, product, train_months=train_months)
         inp_ev, y_train, y_future = ev["inp_ev"], ev["y_train"], ev["y_future"]
         cand = ev["cand"]
         # 对齐检查：BankInputs 的 id 顺序必须与 customers 表一致
@@ -540,18 +579,20 @@ def main(argv=None):
                     choices=("all", "arms", "merge", "pool", "control", "seeds"))
     ap.add_argument("--seeds", default="101,102,103,104,105")
     ap.add_argument("--n", type=int, default=4000)
+    ap.add_argument("--train-months", type=int, default=12,
+                    help="训练窗口长度（月），默认 12 与 evaluate() 一致；24 为旧口径对照")
     ap.add_argument("--out", default=str(OUT_JSON))
     args = ap.parse_args(argv)
 
     frames = load_workbench_frames(args.demo_dir)
     products = tuple(p.strip() for p in args.products.split(",") if p.strip())
-    result = {}
+    result = {"train_months": int(args.train_months)}
     if args.stage in ("all", "arms"):
         result["arms"] = stage_arms(frames, products)
     if args.stage in ("all", "merge", "control"):
-        result["merge"] = stage_merge(frames, products)
+        result["merge"] = stage_merge(frames, products, train_months=args.train_months)
     if args.stage in ("all", "pool"):
-        result["pool"] = stage_pool(frames, products)
+        result["pool"] = stage_pool(frames, products, train_months=args.train_months)
     if args.stage == "seeds":
         seeds = [int(s) for s in str(args.seeds).split(",") if s.strip()]
         result["seeds"] = stage_seeds(seeds, args.n, products)

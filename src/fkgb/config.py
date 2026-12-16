@@ -127,6 +127,9 @@ class BankConfig:
     max_hops: int = 2
     hop_decay: float = 0.5
     prior_strength: float = 20.0          # 群体通道的小样本收缩强度
+    # 未知 rel_type 的处理：True=直接报错（默认）；False=进图并走兜底权重 0.3，
+    # 同时在体检结果里列出未知类型清单与占比
+    strict_rel_types: bool = True
     role_weights: dict[str, float] = field(
         default_factory=lambda: dict(BANK_ROLE_WEIGHTS)
     )

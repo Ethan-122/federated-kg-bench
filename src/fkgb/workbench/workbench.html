@@ -180,6 +180,9 @@ table.calib-t td.num{font-variant-numeric:tabular-nums}
           <option value="3">3 跳</option>
         </select>
       </label>
+      <label class="status" title="默认严格：未登记的 rel_type 直接报错。勾选后未知类型按兜底权重 0.3 进路径通道，并在下方关系类型表列出清单与占比">
+        <input type="checkbox" id="allowUnknownRel"> 宽松模式（未知关系类型不报错）
+      </label>
       <button class="btn ghost small" id="inspectBtn">运行体检</button>
     </h2>
     <div class="checks" id="checks"><div class="check info">载入四张表后运行体检。</div></div>
@@ -190,6 +193,7 @@ table.calib-t td.num{font-variant-numeric:tabular-nums}
         <div>
           <div class="muted" style="font-size:12px;margin-bottom:6px">关系类型分布</div>
           <table class="dist" id="relTable"></table>
+          <div id="relTypeNote"></div>
         </div>
         <div>
           <div class="muted" style="font-size:12px;margin-bottom:6px">公司规模分布（在岗员工数）</div>
@@ -473,7 +477,8 @@ async function autoInspect() {
   try {
     const data = await api("/api/inspect", {method:"POST", body:JSON.stringify({
       target_product: $("#targetSelect").value || null,
-      max_hops: Number($("#hopsSelect").value)
+      max_hops: Number($("#hopsSelect").value),
+      allow_unknown_rel_types: $("#allowUnknownRel").checked
     })});
     if (seq !== inspectSeq) return;
     renderInspect(data);
@@ -490,6 +495,11 @@ function renderChecks(checks) {
 }
 
 function pct(v) { return (v * 100).toFixed(1) + "%"; }
+
+// 严格 / 宽松模式开关：默认严格，未知 rel_type 直接报错
+function relModeOpts() {
+  return {allow_unknown_rel_types: $("#allowUnknownRel").checked};
+}
 
 function renderInspect(data) {
   renderChecks(data.checks || []);
@@ -540,6 +550,20 @@ function renderInspect(data) {
     tr.appendChild(el("td", {}, v.customers.toLocaleString()));
     rel.appendChild(tr);
   });
+
+  const relNote = $("#relTypeNote");
+  relNote.innerHTML = "";
+  const rc = d.rel_type_check || {};
+  if (rc.n_unknown_rows) {
+    const box = el("div", {class:"note", style:"border-left:3px solid #f79009"});
+    const rows = (rc.unknown || []).map(v =>
+      v.rel_type + " · " + fmtInt(v.rows) + " 行 · " + pct(v.share) +
+      " · 兜底权重 " + v.weight).join("；");
+    box.innerHTML = "<b>未登记的关系类型（宽松模式）</b>：共 " + fmtInt(rc.n_unknown_rows) +
+      " 行，占关系表 " + pct(rc.share) + "，已按兜底权重进路径通道，且不计入亲属关系。<br>" +
+      rows + "。<br>改数据里的类型拼写，或在 role_weights 里显式设权重，可消除该提示。";
+    relNote.appendChild(box);
+  }
 
   const cs = d.company_size;
   const ct = $("#companyTable");
@@ -641,7 +665,8 @@ async function switchCohort(key) {
     $("#runStatus").innerHTML = '<span class="spinner"></span> 正在切换切面…';
     const data = await api("/api/run", {method:"POST", body:JSON.stringify({
       target_product: s.target_product, max_hops: s.max_hops,
-      limit: s.top_limit, cohort: key
+      limit: s.top_limit, cohort: key,
+      allow_unknown_rel_types: $("#allowUnknownRel").checked
     })});
     if (seq !== runSeq) return;
     renderRun(data);
@@ -1163,7 +1188,8 @@ $("#runBtn").addEventListener("click", async () => {
       target_product: $("#targetSelect").value,
       max_hops: Number($("#hopsSelect").value),
       limit: 200,
-      cohort: currentCohort
+      cohort: currentCohort,
+      allow_unknown_rel_types: $("#allowUnknownRel").checked
     })});
     if (seq !== runSeq) return;
     renderRun(data);
@@ -1182,7 +1208,8 @@ $("#backtestBtn").addEventListener("click", async () => {
     const data = await api("/api/backtest", {method:"POST", body:JSON.stringify({
       target_product: $("#targetSelect").value,
       max_hops: Number($("#hopsSelect").value),
-      null_controls: $("#nullToggle").checked
+      null_controls: $("#nullToggle").checked,
+      allow_unknown_rel_types: $("#allowUnknownRel").checked
     })});
     renderBacktest(data);
     if (lastRun) {
@@ -1191,7 +1218,8 @@ $("#backtestBtn").addEventListener("click", async () => {
           target_product: lastRun.summary.target_product,
           max_hops: lastRun.summary.max_hops,
           limit: lastRun.summary.top_limit,
-          cohort: currentCohort
+          cohort: currentCohort,
+          allow_unknown_rel_types: $("#allowUnknownRel").checked
         })});
         renderRun(refreshed);
         $("#runStatus").textContent = "回测完成，名单已刷新证据校准";

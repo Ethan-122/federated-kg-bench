@@ -168,7 +168,7 @@ python experiments/potential_customer/workbench.py --port 7861
 synthetic.py      生成银行四表（实现：fkgb.synth.bank）
 engine.py         四通道引擎入口（实现：fkgb.mining.bank）
 run_eval.py       3 seed × 时间切分 + 三套零对照 + 通道体检 + 两张子群表
-diagnose_ins_med.py  INS_MED 群体通道诊断（一次性排查脚本，可重跑）
+diagnose_ins_med.py  INS_MED 群体通道诊断（12 个月训练窗，与 evaluate() 同口径，可重跑）
 workbench.py      工作台入口（实现：fkgb.workbench.app）
 report.md         详细报告
 results/          results.json / per_seed_metrics.csv / channel_health.csv / subgroups.csv / tables.md

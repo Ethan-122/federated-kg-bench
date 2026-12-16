@@ -1,4 +1,4 @@
-"""银行四表：数据形态、角色推导、双通道与零对照。"""
+"""银行四表：数据形态、角色推导、四通道与零对照。"""
 
 from __future__ import annotations
 
@@ -331,7 +331,103 @@ def test_channel_health_flags_no_signal():
     assert abs(health["lookalike"]["auc"] - 0.5) < 0.10
 
 
-def test_generate_family_stage_and_cross_company_industry(tmp_path):
+def _unknown_type_frames():
+    """两张联名账户 + 两条拼错的关系类型（spouce，应为 joint_account 之类）。"""
+    rows = [_customer("C1", 1975, "F"), _customer("C2", 1998, "F"),
+            _customer("C3", 1990, "M")]
+    rels = [
+        {"src": "C1", "dst": "C2", "rel_type": "joint_account",
+         "basis": "联名账户开户协议", "ts": "2015-01"},
+        {"src": "C1", "dst": "C3", "rel_type": "spouce",
+         "basis": "结婚证", "ts": "2016-01"},
+        {"src": "C2", "dst": "C3", "rel_type": "spouce",
+         "basis": "结婚证", "ts": "2017-01"},
+    ]
+    return _frames(rows, rels, [], [])
+
+
+def test_unknown_rel_type_strict_raises_with_actionable_message():
+    """默认严格：未知 rel_type 直接报错，错误里要有未知值、行号、该列取值计数与开关。"""
+    try:
+        engine.load_bank_inputs(_cfg(), _unknown_type_frames())
+    except ValueError as exc:
+        msg = str(exc)
+    else:  # pragma: no cover - 严格模式下不应走到这里
+        raise AssertionError("严格模式遇到未登记 rel_type 应当报错")
+
+    assert "spouce" in msg
+    assert "2 行" in msg                      # 未知值的行数
+    assert "3, 4" in msg                      # 未知值所在 CSV 行号（含表头）
+    assert "joint_account=1" in msg           # 该列取值计数，方便对照拼写
+    assert "guardian" in msg                  # 允许的类型清单
+    assert "allow-unknown-rel-types" in msg   # 宽松模式的开关
+
+    # 拼写正确的数据在严格模式下照常装载
+    ok_frames = _unknown_type_frames()
+    ok_frames["relations"] = ok_frames["relations"].iloc[[0]].copy()
+    inputs = engine.load_bank_inputs(_cfg(), ok_frames)
+    check = engine.diagnostics(inputs, _cfg())["rel_type_check"]
+    assert check["strict"] is True
+    assert check["n_unknown_rows"] == 0
+    assert check["unknown"] == []
+
+
+def test_unknown_rel_type_lenient_keeps_edge_and_reports_audit():
+    """宽松模式：未知类型按兜底权重 0.3 进图，并在体检结果里给出清单与占比。"""
+    cfg = _cfg(strict_rel_types=False)
+    inputs = engine.load_bank_inputs(cfg, _unknown_type_frames())
+    audit = engine.diagnostics(inputs, cfg)["rel_type_check"]
+    assert audit["strict"] is False
+    assert audit["n_rows"] == 3
+    assert audit["n_unknown_rows"] == 2
+    assert audit["share"] == 0.6667
+    assert [v["rel_type"] for v in audit["unknown"]] == ["spouce"]
+    assert audit["unknown"][0]["rows"] == 2
+    assert audit["unknown"][0]["weight"] == 0.3
+    assert audit["unknown"][0]["sample_lines"] == [3, 4]
+
+    # 未知类型确实进图，且走 role_weight_of 的兜底 0.3
+    i1 = inputs.index["C1"]
+    edges = [(rt, cfg.role_weight_of(rt)) for _v, rt, *_rest in inputs.adj[i1]]
+    assert ("spouce", 0.3) in edges
+    assert ("joint_account", 1.0) in edges
+
+
+def test_custom_role_weight_declares_rel_type():
+    """显式在 role_weights 里给自定义类型设权重，就等于承认它，严格模式不再报错。"""
+    cfg = _cfg(role_weights={"joint_account": 1.0, "spouce": 0.8})
+    inputs = engine.load_bank_inputs(cfg, _unknown_type_frames())
+    audit = engine.diagnostics(inputs, cfg)["rel_type_check"]
+    assert audit["n_unknown_rows"] == 0
+    assert "spouce" in audit["allowed"]
+
+
+def test_workbench_inspect_surfaces_unknown_rel_types(tmp_path):
+    """工作台：严格模式把错误顶到检查项；宽松模式在体检里列出未知类型。"""
+    from fkgb.workbench import app as workbench
+
+    synth.generate(seed=11, n=900, out_dir=tmp_path, write_nulls=False)
+    sess = workbench.Session()
+    for slot in workbench.SLOTS:
+        sess.frames[slot] = pd.read_csv(tmp_path / f"{slot}.csv", dtype=str)
+        sess.names[slot] = slot
+    rel = sess.frames["relations"]
+    rel.loc[rel.index[0], "rel_type"] = "spouce"
+
+    strict = workbench.inspect_session(sess, "INS_CI", 2)
+    assert strict["ok"] is False
+    assert any("spouce" in c["message"] for c in strict["checks"])
+
+    sess.allow_unknown_rel_types = True
+    lenient = workbench.inspect_session(sess, "INS_CI", 2)
+    assert lenient["ok"] is True
+    check = lenient["diagnostics"]["rel_type_check"]
+    assert check["n_unknown_rows"] >= 1
+    assert any("宽松模式" in c["message"] and "spouce" in c["message"]
+               for c in lenient["checks"])
+
+
+
     meta = synth.generate(seed=3, n=1200, out_dir=tmp_path, write_nulls=False)
     stats = meta["stats"]
     assert stats["n_industries"] == 24

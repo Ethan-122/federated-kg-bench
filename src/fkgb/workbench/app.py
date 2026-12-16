@@ -118,6 +118,8 @@ class Session:
         self.names = {}
         self.demo = demo
         self.cache = {}
+        # 未知 rel_type 的处理：默认严格（报错）；界面上勾"宽松模式"后置 True
+        self.allow_unknown_rel_types = False
 
     def save(self, slot, name, raw):
         text = raw.decode("utf-8-sig", errors="replace")
@@ -189,7 +191,19 @@ def _cfg(session, target_product, max_hops=2, as_of=None):
     return BankConfig(
         customers="", relations="", affiliations="", holdings="",
         target_product=target_product, as_of=as_of, max_hops=max_hops,
+        strict_rel_types=not getattr(session, "allow_unknown_rel_types", False),
     )
+
+
+def _apply_rel_type_mode(session, payload):
+    """界面上的严格 / 宽松开关；切换后缓存里的结果口径不再成立，直接清掉。"""
+    if "allow_unknown_rel_types" not in payload:
+        return
+    allow = bool(payload.get("allow_unknown_rel_types"))
+    if allow == getattr(session, "allow_unknown_rel_types", False):
+        return
+    session.allow_unknown_rel_types = allow
+    session.cache.clear()
 
 
 def _available_products(session):
@@ -246,6 +260,15 @@ def inspect_session(session, target_product=None, max_hops=2):
         if issues[key]:
             checks.append({"level": "warn",
                            "message": f"{label}表有 {issues[key]} 行客户号不在客户表，已跳过"})
+    rel_check = diag.get("rel_type_check") or {}
+    if rel_check.get("n_unknown_rows"):
+        detail = "、".join(f"{v['rel_type']}（{v['rows']} 行，{v['share']:.1%}）"
+                          for v in rel_check.get("unknown", []))
+        checks.append({"level": "warn",
+                       "message": f"宽松模式：关系表有 {rel_check['n_unknown_rows']} 行"
+                                  f"（{rel_check['share']:.2%}）的 rel_type 未登记，"
+                                  f"已按兜底权重 0.3 进路径通道：{detail}。"
+                                  "改数据里的类型拼写，或在 role_weights 里显式设权重"})
     if diag["n_target_holders"] == 0:
         checks.append({"level": "error",
                        "message": f"目标产品 {target} 在 as_of 前没有持有人，无法训练"})
@@ -725,6 +748,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(sess.summary())
                 return
             payload = self._payload()
+            _apply_rel_type_mode(sess, payload)
             if path == "/api/inspect":
                 self._json(inspect_session(sess, payload.get("target_product"),
                                            int(payload.get("max_hops") or 2)))
