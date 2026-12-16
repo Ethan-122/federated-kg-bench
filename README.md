@@ -3,23 +3,31 @@
 [![CI](https://github.com/Ethan-122/federated-kg-bench/actions/workflows/ci.yml/badge.svg)](https://github.com/Ethan-122/federated-kg-bench/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-纵向联邦知识图谱实验系统：**实体（客户）空间跨机构共享、关系按机构互斥切分**，
-在此设定下回答三个问题，并且把负结果一并报告。
+**本仓库目前只报告单机构基线**：银行四张表（客户 / 关系 / 归属 / 持有）来自同一家机构视角，
+跨机构联邦挖掘（客户空间对齐、关系与持有分散在不同机构、各方只交换摘要或梯度）**尚未实现，
+是下一版目标**；仓库里的联邦 KGE 实验与客户挖掘是两条独立的线，没有共享训练流程。
 
 > **项目总览**（问题、路线、已验证的数字与边界）：[docs/overview.md](docs/overview.md)
 > · **工作台操作指南**：[docs/workbench-guide.md](docs/workbench-guide.md)
+> · **结果总览（含负结果）**：[docs/results.md](docs/results.md)
 
-1. 只交换实体表示的联邦训练，能不能替代集中式训练的可用性？代价是什么？
-2. 关系证据能不能比"只用客户自身特征"更准地找出潜在客户？
-3. 如果能，增益是来自**关系/组织内容**，还是只是**度数/连接规模**或**泄漏**造成的假象？
+在单机构四表上回答两个问题，负结果一并报告；联邦侧的第三个问题由独立实验回答：
+
+1. 关系证据能不能比"只用客户自身特征"更准地找出潜在客户？
+2. 如果能，增益是来自**关系/组织内容**，还是只是**度数/连接规模**或泄漏造成的假象？
+3. （联邦 KGE 实验）只交换实体表示的联邦训练，能不能替代集中式训练的可用性？代价是什么？
 
 潜在客户挖掘已按银行真实数据形态重造：客户 / 关系 / 归属 / 持有四张表，关系是业务单据
-（未成年开户、联名账户、共同借款、保单、同住地址）的副产品；打分走"角色感知的家庭路径"、
-"同公司/同行业/同画像的收缩持有率"与"自身特征"三路。
+（未成年开户、联名账户、共同借款、保单、同住地址）的副产品；打分走四条证据通道：
+**自身特征**、**角色感知的家庭路径**、**同公司/同行业分开收缩的近 12 个月新单率**、
+**相似人群 kNN**，再与自身特征一起排序，并给出"只用自身 / 只用关系 / 全模型"的反事实分数。
 
-> 一句话结论：**联邦买到的是覆盖面，不是精度；关系证据的价值高度依赖业务内容，
-> 多数"看起来有效"的增益在零对照下会消失。** 银行四表里，群体口径与家庭路径都有稳定正增量，
-> 但两者都对"打乱对应内容"的零对照敏感。详见 [docs/results.md](docs/results.md)。
+> 一句话结论：**最强的是客户自身资料（AUROC 0.653）；三条关系通道都高于随机
+> （0.560–0.626），但彼此排序在当前样本量下不可分辨；真正的增量体现在全模型对自身的
+> +0.047（0.700 vs 0.653，3 seed 配对区间 [+0.001, +0.093]）。** 用户最关心的两个场景
+> 恰好是弱信号：同群·行业 0.594，差 0.006 未到 0.60 验收线；相似人群 kNN 单看 0.626，
+> 但换成随机邻居后全模型只从 0.700 掉到 0.698。联邦 KGE 侧买到的是覆盖面、不是精度。
+> 详见 [docs/results.md](docs/results.md)。
 
 ## 这是什么
 
@@ -71,24 +79,26 @@ holdings.csv  ┘                     └─→ 自身特征（客户表 + 本�
 
 ## 快速开始
 
-### 0) 最短路径：装包 → 生成演示数据 → 起服务
+### 0) 最短路径：装包 → 起服务
 
 ```bash
 python -m pip install -e .
-python experiments/potential_customer/synthetic.py \
-  --out-dir experiments/potential_customer/data/demo/bank4k --seed 101 --n 4000
 python -m fkgb.workbench --port 7861
 ```
 
-浏览器打开 **http://127.0.0.1:7861/**。演示数据不入库，必须先生成；四槽载入、体检、目标产品与跳数、
-名单与两类证据、已覆盖清单、回测与导出、停止与排障见
-[docs/workbench-guide.md](docs/workbench-guide.md)。
+浏览器打开 **http://127.0.0.1:7861/**，点"载入演示数据"即可。默认载入 **30,000 人**演示四表；
+首次生成约 95–100 秒，页面会显示进度条与已用秒数（不会白屏）。需要快速自检时在演示数据下拉框
+选 **4,000 人（smoke test）**。演示数据不入库，由工作台按需生成到
+`experiments/potential_customer/data/demo/bank30k` 与 `.../bank4k`（`FKGB_DEMO_DIR` 可覆盖 30k 目录）。
+
+四槽载入、体检、目标产品与跳数、名单与四类证据、反事实列与人群切面、证据校准、金额折算卡、
+已覆盖清单、回测与导出、停止与排障见 [docs/workbench-guide.md](docs/workbench-guide.md)。
 
 完整依赖与全部测试：
 
 ```bash
 pip install -e ".[all]"     # numpy/pandas/scikit-learn + torch/scipy/matplotlib/pytest
-python -m pytest -q         # 51 个测试：路径搜索 / Lift / 时间切分 / 银行四表 / 联邦聚合 / 切分
+python -m pytest -q         # 58 个测试：路径搜索 / Lift / 时间切分 / 银行四表 / 工作台切面 / 联邦聚合 / 切分
 ```
 
 ### 1) 联邦 KGE 主实验（FB15k-237 + TransE）
@@ -112,24 +122,29 @@ powershell -NoProfile -ExecutionPolicy Bypass -File experiments\fb15k237_vertica
 ### 2) 银行四表挖掘 + 工作台
 
 ```bash
-# 生成 4,000 人演示数据（四表 + truth + 两个零对照）
+# 生成 30,000 人演示数据（四表 + truth + 两个零对照；约 100 秒）
+python experiments/potential_customer/synthetic.py \
+  --out-dir experiments/potential_customer/data/demo/bank30k --seed 101 --n 30000
+
+# 4,000 人 smoke test 档（可选）
 python experiments/potential_customer/synthetic.py \
   --out-dir experiments/potential_customer/data/demo/bank4k --seed 101 --n 4000
 
-# 命令行：双通道打分 + 名单 + 解释 + 体检（也可以用 fkgb synth 生成）
+# 命令行：五通道打分 + 名单 + 解释 + 体检（也可以用 fkgb synth 生成）
 python -m fkgb.cli mine \
-  --customers experiments/potential_customer/data/demo/bank4k/customers.csv \
-  --relations experiments/potential_customer/data/demo/bank4k/relations.csv \
-  --affiliations experiments/potential_customer/data/demo/bank4k/affiliations.csv \
-  --holdings experiments/potential_customer/data/demo/bank4k/holdings.csv \
+  --customers experiments/potential_customer/data/demo/bank30k/customers.csv \
+  --relations experiments/potential_customer/data/demo/bank30k/relations.csv \
+  --affiliations experiments/potential_customer/data/demo/bank30k/affiliations.csv \
+  --holdings experiments/potential_customer/data/demo/bank30k/holdings.csv \
   --target-product INS_CI --max-hops 2 --out-dir /tmp/pc/out
 
-# 工作台（四个数据槽 / 体检 / 名单与证据 / 时间切分 + 零对照回测）
+# 工作台（四槽 / 体检 / 反事实名单 / 人群切面 / 证据校准 / 金额折算卡 / 时间切分回测）
 python -m fkgb.workbench --port 7861
 ```
 
-工作台默认读 `experiments/potential_customer/data/demo/bank4k`；也可以用四个上传槽
-换成自己的 CSV（列名会自动映射）。完整操作流程、两类证据的读法与排障见
+工作台默认演示档是 30,000 人（`bank30k`），4,000 人（`bank4k`）保留为 smoke test；
+两档都可以不预先生成，由工作台首次载入时自动生成并显示进度。也可以用四个上传槽
+换成自己的 CSV（列名会自动映射）。完整操作流程、四类证据的读法、口径与排障见
 [docs/workbench-guide.md](docs/workbench-guide.md)。
 
 ### 3) 其它实验
@@ -152,7 +167,7 @@ python -m fkgb.workbench --port 7861
 | 3 | DGraphFin 关系增益 | **83% 增益与关系内容无关** | AUROC 0.7132→0.7901，但随机重连臂仍 0.7774；只加度数就到 0.7794 |
 | 4 | Pokec + Santander 拼接 | 真实社交图同配不够 | 自身特征 Lift@5%=5.00，加关系 4.74–5.04；前段选 k 有 5/6 次选到 k=0，唯一非零选择在后段归零 |
 | 5 | Berka 真实共同账户 | **测不出邻居内容信号** | 唯一增量是"有无共同账户邻居" AUROC +0.0125；邻居坏账 100% 缺失；保度重连后指标完全不变 |
-| 6 | 银行四表双通道挖掘（合成） | **群体 > 路径 > 自身；零对照有特异性** | 3 seed：full AUROC 0.611 vs self 0.548、path 0.572、group 0.588；Lift@5% 1.82 vs 1.12；关系打乱后路径 0.572→0.513、群体不动；归属打乱后组织口径 0.574→0.504、路径不动 |
+| 6 | 银行四表四通道挖掘（合成，**单机构基线**） | **自身最强；关系通道都高于随机但排序不可分辨；kNN 增量≈0** | 3 seed × n=30,000：self 0.653、lookalike 0.626、peer_industry 0.594、peer_company 0.560、path 0.566、full 0.700（对自身 +0.047，配对区间 [+0.001, +0.093]）；Lift@5% 3.36 vs 3.33；零对照：kNN 随机邻居 0.494、全模型换随机邻居 0.698、归属打乱后行业 0.510、关系打乱后路径通道置零 |
 | 7 | 业务侧 A/B（历史） | **负增益** | 行级 AUROC 0.9049→0.8987，客户级 P@5% 0.2975→0.2837 |
 
 每个数字的来源文件见 [docs/results.md](docs/results.md) 的"数字与产物对照"表。
@@ -171,7 +186,7 @@ federated-kg-bench/
 │   ├── kge/                   # TransE、FedE 聚合
 │   ├── graph/                 # 关系图、路径搜索、解释渲染
 │   ├── features/              # 特征矩阵与打分
-│   ├── mining/                # 银行四表双通道挖掘管线
+│   ├── mining/                # 银行四表四通道挖掘管线（自身/路径/同群/相似人群）
 │   ├── eval/                  # Lift/AUROC、时间切分、零对照
 │   ├── synth/                 # 合成图与银行四表生成
 │   ├── workbench/             # 本地工作台服务（含单页界面）
@@ -180,12 +195,12 @@ federated-kg-bench/
 │   ├── fb15k237_vertical_fede/    # 联邦 KGE 主实验
 │   ├── relation_sensitivity/      # 合成同配敏感性
 │   ├── relation_lift_exp/         # DGraphFin 关系增益 + 零对照
-│   ├── potential_customer/        # 银行四表双通道挖掘 + 工作台 + 演示数据
+│   ├── potential_customer/        # 银行四表四通道挖掘 + 工作台 + 演示数据
 │   ├── real_anchor/               # Berka 真实共同账户
 │   └── sparse_splice/             # Pokec + Santander 拼接
 ├── docs/
 │   ├── overview.md            # 项目总览：问题 / 路线 / 数字 / 边界
-│   ├── workbench-guide.md     # 工作台四槽操作与排障
+│   ├── workbench-guide.md     # 工作台操作、反事实/切面/证据校准/金额折算与排障
 │   ├── architecture.md        # 模块分层与依赖方向
 │   ├── methods.md             # 防泄漏 / 零对照 / 两条通道 / 指标口径
 │   ├── data.md                # 数据来源、许可与校验
@@ -206,7 +221,8 @@ federated-kg-bench/
 | Berka PKDD'99 | ≈66 MB | 镜像 tar.gz（sha256 `aa623a57…`） |
 | SNAP soc-pokec | ≈555 MB | SNAP 官方；画像分段并发下载 |
 | Santander 宽表 | ≈17 MB | 仓库所有者提供，不在本仓库 |
-| 合成银行四表 / 4,000 人演示 | ≈1.8 MB | `fkgb synth`、`experiments/potential_customer/synthetic.py` |
+| 合成银行四表 / 30,000 人演示 | ≈10 MB | `fkgb synth`、`experiments/potential_customer/synthetic.py` |
+| 合成银行四表 / 4,000 人 smoke test | ≈1.8 MB | 同上 |
 
 来源、许可与逐项校验值见 [docs/data.md](docs/data.md)。
 
