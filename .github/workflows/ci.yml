@@ -29,7 +29,7 @@ jobs:
           pip install -e ".[dev]"
 
       - name: 纯 Python 单测（不需 torch）
-        # 覆盖路径搜索 / Lift / 时间切分 / 联邦切分
+        # 覆盖路径搜索 / Lift / 时间切分 / 银行四表 / 联邦切分
         run: python -m pytest -q --ignore=tests/test_federated.py
 
       - name: 安装 CPU 版 torch（失败不阻塞）
@@ -57,6 +57,6 @@ jobs:
           python -m build --wheel
           python -m pip install dist/*.whl
           # 只导入核心模块：torch / xgboost 属于可选 extras，不装也要能 import
-          python -c "import fkgb, fkgb.kge, fkgb.eval.lift, fkgb.graph.relgraph, fkgb.features.scoring, fkgb.mining.customer, fkgb.workbench.app, fkgb.data.fb15k237; print('fkgb core import ok', fkgb.__version__)"
+          python -c "import fkgb, fkgb.kge, fkgb.eval.lift, fkgb.graph.relgraph, fkgb.features.scoring, fkgb.mining.bank, fkgb.workbench.app, fkgb.data.fb15k237; print('fkgb core import ok', fkgb.__version__)"
       - name: CLI 冒烟
         run: fkgb --help
