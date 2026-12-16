@@ -6,7 +6,7 @@ prepare-data   下载 FB15k-237 并生成 ID 映射（含 sha256/行数校验）
 make-splits    生成关系（纵向）或实体（横向对照）联邦切分
 train          单机 TransE 训练（集中式，或指定切分的某个客户端）
 federated      FedE 式联邦训练（只聚合实体表）
-mine           潜在客户挖掘（双通道打分 + 名单 + 解释）
+mine           潜在客户挖掘（四条通道打分 + 名单 + 解释）
 synth          生成合成银行四表（客户/关系/归属/持有）
 workbench      启动本地工作台服务
 """
@@ -68,12 +68,16 @@ def build_parser() -> argparse.ArgumentParser:
 
     from .mining.bank import add_mine_arguments
 
-    add_mine_arguments(sub.add_parser("mine", help="潜在客户挖掘（双通道打分 + 名单 + 解释）"))
+    add_mine_arguments(sub.add_parser(
+        "mine",
+        help="潜在客户挖掘（四条通道：自身特征 / 家庭路径 / 同群采纳·公司/行业 / 相似人群 kNN）",
+    ))
 
     p = sub.add_parser("synth", help="生成合成银行四表")
     p.add_argument("--out-dir", required=True)
     p.add_argument("--seed", type=int, default=101)
-    p.add_argument("--n", type=int, default=4000)
+    p.add_argument("--n", type=int, default=30000,
+                   help="客户数，默认 30000（与工作台演示档一致）；4000 仅用于快速自检")
     p.add_argument("--target-rate", type=float, default=None)
     p.add_argument("--horizon", type=int, default=48)
     p.add_argument("--cutoff", type=int, default=36)

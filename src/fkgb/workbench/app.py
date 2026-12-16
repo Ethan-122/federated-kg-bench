@@ -1,4 +1,4 @@
-"""本地工作台：银行四数据槽 + 体检 + 双通道名单 + 时间切分回测。
+"""本地工作台：银行四数据槽 + 体检 + 四条通道名单 + 时间切分回测。
 
 只依赖标准库 + pandas/sklearn（与实验环境一致），用 ``python -m fkgb.workbench`` 启动。
 
@@ -16,7 +16,7 @@ POST /api/demo?n=30000|4000    载入演示数据（默认 30,000 人；首次�
 GET  /api/demo/progress        演示数据生成 / 载入进度
 POST /api/clear?slot=          清空一个槽
 POST /api/inspect              体检（覆盖率 / 公司规模 / 关系类型 / 产品）
-POST /api/run                  五通道打分 + 解释 + 反事实列 + cohort 切面
+POST /api/run                  四条通道打分 + 解释 + 反事实列 + cohort 切面
 POST /api/evidence             按需补算单个客户的路径 / 群体证据
 POST /api/backtest             时间切分 + 三个零对照 + 通道体检 + 证据校准
 GET  /api/export?session=&kind=ranking|covered&cohort=  导出名单（按当前切面）或已覆盖清单
@@ -256,7 +256,7 @@ def inspect_session(session, target_product=None, max_hops=2):
         checks.append({"level": "info",
                        "message": f"{cs['n_le_5']} 家公司员工数 ≤5，持有率会向全局均值收缩"})
     if not checks:
-        checks.append({"level": "ok", "message": "四表齐备，可以做双通道体检与打分"})
+        checks.append({"level": "ok", "message": "四表齐备，可以做四条通道体检与打分"})
     return {"ok": True, "checks": checks, "products": products,
             "target_product": target, "diagnostics": diag,
             "slot_summary": session.summary()["slots"]}

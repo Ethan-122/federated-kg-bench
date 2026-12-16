@@ -24,7 +24,7 @@
   行业、任职年限找 K 近邻，输出近邻已购率、邻居数、平均相似度；零对照是
   "保度随机邻居"（邻居数仍为 K，随机选人）。
 
-四条通道与自身特征一起进入一个五特征逻辑回归：``score = sigmoid(b + w_self*self
+四条通道展开成五个打分特征，一起进入一个五特征逻辑回归：``score = sigmoid(b + w_self*self
 + w_path*path + w_peer_company*pc + w_peer_industry*pi + w_lookalike*lk)``；
 每条通道的贡献可以拆开，解释能区分"路径证据""同群证据""相似人群证据"。
 
@@ -903,7 +903,7 @@ def fit_model(inputs: BankInputs, cfg: BankConfig, y=None, comp=None):
         -8.0, 8.0)
 
     F_train = _feature_matrix(self_llr_train, comp)
-    # 五条通道量纲不同：按训练快照标准化后再学权重，避免某一通道的尺度压倒其它通道
+    # 五个特征量纲不同：按训练快照标准化后再学权重，避免某一通道的尺度压倒其它通道
     mu = F_train[inputs.eligible].mean(axis=0)
     sd = F_train[inputs.eligible].std(axis=0)
     sd[sd < 1e-9] = 1.0
@@ -1618,7 +1618,7 @@ def _safe_auc(y, score):
 
 
 def _raw_channel_scores(model):
-    """五条通道的未加权原始分数（自身 / 路径 / 公司 / 行业 / kNN）。"""
+    """五个特征的未加权原始分数（自身 / 路径 / 公司 / 行业 / kNN）。"""
     return {
         "self": model["features"][:, 0],
         "path": np.log1p(model["path_signal"]),
@@ -1873,8 +1873,9 @@ def family_task(inputs: BankInputs, frames, cutoff_abs, horizon, target_product,
 def evaluate(cfg: BankConfig, seed=42, null_controls=True, frames=None):
     """时间切分评测：训练窗口定权重，评估窗口只验一次。
 
-    * 训练快照 = ``cutoff - 2*horizon``；训练标签 = 这个 24 个月窗口内的新增持有
-      （流量，而不是存量客户），这样权重学的是"未来会不会买"。
+    * 训练快照 = ``cutoff - horizon``（默认 12 个月，与评估窗口等长）；训练标签 =
+      ``(cutoff - horizon, cutoff]`` 内的新增持有（流量，而不是存量客户），这样权重
+      学的是"未来会不会买"。
     * 评估快照 = ``cutoff``；标签 = ``(cutoff, cutoff+horizon]`` 内的新增持有。
     * 特征只用快照之前的关系 / 归属 / 持有记录。
     """
@@ -2182,7 +2183,7 @@ def cfg_from_args(args) -> BankConfig:
 
 
 def main(argv=None):
-    args = add_mine_arguments(argparse.ArgumentParser(description="银行四表双通道挖掘")).parse_args(argv)
+    args = add_mine_arguments(argparse.ArgumentParser(description="银行四表四条通道挖掘")).parse_args(argv)
     cfg = cfg_from_args(args)
     if args.evaluate:
         res = evaluate(cfg, seed=args.seed)

@@ -9,7 +9,8 @@
 浏览器打开终端打印的地址（默认 http://127.0.0.1:7861）。
 
 静态页面固定在包目录；演示数据默认取
-``experiments/potential_customer/data/demo/bank4k``，可用环境变量 ``FKGB_DEMO_DIR`` 覆盖。
+``experiments/potential_customer/data/demo/bank30k``（30,000 人），可用环境变量
+``FKGB_DEMO_DIR`` 覆盖（只对 30,000 人档生效；4,000 人档固定用 ``bank4k`` 做快速自检）。
 """
 
 from .app import main
