@@ -6,10 +6,10 @@
 启动
 ----
     python -m fkgb.workbench          # 或 python experiments/potential_customer/workbench.py
-浏览器打开终端打印的地址（默认 http://127.0.0.1:8765）。
+浏览器打开终端打印的地址（默认 http://127.0.0.1:7861）。
 
-静态资源与 demo 数据按以下顺序查找：包目录 → 当前目录 → ``experiments/potential_customer``；
-也可用环境变量 ``FKGB_DEMO_ROOT`` 指定 demo 数据目录。
+静态页面固定在包目录；演示数据默认取
+``experiments/potential_customer/data/demo/bank4k``，可用环境变量 ``FKGB_DEMO_DIR`` 覆盖。
 """
 
 from .app import main
