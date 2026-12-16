@@ -1,10 +1,25 @@
-"""潜在客户挖掘管线。"""
+"""潜在客户挖掘管线：银行四表的路径通道 + 群体通道。"""
 
-from .customer import (
+from .bank import (
     build_explanations,
+    candidate_mask,
+    channel_health,
+    covered_candidates,
     diagnostics,
-    graph_payload,
+    evaluate,
+    fit_channels,
     run,
+    score_candidates,
 )
 
-__all__ = ["build_explanations", "diagnostics", "graph_payload", "run"]
+__all__ = [
+    "build_explanations",
+    "candidate_mask",
+    "channel_health",
+    "covered_candidates",
+    "diagnostics",
+    "evaluate",
+    "fit_channels",
+    "run",
+    "score_candidates",
+]

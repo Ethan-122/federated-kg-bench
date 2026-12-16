@@ -1,65 +1,69 @@
-"""兼容入口：潜在客户挖掘引擎。
+"""潜在客户挖掘引擎入口（银行四表版）。
 
-实现已收进包：
+实现见 ``fkgb.mining.bank``：
 
-* 图与路径搜索 —— ``fkgb.graph.relgraph``
-* 特征与打分   —— ``fkgb.features.scoring``
-* 名单/解释/诊断 —— ``fkgb.mining.customer``
+* 路径通道：角色感知的家庭路径（监护人 / 联名账户 / 共同借款 / 保单 / 同住）
+* 群体通道：同公司 / 同行业 / 同画像持有率（小样本收缩 + leave-one-out）
+* 自身特征：客户表与本人持有产品
 
-本文件保留原有名字（``engine.load_inputs`` / ``engine.EngineConfig`` 等），
-既可以直接运行 ``python engine.py --customers ...``，也可以继续 ``import engine``。
+直接运行会生成名单、解释与体检 JSON：
+
+    python engine.py --customers ... --relations ... --affiliations ... --holdings ... \
+        --target-product INS_CI --out-dir out
 """
 
 from __future__ import annotations
 
-from fkgb.config import DEFAULT_PHRASES, EngineConfig
-from fkgb.features.scoring import (
-    Inputs,
-    build_design_matrix,
-    fit_and_score,
-    load_inputs,
-    rank_candidates,
-)
-from fkgb.features.scoring import build_feature_matrix as _build_feature_matrix
-from fkgb.graph.relgraph import (
-    RelGraph,
-    compute_relation_features,
-    enumerate_paths,
-    holder_distances,
-    pattern_ok,
-    pick_diverse,
-    render_sentence,
-)
-from fkgb.graph.relgraph import pattern_ok as _pattern_ok
-from fkgb.mining.customer import (
+from fkgb.config import BankConfig
+from fkgb.mining.bank import (  # noqa: F401
+    BankInputs,
+    add_mine_arguments,
+    apply_model,
     build_explanations,
-    build_parser,
+    candidate_mask,
     cfg_from_args,
+    channel_components,
+    channel_health,
+    compute_group_channel,
+    compute_path_channel,
+    covered_candidates,
     diagnostics,
+    evaluate,
+    fit_channels,
+    fit_model,
+    load_bank_inputs,
     main,
-    parse_patterns,
-    parse_weights,
+    parse_month,
+    read_tables,
+    role_of,
     run,
+    score_candidates,
 )
-from fkgb.mining.customer import graph_payload as _graph_payload
 
 __all__ = [
-    "DEFAULT_PHRASES",
-    "EngineConfig",
-    "Inputs",
-    "RelGraph",
-    "build_design_matrix",
+    "BankConfig",
+    "BankInputs",
+    "add_mine_arguments",
+    "apply_model",
     "build_explanations",
-    "build_parser",
-    "compute_relation_features",
+    "candidate_mask",
+    "cfg_from_args",
+    "channel_components",
+    "channel_health",
+    "compute_group_channel",
+    "compute_path_channel",
+    "covered_candidates",
     "diagnostics",
-    "enumerate_paths",
-    "fit_and_score",
-    "holder_distances",
-    "load_inputs",
+    "evaluate",
+    "fit_channels",
+    "fit_model",
+    "load_bank_inputs",
     "main",
-    "rank_candidates",
+    "parse_month",
+    "read_tables",
+    "role_of",
     "run",
+    "score_candidates",
 ]
 
 

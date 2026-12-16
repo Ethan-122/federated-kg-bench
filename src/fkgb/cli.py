@@ -6,8 +6,8 @@ prepare-data   下载 FB15k-237 并生成 ID 映射（含 sha256/行数校验）
 make-splits    生成关系（纵向）或实体（横向对照）联邦切分
 train          单机 TransE 训练（集中式，或指定切分的某个客户端）
 federated      FedE 式联邦训练（只聚合实体表）
-mine           潜在客户挖掘（打分 + 名单 + 解释路径）
-synth          生成合成客户/关系/持有三表
+mine           潜在客户挖掘（双通道打分 + 名单 + 解释）
+synth          生成合成银行四表（客户/关系/归属/持有）
 workbench      启动本地工作台服务
 """
 
@@ -66,22 +66,22 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--local-epochs", type=int, default=10)
     _add_model_args(p)
 
-    from .mining.customer import add_mine_arguments
+    from .mining.bank import add_mine_arguments
 
-    add_mine_arguments(sub.add_parser("mine", help="潜在客户挖掘（打分 + 名单 + 解释）"))
+    add_mine_arguments(sub.add_parser("mine", help="潜在客户挖掘（双通道打分 + 名单 + 解释）"))
 
-    p = sub.add_parser("synth", help="生成合成三表")
+    p = sub.add_parser("synth", help="生成合成银行四表")
     p.add_argument("--out-dir", required=True)
     p.add_argument("--seed", type=int, default=101)
-    p.add_argument("--rho", type=float, default=0.8)
-    p.add_argument("--n", type=int, default=6000)
-    p.add_argument("--n-groups", type=int, default=300)
-    p.add_argument("--target-rate", type=float, default=0.05)
-    p.add_argument("--tiers", action="store_true", help="按弱/中/强三档生成分期采纳演示数据")
+    p.add_argument("--n", type=int, default=4000)
+    p.add_argument("--target-rate", type=float, default=None)
+    p.add_argument("--horizon", type=int, default=48)
+    p.add_argument("--cutoff", type=int, default=36)
+    p.add_argument("--no-nulls", action="store_true")
 
     p = sub.add_parser("workbench", help="启动本地工作台服务")
     p.add_argument("--host", default="127.0.0.1")
-    p.add_argument("--port", type=int, default=8765)
+    p.add_argument("--port", type=int, default=7861)
     p.add_argument("--open", action="store_true")
 
     return parser
@@ -119,24 +119,18 @@ def main(argv=None) -> int:
         return 0
 
     if args.cmd == "mine":
-        from .mining.customer import cfg_from_args, run
+        from .mining.bank import cfg_from_args, run
 
         run(cfg_from_args(args))
         return 0
 
     if args.cmd == "synth":
-        from .synth.customer import TIER_RHOS, generate
+        from .synth.bank import generate
 
-        out_dir = Path(args.out_dir)
-        if args.tiers:
-            for tier, rho in TIER_RHOS.items():
-                meta = generate(args.seed, rho, out_dir / tier, n=args.n, n_groups=args.n_groups,
-                                target_rate=args.target_rate, staged_adoption=True, tier=tier)
-                print(json.dumps(meta, ensure_ascii=False, indent=2))
-        else:
-            meta = generate(args.seed, args.rho, out_dir, n=args.n, n_groups=args.n_groups,
-                            target_rate=args.target_rate)
-            print(json.dumps(meta, ensure_ascii=False, indent=2))
+        meta = generate(seed=args.seed, n=args.n, out_dir=args.out_dir,
+                        write_nulls=not args.no_nulls, target_rate=args.target_rate,
+                        horizon=args.horizon, cutoff=args.cutoff)
+        print(json.dumps(meta, ensure_ascii=False, indent=2))
         return 0
 
     if args.cmd == "workbench":

@@ -52,3 +52,39 @@ def rewire_pairs(src, dst, rel, seed):
         if idx.size > 1:
             new_dst[idx] = dst[idx[rng.permutation(idx.size)]]
     return src.copy(), new_dst, rel.copy()
+
+
+def shuffle_relation_table(df, rel_col="rel_type", dst_col="dst", seed=42):
+    """在 DataFrame 上做关系零对照：同一关系类型内随机重连终点。
+
+    保持每一行的 src / 单据类型 / 时间，以及每个 (src, rel_type) 的出度；
+    破坏"哪两个人由这张单据连起来"。
+    """
+    rng = np.random.default_rng(seed)
+    out = df.copy()
+    dst = out[dst_col].to_numpy().copy()
+    rel = out[rel_col].to_numpy()
+    for rt in np.unique(rel):
+        idx = np.nonzero(rel == rt)[0]
+        if idx.size > 1:
+            dst[idx] = dst[idx[rng.permutation(idx.size)]]
+    out[dst_col] = dst
+    return out
+
+
+def shuffle_membership_table(df, org_type_col="org_type", id_col="customer_id", seed=42):
+    """组织归属零对照：同一 org_type 内随机置换 customer_id。
+
+    保持组织规模、每个组织的起止日期分布与总行数；
+    破坏"谁属于哪个组织"，因此同公司/同行业的持有率不再有真实口径效应。
+    """
+    rng = np.random.default_rng(seed)
+    out = df.copy()
+    cid = out[id_col].to_numpy().copy()
+    org_type = out[org_type_col].to_numpy()
+    for ot in np.unique(org_type):
+        idx = np.nonzero(org_type == ot)[0]
+        if idx.size > 1:
+            cid[idx] = cid[idx[rng.permutation(idx.size)]]
+    out[id_col] = cid
+    return out
