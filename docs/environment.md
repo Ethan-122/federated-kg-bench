@@ -12,7 +12,7 @@
 | Python | **3.14.3** | 全部 |
 | numpy | **2.4.3** | 全部 |
 | pandas | **3.1.1** | 数据装载、合成数据、报表 |
-| scikit-learn | **1.9.1** | `real_anchor`、`potential_customer`（HistGradientBoosting） |
+| scikit-learn | **1.9.1** | `real_anchor`、`potential_customer`（LogisticRegression + StandardScaler） |
 | xgboost | **3.4.1** | `relation_sensitivity`（250 棵树 / depth 4 / lr 0.05） |
 | scipy | **1.18.1** | `real_anchor`（beta、fisher_exact）、`relation_lift_exp`（稀疏矩阵） |
 | numpy 之外的科学栈 | — | 无 CuPy / 无 GPU 加速 |

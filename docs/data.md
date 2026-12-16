@@ -20,7 +20,7 @@
 | Berka PKDD'99（8 张 `.asc`） | 真实关系锚点 | 约 66 MB | 镜像 tar.gz（21,221,515 B，sha256 `aa623a57…c18d9`） | `run_experiment.py` 启动时校验行数与 sha256 |
 | SNAP soc-pokec（关系 + 画像） | 稀疏拼接 | 约 555 MB | SNAP 官方；画像用 `dl_profiles.py` 8 段并发下载 | sha256 `1A23E0EC…9B14`（关系）、`D4C6B015…BAD9`（画像） |
 | Santander 客户产品宽表 | 业务侧 A/B、拼接 | 约 17 MB | 仓库所有者提供（不入库） | 无公开校验值 |
-| 合成数据（客户/关系/持有） | 敏感性分析、工作台 demo | 按需生成 | `fkgb synth`、`experiments/potential_customer/synthetic.py` | seed + 参数决定，可完全复现 |
+| 合成银行四表 + 4,000 人演示 | 潜在客户挖掘、工作台 demo | ≈1.1 MB（CSV） | `fkgb synth`、`experiments/potential_customer/synthetic.py` | seed + 参数决定，可完全复现 |
 
 ## 各实验的数据要求
 
@@ -37,17 +37,52 @@ experiments/fb15k237_vertical_fede/
 └── data/splits/        # 生成的切分（不入库）
 ```
 
-### 多跳挖掘 / 工作台
+### 潜在客户挖掘 / 工作台（银行四表）
 
-三张 CSV（列名可映射，工作台会自动识别）：
+四张 CSV，按银行真实记录方式组织：**关系是业务单据的副产品，不是"朋友/熟人"标签**。
+工作台会自动识别常见中文/英文别名（客户号→`customer_id`、产品→`product_id` 等）。
 
-| 表 | 必需列 | 可选列 |
+| 表 | 必需列 | 说明 |
 |---|---|---|
-| 客户表 | `customer_id` + 任意特征列（数值直接用，低基数文本列 one-hot） | — |
-| 关系表 | `src`, `dst`, `rel_type` | `ts`（时间，用于 `as_of` 截断） |
-| 持有表 | `customer_id`, `product` | `date`（用于时间切分回测） |
+| 客户表 `customers.csv` | `customer_id`, `birth_year`, `gender`, `city`, `occupation`, `income_band`, `aum_band`, `open_date` | 收入档 / 资产档为 1–8 的整数档；城市、职业为文本 |
+| 关系表 `relations.csv` | `src`, `dst`, `rel_type`, `basis`, `ts` | `basis` 是来源单据（如"保单 POL000123"），`ts` 是单据发生年月 |
+| 归属表 `affiliations.csv` | `customer_id`, `org_type`, `org_id`, `start_date`, `end_date` | `org_type` 只能是 `company` 或 `industry`；`end_date` 空 = 仍在职；允许换过公司、同时属于公司 + 行业 |
+| 持有表 `holdings.csv` | `customer_id`, `product_id`, `role`, `amount`, `start_date`, `policy_id`（可选） | `role` 为 `holder`（自有理财）/ `policyholder`（投保人）/ `insured`（被保人）；保单号把投保人与被保人两行连起来 |
 
-`--target-product` 必须出现在持有表的 `product` 列里，且至少有一个客户持有。
+关系类型只有五种，方向语义固定：
+
+| `rel_type` | 方向 | 来源单据 | 典型角色 |
+|---|---|---|---|
+| `guardian` | src=监护人，dst=未成年人 | 未成年人开户申请书 | 父亲 / 母亲 / 子女 |
+| `joint_account` | 无向 | 联名账户开户协议 | 配偶 / 联名账户共有人 |
+| `co_borrower` | src=主借人，dst=共同借款人 | 个人住房贷款合同 | 配偶 / 子女 / 父母 |
+| `policyholder_insured` | src=投保人，dst=被保人 | 保单 | 母亲 / 父亲 / 配偶 / 成年子女 |
+| `shared_address` | 无向 | 居住地址登记表 | 同住人（弱关系） |
+
+"父亲/母亲/配偶/子女"不写进数据，由单据方向 + 双方年龄 + 性别推出
+（`fkgb.mining.bank.role_of`）。
+
+产品至少两类：**自有理财**（本人持有，`role=holder`）与**保险**（投保人与被保人分离，
+同一保单号下两行）。演示数据含 `WM_SAFE`（稳健理财）、`WM_FUND`（混合基金）、
+`INS_CI`（重疾险，默认目标产品）、`INS_MED`（医疗险）、`INS_ANN`（年金险）。
+
+`--target-product` 必须出现在持有表的 `product_id` 列里，且 `role=policyholder`
+（保险）或 `role=holder`（理财）至少有一个客户持有。
+
+#### 演示数据 `experiments/potential_customer/data/demo/bank4k`
+
+由 `fkgb.synth.bank.generate(seed=101, n=4000)` 生成，约 1.8 MB：
+
+- 4,000 人（2,942 名成年人 / 1,058 名未成年人）；6,110 条关系、5,753 条归属、7,606 条持有；
+- 44 家公司、8 个行业；公司员工数中位数 51、P90 120、最大 200；
+- 2021-01 起 48 个月观察窗，切点 2023-12；目标产品 `INS_CI` 在切点有 629 名投保人；
+- 家庭年龄是硬约束：父母年龄 − 子女年龄 ≥ 18（第二配偶同样约束）、`guardian` 单据落在
+  子女满 18 岁之前且监护人当时已成年、子女为父母投保要求父母 ≥ 60 岁且子女成年且有收入记录；
+- 额外两个零对照文件：`relations_shuffled.csv`（同类型重连 dst）与
+  `affiliations_shuffled.csv`（同 org_type 置换 customer_id）。
+- 三股机制的强度参数写在 `meta.json` 的 `mechanism` 字段，与实验 `config.json` 一致。
+
+数据不入库；需要时用 `python experiments/potential_customer/synthetic.py --out-dir ...` 现场生成。
 
 ### Berka 锚点
 

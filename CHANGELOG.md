@@ -5,8 +5,32 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **潜在客户挖掘按银行真实数据形态重造**：客户 / 关系 / 归属 / 持有四张表；关系只保留
+  `guardian` / `joint_account` / `co_borrower` / `policyholder_insured` / `shared_address`
+  五种业务单据，角色（母亲、配偶、成年子女）由单据方向与年龄推出。
+- 打分改为双通道：角色感知的家庭路径 + 同公司/同行业/同画像持有率（小样本收缩 +
+  leave-one-out），与客户自身特征标准化后组合；解释区分路径证据与群体证据。
+- 评测改为时间切分（训练窗口学权重、评估窗口只验一次）+ 关系打乱 / 归属打乱两个零对照，
+  并增加组织口径的特异性检验；"跳"重新定义为跨过的业务单据数。
+- 工作台改为四个数据槽，体检增加覆盖率、公司规模分布、关系类型分布；名单增加证据类型列、
+  跳数与样本量；回测支持两个零对照。
+- 演示数据改为 4,000 人银行四表（含 truth 与两个零对照文件），旧的 weak/medium/strong
+  "熟人"示例数据删除。
+
+### Removed
+
+- `fkgb.synth.customer`、`fkgb.mining.customer` 与实验侧 `render_graph.py`、工作台 HTML 副本；
+  通用图实验仍使用 `fkgb.graph.relgraph` / `fkgb.features.scoring`。
+
 ### Fixed
 
+- 合成银行四表的家庭年龄口径：建户时强制**父母年龄 − 子女年龄 ≥ 18**（第二配偶同样约束）；
+  `guardian` 单据必须落在子女满 18 岁之前且监护人当时已成年；子女为父母投保要求
+  **父母 ≥ 60 岁、子女成年且有收入记录**。修复前有 133 对亲子（46 对 <14、最小 5 岁，
+  涉及 48 张保单）、62 张 guardian 单据、1 张目标产品保单越界，修复后均为 0；
+  演示数据（seed 101）与 3 seed 评测按新数据重跑，结论方向不变。
 - `fkgb.kge` 惰性导出：`import fkgb` / `import fkgb.kge` 不再在包初始化阶段强依赖 torch，
   缺 torch 时只在访问 `train_local` / `TransE` 等符号时抛出带安装提示的 `ModuleNotFoundError`。
   （GitHub Actions 首跑暴露：`package` job 未装 extras，`import fkgb.kge.transe` 直接失败。）

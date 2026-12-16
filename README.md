@@ -7,11 +7,16 @@
 在此设定下回答三个问题，并且把负结果一并报告。
 
 1. 只交换实体表示的联邦训练，能不能替代集中式训练的可用性？代价是什么？
-2. 多跳关系特征能不能比"只用客户自身特征"更准地找出潜在客户？
-3. 如果能，增益是来自**关系内容**，还是只是**度数/连接规模**或**泄漏**造成的假象？
+2. 关系证据能不能比"只用客户自身特征"更准地找出潜在客户？
+3. 如果能，增益是来自**关系/组织内容**，还是只是**度数/连接规模**或**泄漏**造成的假象？
 
-> 一句话结论：**联邦买到的是覆盖面，不是精度；关系特征的价值高度依赖同配强度，
-> 而多数"看起来有效"的增益在零对照下会消失。** 详见 [docs/results.md](docs/results.md)。
+潜在客户挖掘已按银行真实数据形态重造：客户 / 关系 / 归属 / 持有四张表，关系是业务单据
+（未成年开户、联名账户、共同借款、保单、同住地址）的副产品；打分走"角色感知的家庭路径"、
+"同公司/同行业/同画像的收缩持有率"与"自身特征"三路。
+
+> 一句话结论：**联邦买到的是覆盖面，不是精度；关系证据的价值高度依赖业务内容，
+> 多数"看起来有效"的增益在零对照下会消失。** 银行四表里，群体口径与家庭路径都有稳定正增量，
+> 但两者都对"打乱对应内容"的零对照敏感。详见 [docs/results.md](docs/results.md)。
 
 ## 这是什么
 
@@ -28,17 +33,18 @@
 flowchart TD
     CLI[fkgb.cli] --> DATA[fkgb.data<br/>下载 / 校验 / 联邦切分]
     CLI --> KGE[fkgb.kge<br/>TransE + FedE 聚合]
-    CLI --> MINE[fkgb.mining<br/>打分 → 名单 → 解释]
-    CLI --> WB[fkgb.workbench<br/>本地 HTTP 工作台]
-    CLI --> SYN[fkgb.synth<br/>合成图 / 合成客户]
+    CLI --> MINE[fkgb.mining.bank<br/>路径/群体/自身 → 名单 → 解释]
+    CLI --> WB[fkgb.workbench<br/>四数据槽工作台]
+    CLI --> SYN[fkgb.synth.bank<br/>银行四表生成]
 
-    MINE --> FEAT[fkgb.features<br/>特征矩阵 + HistGB]
-    MINE --> GRAPH[fkgb.graph<br/>关系图 / 路径枚举 / 解释渲染]
-    FEAT --> GRAPH
-    FEAT --> CFG[fkgb.config]
+    MINE --> CFG[fkgb.config<br/>BankConfig]
+    MINE --> EVAL[fkgb.eval<br/>Lift / 时间切分 / 零对照]
+
+    FEAT[fkgb.features<br/>通用图特征] --> GRAPH[fkgb.graph<br/>关系图 / 路径枚举]
+    FEAT --> CFG
     GRAPH --> CFG
 
-    SYN --> EVAL[fkgb.eval<br/>Lift / 时间切分 / 零对照 / 选 k]
+    SYN --> EVAL
     KGE --> DATA
 
     EVAL -.-> EXP[experiments/*]
@@ -50,11 +56,12 @@ flowchart TD
 
 ```
 customers.csv ┐
-relations.csv ├─→ load_inputs ─→ RelGraph ─→ 1..k 跳关系特征 ┐
-holdings.csv  ┘                          └─→ 自身特征 ────────┴─→ HistGB 打分
+relations.csv ├─→ load_bank_inputs ─→ 路径通道（角色感知 DFS，1..k 张单据）┐
+affiliations ┤                     ├─→ 群体通道（同公司/同行业/同画像 + 收缩）├─→ 标准化 + 组合 → 名单
+holdings.csv  ┘                     └─→ 自身特征（客户表 + 本人持有）─────────┘
                                                                   ├─→ ranking.csv
-                                                                  ├─→ enumerate_paths → explanations.csv/json（句子 + 边行号）
-                                                                  └─→ diagnostics.json（逐关系类型持有同配性）
+                                                                  ├─→ explanations.csv/json（路径句子 + 群体样本量/倍数）
+                                                                  └─→ diagnostics.json（覆盖率/公司规模/关系类型）
 ```
 
 模块边界与依赖方向见 [docs/architecture.md](docs/architecture.md)。
@@ -63,7 +70,7 @@ holdings.csv  ┘                          └─→ 自身特征 ────�
 
 ```bash
 pip install -e ".[all]"     # numpy/pandas/scikit-learn + torch/scipy/matplotlib/pytest
-python -m pytest -q         # 41 个测试：路径搜索 / Lift / 时间切分 / 联邦聚合 / 切分
+python -m pytest -q         # 51 个测试：路径搜索 / Lift / 时间切分 / 银行四表 / 联邦聚合 / 切分
 ```
 
 ### 1) 联邦 KGE 主实验（FB15k-237 + TransE）
@@ -84,18 +91,27 @@ powershell -NoProfile -ExecutionPolicy Bypass -File experiments\fb15k237_vertica
 
 数据在首次运行时下载并按 sha256 校验（见 `experiments/fb15k237_vertical_fede/data/README.md`）。
 
-### 2) 多跳挖掘 + 工作台
+### 2) 银行四表挖掘 + 工作台
 
 ```bash
-# 生成一档合成数据并出名单与解释
-python experiments/potential_customer/synthetic.py --out-dir /tmp/pc --seed 101 --rho 0.8 --n 6000
-python -m fkgb.cli mine \
-  --customers /tmp/pc/customers.csv --relations /tmp/pc/relations.csv \
-  --holdings /tmp/pc/holdings.csv --target-product TARGET --max-hops 3 --out-dir /tmp/pc/out
+# 生成 4,000 人演示数据（四表 + truth + 两个零对照）
+python experiments/potential_customer/synthetic.py \
+  --out-dir experiments/potential_customer/data/demo/bank4k --seed 101 --n 4000
 
-# 工作台（浏览器里上传三表 / 看名单 / 看解释路径 / 跑前后段回测）
-python -m fkgb.workbench --open
+# 命令行：双通道打分 + 名单 + 解释 + 体检（也可以用 fkgb synth 生成）
+python -m fkgb.cli mine \
+  --customers experiments/potential_customer/data/demo/bank4k/customers.csv \
+  --relations experiments/potential_customer/data/demo/bank4k/relations.csv \
+  --affiliations experiments/potential_customer/data/demo/bank4k/affiliations.csv \
+  --holdings experiments/potential_customer/data/demo/bank4k/holdings.csv \
+  --target-product INS_CI --max-hops 2 --out-dir /tmp/pc/out
+
+# 工作台（四个数据槽 / 体检 / 名单与证据 / 时间切分 + 零对照回测）
+python -m fkgb.workbench --port 7861
 ```
+
+工作台默认读 `experiments/potential_customer/data/demo/bank4k`；也可以用四个上传槽
+换成自己的 CSV（列名会自动映射）。
 
 ### 3) 其它实验
 
@@ -117,7 +133,7 @@ python -m fkgb.workbench --open
 | 3 | DGraphFin 关系增益 | **83% 增益与关系内容无关** | AUROC 0.7132→0.7901，但随机重连臂仍 0.7774；只加度数就到 0.7794 |
 | 4 | Pokec + Santander 拼接 | 真实社交图同配不够 | 自身特征 Lift@5%=5.00，加关系 4.74–5.04；前段选 k 有 5/6 次选到 k=0，唯一非零选择在后段归零 |
 | 5 | Berka 真实共同账户 | **测不出邻居内容信号** | 唯一增量是"有无共同账户邻居" AUROC +0.0125；邻居坏账 100% 缺失；保度重连后指标完全不变 |
-| 6 | 多跳挖掘（合成） | rho ≤ 0.4 时多跳不如自身特征 | rho=0：hop3 2.53 < self 2.71；零对照全程平在 2.40；临界点 hop3−self = 0.438 |
+| 6 | 银行四表双通道挖掘（合成） | **群体 > 路径 > 自身；零对照有特异性** | 3 seed：full AUROC 0.611 vs self 0.548、path 0.572、group 0.588；Lift@5% 1.82 vs 1.12；关系打乱后路径 0.572→0.513、群体不动；归属打乱后组织口径 0.574→0.504、路径不动 |
 | 7 | 业务侧 A/B（历史） | **负增益** | 行级 AUROC 0.9049→0.8987，客户级 P@5% 0.2975→0.2837 |
 
 每个数字的来源文件见 [docs/results.md](docs/results.md) 的"数字与产物对照"表。
@@ -136,16 +152,16 @@ federated-kg-bench/
 │   ├── kge/                   # TransE、FedE 聚合
 │   ├── graph/                 # 关系图、路径搜索、解释渲染
 │   ├── features/              # 特征矩阵与打分
-│   ├── mining/                # 潜在客户挖掘管线
-│   ├── eval/                  # Lift/AUROC、时间切分、零对照、选 k
-│   ├── synth/                 # 合成图与合成客户
+│   ├── mining/                # 银行四表双通道挖掘管线
+│   ├── eval/                  # Lift/AUROC、时间切分、零对照
+│   ├── synth/                 # 合成图与银行四表生成
 │   ├── workbench/             # 本地工作台服务（含单页界面）
 │   └── cli.py                 # fkgb prepare-data|make-splits|train|federated|mine|synth|workbench
 ├── experiments/
 │   ├── fb15k237_vertical_fede/    # 联邦 KGE 主实验
 │   ├── relation_sensitivity/      # 合成同配敏感性
 │   ├── relation_lift_exp/         # DGraphFin 关系增益 + 零对照
-│   ├── potential_customer/        # 多跳挖掘 + 工作台
+│   ├── potential_customer/        # 银行四表双通道挖掘 + 工作台 + 演示数据
 │   ├── real_anchor/               # Berka 真实共同账户
 │   └── sparse_splice/             # Pokec + Santander 拼接
 ├── docs/
@@ -166,7 +182,7 @@ federated-kg-bench/
 | Berka PKDD'99 | ≈66 MB | 镜像 tar.gz（sha256 `aa623a57…`） |
 | SNAP soc-pokec | ≈555 MB | SNAP 官方；画像分段并发下载 |
 | Santander 宽表 | ≈17 MB | 仓库所有者提供，不在本仓库 |
-| 合成数据 / demo 三档 | 按需 | `fkgb synth`、`experiments/potential_customer/synthetic.py` |
+| 合成银行四表 / 4,000 人演示 | ≈1.8 MB | `fkgb synth`、`experiments/potential_customer/synthetic.py` |
 
 来源、许可与逐项校验值见 [docs/data.md](docs/data.md)。
 

@@ -70,19 +70,57 @@ N 扫描（seed=42）：
 - 邻居坏账特征 **100% 缺失**（145/145），邻居人口学增量 **精确为 0**，Lift 增量 CI 全部跨 0。
 - 保度随机重连 1000 次：真实 AUROC 0.9198367 = 零分布中位数，SD 4.2×10⁻⁶，Lift 零分布不变（p=1.0）。
 
-## 6. 多跳挖掘（合成）：rho ≤ 0.4 时多跳不如自身特征
+## 6. 银行四表潜在客户挖掘：群体 > 路径 > 自身，零对照有特异性
 
-`experiments/potential_customer`（3 seed，Lift@5%）
+`experiments/potential_customer`（3 seed × n=4,000，时间切分 2023-12，评估 2024 全年，
+每 seed 2,332–2,400 名候选 / 176–191 个新增持有）
 
-| rho | self_only | degree_only | hop1 | hop3 | hop3_rewired（零对照） |
-|---:|---:|---:|---:|---:|---:|
-| 0.0 | 2.71 | 0.91 | 2.54 | 2.53 | 2.40 |
-| 0.4 | 2.71 | 0.91 | 2.60 | 2.47 | 2.40 |
-| 0.6 | 2.71 | 0.91 | 3.34 | 3.55 | 2.40 |
-| 1.0 | 2.71 | 0.91 | 4.61 | 6.70 | 2.40 |
+**口径**（2026-12-16 起）：候选池把**投保人与被保人都算"已覆盖"**（被保人另出
+"已覆盖 · 可加保"清单）；路径 / 群体通道**负权重置零**并标注"本轮不参与"；
+回测附**通道体检**（每条通道单变量 AUROC + 95% 区间）。下表是新口径 + 家庭年龄约束
+修复后的结果。
 
-**负结果**：rho ≤ 0.4 时 hop3 低于 self_only（Δ −0.18 ~ −0.24）；度数基线全程无信号（0.89–0.91）；
-零对照全程平在 2.40。临界点（Δ 由负转正）：hop3−self 为 0.438，hop3−hop1 为 0.507。
+| 臂 | 说明 | AUROC | Lift@5% |
+|---|---|---|---:|
+| `random` | 随机分数 | 0.499 ± 0.030 | 1.07 |
+| `degree_only` | 仅关系度数 | 0.538 ± 0.012 | 0.84 |
+| `self_only` | 仅自身特征 | 0.548 ± 0.006 | 1.12 |
+| `path_only` | 仅路径通道 | 0.572 ± 0.010 | 1.42 |
+| `group_only` | 仅群体通道 | 0.588 ± 0.047 | 1.60 |
+| `org_only` | 仅组织口径（公司 + 行业） | 0.574 ± 0.066 | 1.53 |
+| `full` | 自身 + 路径 + 群体 | **0.611 ± 0.032** | **1.82** |
+| `full_relations_shuffled` | 全模型 · 关系打乱 | 0.581 ± 0.033 | 1.67 |
+| `full_affiliations_shuffled` | 全模型 · 归属打乱 | 0.587 ± 0.008 | 1.45 |
+| `path_only_relations_shuffled` | 路径通道 · 关系打乱 | 0.513 ± 0.008 | 0.95 |
+| `group_only_relations_shuffled` | 群体通道 · 关系打乱 | 0.588 ± 0.047 | 1.60 |
+| `group_only_affiliations_shuffled` | 群体通道 · 归属打乱 | 0.563（3 seed 中 1 个参与） | 1.02 |
+| `path_only_affiliations_shuffled` | 路径通道 · 归属打乱 | 0.572 ± 0.010 | 1.42 |
+| `org_only_relations_shuffled` | 组织口径 · 关系打乱 | 0.574 ± 0.066 | 1.53 |
+| `org_only_affiliations_shuffled` | 组织口径 · 归属打乱 | 0.504 ± 0.017 | 1.57 |
+
+**读法**：
+
+- 自身特征几乎只有弱信号（0.548），因为目标产品的隐藏驱动是家庭倾向与公司/行业口径，
+  客户表里的收入/资产只是部分代理；路径与群体通道都带来稳定增量。
+- 关系打乱后路径通道塌到 0.513（真实 0.572），而群体通道完全不动（0.588 = 0.588）；
+  归属打乱后组织口径塌到 0.504（真实 0.574），路径通道完全不动（0.572 = 0.572）。
+  这个 2×2 是"证据类型特异性"的直接检验。
+- `group_only_affiliations_shuffled` 只有 1 个 seed 还留着正向群体权重（0.563），另外 2 个
+  seed 训练出负权重，按新规则置零后标为"该通道本轮不参与"。归属被打乱后群体信号消失，
+  表现为权重翻转而不是继续有效。
+- 全模型的 Lift@5% 1.82，约为自身的 1.6 倍；但只有 3 个 seed、每 seed 约 180 个正例，
+  差异仍在噪声范围内，应读作方向性结论。
+- 演示数据（`data/demo/bank4k`，seed 42）上以医疗险为目标时，自身与三条群体通道的单变量
+  区间跨 0.5、群体权重训练期为 −0.065，回测里 `group_only` 只能报"不参与"；家庭年龄口径
+  修复前后的逐项对照见
+  [`report.md` §5.1](../experiments/potential_customer/report.md)。
+
+**"跳"在这里指什么**：1 跳 = 跨过 1 张业务单据（监护人 / 联名账户 / 共同借款 / 保单 /
+同住地址），不是社交距离。1 跳是"配偶持有 / 母亲为她投保过"，2 跳是"配偶的母亲"
+（联名账户 + 保单两张单据）。角色（母亲、配偶、成年子女）由单据方向与双方年龄推出，
+数据里没有"父亲/朋友"这类标签。
+
+> 旧的"朋友/熟人"三表模型与 rho 扫描结果已作废，产物被本节替换。
 
 ## 7. 业务侧 A/B（负增益，历史结论）
 
@@ -100,7 +138,7 @@ N 扫描（seed=42）：
 | 实验 | 重跑范围 | 结果 | 说明 |
 |---|---|---|---|
 | real_anchor（Berka） | 全量（10 重复 × 5 折 + 2000 bootstrap + 1000 次零对照） | **216/656 个数字变化**，结论不变 | 见下节归因；旧 `results.json` 保留，重跑另存 `results_rerun_sklearn191.json` |
-| potential_customer（多跳） | 全量（3 seed × 7 ρ，n=20000） | **4904 个数值全部一致** | 唯一差异是 `runtime_seconds`（120.7→235.2，与其它任务并发所致）与新增字段 `meta.holdings_mode` |
+| potential_customer（银行四表） | 3 seed × n=4000，时间切分 + 两个零对照 + 通道体检 | 新模型重跑，**旧 rho 扫描产物已作废** | 结果在 `results/results.json`；逐 seed 约 95 秒，含 3 次通道重算与 5 条通道 × 1000 次 bootstrap |
 | relation_sensitivity | 全量（3 seed × 10 ρ × 2 队列 × 3 折） | **6519 个数值全部一致** | 仅 `runtime_seconds`（618.6→635.8） |
 | sparse_splice（Pokec） | 核心一档：`03_eval.py`（3 seed × 2 版本 × 2 段） | **87 个数值一致**，`select_verify.csv` 逐字节一致 | 仅 `runtime_seconds`（93.8→153.1）；`01_graph.py` / `02_splice.py` 未重跑（需 542 MB Pokec 原始边与画像） |
 | relation_lift_exp（DGraphFin） | **未重跑** | **无法验证** | 本机没有 `dgraph.npz`（769 MB），仓库也不分发该文件 |
@@ -129,4 +167,4 @@ N 扫描（seed=42）：
 | DGraphFin 各臂 | `experiments/relation_lift_exp/logs/result.json`、`decompose.json` |
 | Pokec 拼接各臂与选 k | `experiments/sparse_splice/results/eval_metrics.csv`、`select_verify.csv`、`tables.md` |
 | Berka 锚点 | `experiments/real_anchor/results/` |
-| 多跳挖掘各臂 | `experiments/potential_customer/results/results.json`、`tables.md` |
+| 银行四表双通道各臂 | `experiments/potential_customer/results/results.json`、`tables.md` |
