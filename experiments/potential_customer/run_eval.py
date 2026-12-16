@@ -1,321 +1,197 @@
-﻿#!/usr/bin/env python
-# -*- coding: utf-8 -*-
-"""合成数据上的评测：多跳关系 vs 一跳 vs 基线 vs 重连零对照
+"""时间切分 + 零对照评测（银行四表版）。
 
-基线
-----
-random        均匀随机分数
-self_only     只用客户自身特征（引擎 --max-hops 0）
-degree_only   只用度数（连接规模），不看任何关系内容
-hop1          自身特征 + 1 跳关系特征
-hop2 / hop3   自身特征 + 1..2 / 1..3 跳关系特征（引擎默认）
-hop3_rewired  与 hop3 完全同构，但关系边随机重连（保留每点度数与各类型边数）
+每个 seed：
+1. 生成四表（``fkgb.synth.bank``）；
+2. 用 ``cutoff-horizon`` 快照训练通道权重（训练标签是窗口内**新增持有**）；
+3. 在 ``cutoff`` 快照打分，标签是之后 12 个月的新增持有；
+4. 每个 arm 计算 AUROC / AP / Lift@1% / 5% / 10%；
+5. 分别打乱关系边与组织归属，检查对应通道是否塌回随机。
 
-指标
-----
-复用 fkgb.eval.lift.evaluate_periods：按名单算 Precision/Lift@1%/5%/10% 与命中数。
-评估只使用 truth.csv 中 split=eval 的客户（这些客户在持有表里没有任何目标产品记录）。
-
-用法
-----
-python run_eval.py --out-dir . --data-root data --n 6000 --seeds 1 2 3 --rhos 0.0 0.2 0.4 0.6 0.8 1.0
+输出：``results/results.json``、``results/per_seed_metrics.csv``、``results/tables.md``。
 """
 
 from __future__ import annotations
 
 import argparse
-import csv
 import json
-import time
+import logging
+import shutil
+import tempfile
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from fkgb.config import EngineConfig
-from fkgb.eval.lift import evaluate_periods, first_crossing
-from fkgb.features.scoring import fit_and_score, load_inputs
-from fkgb.graph.relgraph import compute_relation_features
-from fkgb.mining.customer import diagnostics
-from fkgb.synth.customer import TARGET_PRODUCT, generate
+from fkgb.config import BankConfig
+from fkgb.mining.bank import evaluate
+from fkgb.synth.bank import generate
 
-ARMS = ["random", "self_only", "degree_only", "hop1", "hop2", "hop3", "hop3_rewired"]
-METRICS = ["auroc", "ap", "lift_1", "lift_5", "lift_10", "hits_1", "hits_5", "hits_10"]
-
-_LOG = None
-
-
-def log(msg):
-    line = f"[{time.strftime('%H:%M:%S')}] {msg}"
-    print(line, flush=True)
-    if _LOG is not None:
-        with open(_LOG, "a", encoding="utf-8") as f:
-            f.write(line + "\n")
-
-
-def eval_scores(eval_ids, eval_y, score_by_id):
-    scores = np.asarray([score_by_id[cid] for cid in eval_ids], dtype=np.float64)
-    ev = evaluate_periods(eval_y.astype(np.int64), scores, [1], np.ones(eval_y.size, dtype=np.int64))
-    p = ev["periods"][0]["lifts"]
-    return {
-        "auroc": ev["auroc"], "ap": ev["ap"],
-        "lift_1": p["1%"]["lift"], "lift_5": p["5%"]["lift"], "lift_10": p["10%"]["lift"],
-        "hits_1": p["1%"]["hits"], "hits_5": p["5%"]["hits"], "hits_10": p["10%"]["hits"],
-        "n_eval": int(eval_y.size), "n_pos_eval": int(eval_y.sum()),
-        "base_rate": float(eval_y.mean()),
-    }
+ARMS = [
+    ("random", "随机分数"),
+    ("degree_only", "仅关系度数"),
+    ("self_only", "仅自身特征"),
+    ("path_only", "仅路径通道"),
+    ("group_only", "仅群体通道"),
+    ("org_only", "仅组织口径（公司 + 行业）"),
+    ("full", "自身 + 路径 + 群体"),
+    ("full_relations_shuffled", "全模型 · 关系打乱"),
+    ("full_affiliations_shuffled", "全模型 · 归属打乱"),
+    ("path_only_relations_shuffled", "路径通道 · 关系打乱"),
+    ("group_only_relations_shuffled", "群体通道 · 关系打乱"),
+    ("group_only_affiliations_shuffled", "群体通道 · 归属打乱"),
+    ("path_only_affiliations_shuffled", "路径通道 · 归属打乱"),
+    ("org_only_relations_shuffled", "组织口径 · 关系打乱"),
+    ("org_only_affiliations_shuffled", "组织口径 · 归属打乱"),
+]
 
 
-def pooled_concordance(inputs, full_cfg):
-    """关系质量：已知持有者之间「两端都持有」的比例 / 随机期望。只用训练期已知持有。"""
-    diag = diagnostics(inputs, full_cfg)
-    base = diag["base_holder_rate"]
-    both = sum(d["both_holder"] for d in diag["per_rel_type"].values())
-    edges = sum(d["edges"] for d in diag["per_rel_type"].values())
-    rate = both / max(edges, 1)
-    return {
-        "n_edges_customer": int(edges),
-        "both_holder_rate": round(rate, 4),
-        "base_rate": base,
-        "expected_rate": round(base * base, 4),
-        "concordance_lift": round(rate / (base * base), 3) if base > 0 else None,
-        "per_type": {k: {"edges": v["edges"], "concordance_lift": v["holder_concordance_lift"]}
-                     for k, v in diag["per_rel_type"].items()},
-    }
-
-
-def make_cfg(data_dir, relations_name, max_hops, seed, target=TARGET_PRODUCT):
-    return EngineConfig(
-        customers=str(Path(data_dir) / "customers.csv"),
-        relations=str(Path(data_dir) / relations_name),
-        holdings=str(Path(data_dir) / "holdings.csv"),
-        target_product=target,
-        out_dir=str(Path(data_dir) / "_unused"),
-        max_hops=max_hops,
-        hop_decay=0.5,
-        seed=seed,
-    )
-
-
-def run_one(seed, rho, n, data_root):
-    data_dir = Path(data_root) / f"seed{seed}_rho{rho:.1f}"
-    meta = generate(seed, rho, data_dir, n=n, n_groups=max(50, n // 20),
-                              write_rewired=True)
-    truth = pd.read_csv(data_dir / "truth.csv", dtype={"customer_id": str})
-    ev_rows = truth[truth["split"] == "eval"]
-    eval_ids = ev_rows["customer_id"].tolist()
-    eval_y = ev_rows["y"].to_numpy()
-
-    cfg3 = make_cfg(data_dir, "relations.csv", 3, seed)
-    inputs = load_inputs(cfg3)
-    feats3 = compute_relation_features(inputs, cfg3)
-
-    scores = {}
-    rng = np.random.default_rng(seed * 1000 + 77)
-    scores["random"] = {cid: float(rng.random()) for cid in inputs.ids}
-
-    deg = inputs.graph.degrees(inputs.n_cust)
-    scores["degree_only"] = {cid: float(d) for cid, d in zip(inputs.ids, deg)}
-
-    for arm, hops in [("self_only", 0), ("hop1", 1), ("hop2", 2)]:
-        cfg = make_cfg(data_dir, "relations.csv", hops, seed)
-        feats = None if hops == 0 else {k: v for k, v in feats3.items()
-                                        if int(k.rsplit("_h", 1)[1]) <= hops}
-        res = fit_and_score(inputs, cfg, feats=feats)
-        scores[arm] = dict(zip(res["cand_ids"], res["scores"]))
-
-    res = fit_and_score(inputs, cfg3, feats=feats3)
-    scores["hop3"] = dict(zip(res["cand_ids"], res["scores"]))
-
-    cfg3w = make_cfg(data_dir, "relations_rewired.csv", 3, seed)
-    inputs_w = load_inputs(cfg3w)
-    feats_w = compute_relation_features(inputs_w, cfg3w)
-    resw = fit_and_score(inputs_w, cfg3w, feats=feats_w)
-    scores["hop3_rewired"] = dict(zip(resw["cand_ids"], resw["scores"]))
-
-    out = {}
-    for arm in ARMS:
-        out[arm] = eval_scores(eval_ids, eval_y, scores[arm])
-    quality = pooled_concordance(inputs, cfg3)
-    return out, quality, meta
-
-
-def mean_std(vals):
-    a = np.asarray(vals, dtype=np.float64)
-    return float(a.mean()), (float(a.std(ddof=1)) if a.size > 1 else 0.0)
+def _mean_sd(values):
+    arr = np.asarray([v for v in values if v is not None and not pd.isna(v)],
+                     dtype=float)
+    if arr.size == 0:
+        return float("nan"), float("nan")
+    if arr.size == 1:
+        return float(arr[0]), 0.0
+    return float(arr.mean()), float(arr.std(ddof=1))
 
 
 def main():
-    ap = argparse.ArgumentParser(description="多跳关系找潜在客户：合成数据评测")
-    ap.add_argument("--out-dir", default=".")
-    ap.add_argument("--data-root", default="data")
-    ap.add_argument("--n", type=int, default=6000)
-    ap.add_argument("--seeds", type=int, nargs="+", default=[1, 2, 3])
-    ap.add_argument("--rhos", type=float, nargs="+", default=[0.0, 0.2, 0.4, 0.6, 0.8, 1.0])
+    ap = argparse.ArgumentParser(description="潜在客户挖掘：时间切分 + 零对照")
+    ap.add_argument("--seeds", default="1,2,3")
+    ap.add_argument("--n", type=int, default=4000)
+    ap.add_argument("--out-dir", default="results")
+    ap.add_argument("--data-root", default=None)
+    ap.add_argument("--keep-data", action="store_true")
+    ap.add_argument("--target-product", default="INS_CI")
+    ap.add_argument("--max-hops", type=int, default=2)
+    ap.add_argument("--prior-strength", type=float, default=20.0)
     args = ap.parse_args()
 
-    out_root = Path(args.out_dir).resolve()
-    results_dir = out_root / "results"
-    logs_dir = out_root / "logs"
-    results_dir.mkdir(parents=True, exist_ok=True)
-    logs_dir.mkdir(parents=True, exist_ok=True)
-    global _LOG
-    _LOG = logs_dir / "run.log"
-    _LOG.write_text("", encoding="utf-8")
+    out_dir = Path(args.out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir.parent / "logs").mkdir(parents=True, exist_ok=True)
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(message)s",
+        handlers=[logging.FileHandler(out_dir.parent / "logs" / "run.log", encoding="utf-8"),
+                  logging.StreamHandler()],
+    )
 
-    rhos = [round(float(r), 1) for r in args.rhos]
-    seeds = list(args.seeds)
-    log("=" * 80)
-    log("多跳关系找潜在客户 · 合成数据评测")
-    log(f"n={args.n} seeds={seeds} rhos={rhos} arms={ARMS}")
-    log("=" * 80)
-
-    per_seed = {}
-    t0 = time.time()
+    data_root = Path(args.data_root) if args.data_root else Path(tempfile.mkdtemp())
+    seeds = [int(s) for s in str(args.seeds).split(",") if s.strip()]
+    per_seed = []
     for seed in seeds:
-        per_seed[str(seed)] = {}
-        for rho in rhos:
-            t = time.time()
-            arm_metrics, quality, meta = run_one(seed, rho, args.n, Path(args.data_root))
-            per_seed[str(seed)][f"{rho:.1f}"] = {"arms": arm_metrics, "quality": quality, "meta": meta}
-            a = arm_metrics
-            log(f"seed={seed} rho={rho:.1f} | 同群体边={meta['graph']['same_group_rate']:.3f} "
-                f"持有同配={quality['concordance_lift']} | "
-                f"self={a['self_only']['lift_5']:.2f} hop1={a['hop1']['lift_5']:.2f} "
-                f"hop3={a['hop3']['lift_5']:.2f} rewired={a['hop3_rewired']['lift_5']:.2f} "
-                f"deg={a['degree_only']['lift_5']:.2f} rand={a['random']['lift_5']:.2f} "
-                f"({time.time() - t:.1f}s)")
+        seed_dir = data_root / f"seed_{seed}"
+        meta = generate(seed=seed, n=args.n, out_dir=seed_dir, write_nulls=False)
+        cfg = BankConfig(
+            customers=str(seed_dir / "customers.csv"),
+            relations=str(seed_dir / "relations.csv"),
+            affiliations=str(seed_dir / "affiliations.csv"),
+            holdings=str(seed_dir / "holdings.csv"),
+            target_product=args.target_product,
+            out_dir=str(seed_dir / "out"),
+            max_hops=args.max_hops,
+            prior_strength=args.prior_strength,
+            seed=seed,
+        )
+        logging.info("seed %s: 生成 %s 人，目标持有 %s，关系 %s 条", seed, meta["n"],
+                     meta["stats"]["n_holders_at_cutoff"], meta["stats"]["n_relations"])
+        ev = evaluate(cfg, seed=seed)
+        per_seed.append({"seed": seed, "data": meta, "eval": ev})
+        logging.info("seed %s: 评估 %s 人，正例 %s，权重 %s", seed, ev["n_eval"],
+                     ev["n_pos"], ev["channels"]["weights"])
 
-    # ---------- 聚合 ----------
-    agg = {"arms": {}, "delta": {}, "quality": {}}
-    for arm in ARMS:
-        agg["arms"][arm] = {}
-        for m in METRICS:
-            vals = [[per_seed[str(s)][f"{r:.1f}"]["arms"][arm][m] for r in rhos] for s in seeds]
-            arr = np.asarray(vals, dtype=np.float64)
-            agg["arms"][arm][m] = {
-                "mean": arr.mean(axis=0).round(6).tolist(),
-                "std": (arr.std(axis=0, ddof=1) if len(seeds) > 1 else np.zeros(arr.shape[1])).round(6).tolist(),
-                "values": arr.tolist(),
-            }
-    deltas = {
-        "hop3_minus_hop1": lambda a: {m: a["hop3"][m] - a["hop1"][m] for m in METRICS},
-        "hop3_minus_self": lambda a: {m: a["hop3"][m] - a["self_only"][m] for m in METRICS},
-        "hop3_minus_degree": lambda a: {m: a["hop3"][m] - a["degree_only"][m] for m in METRICS},
-        "hop3_minus_rewired": lambda a: {m: a["hop3"][m] - a["hop3_rewired"][m] for m in METRICS},
-        "hop1_minus_self": lambda a: {m: a["hop1"][m] - a["self_only"][m] for m in METRICS},
-    }
-    for dname, fn in deltas.items():
-        agg["delta"][dname] = {}
-        for m in METRICS:
-            vals = [[fn(per_seed[str(s)][f"{r:.1f}"]["arms"])[m] for r in rhos] for s in seeds]
-            arr = np.asarray(vals, dtype=np.float64)
-            agg["delta"][dname][m] = {
-                "mean": arr.mean(axis=0).round(6).tolist(),
-                "std": (arr.std(axis=0, ddof=1) if len(seeds) > 1 else np.zeros(arr.shape[1])).round(6).tolist(),
-            }
-    for key in ["concordance_lift", "both_holder_rate", "base_rate"]:
-        vals = [[per_seed[str(s)][f"{r:.1f}"]["quality"][key] for r in rhos] for s in seeds]
-        arr = np.asarray(vals, dtype=np.float64)
-        agg["quality"][key] = {
-            "mean": arr.mean(axis=0).round(6).tolist(),
-            "std": (arr.std(axis=0, ddof=1) if len(seeds) > 1 else np.zeros(arr.shape[1])).round(6).tolist(),
-        }
-    for key, getter in [
-        ("same_group_rate", lambda rec: rec["meta"]["graph"]["same_group_rate"]),
-        ("deg_mean", lambda rec: rec["meta"]["deg_mean"]),
-    ]:
-        vals = [[getter(per_seed[str(s)][f"{r:.1f}"]) for r in rhos] for s in seeds]
-        arr = np.asarray(vals, dtype=np.float64)
-        agg["quality"][key] = {
-            "mean": arr.mean(axis=0).round(6).tolist(),
-            "std": (arr.std(axis=0, ddof=1) if len(seeds) > 1 else np.zeros(arr.shape[1])).round(6).tolist(),
-        }
+    rows = []
+    for seed_rec in per_seed:
+        seed = seed_rec["seed"]
+        ev = seed_rec["eval"]
+        for key, label in ARMS:
+            m = ev["arms"].get(key)
+            if m is None:
+                continue
+            rows.append({
+                "seed": seed, "arm": key, "label": label,
+                "n_eval": ev["n_eval"], "n_pos": ev["n_pos"],
+                "auroc": m["auroc"], "ap": m["ap"],
+                "lift_1": m["lift_1"], "lift_5": m["lift_5"], "lift_10": m["lift_10"],
+                "hits_5": m["hits_5"],
+                "active": m.get("active", True), "note": m.get("note", ""),
+            })
+    metrics = pd.DataFrame(rows)
+    metrics.to_csv(out_dir / "per_seed_metrics.csv", index=False, encoding="utf-8-sig")
 
-    critical = {}
-    for dname in deltas:
-        for metric in ("lift_5", "lift_1"):
-            critical[f"{dname}__{metric}"] = first_crossing(rhos, agg["delta"][dname][metric]["mean"])
+    agg = []
+    for key, label in ARMS:
+        sub = metrics[metrics["arm"] == key]
+        if sub.empty:
+            continue
+        auroc, auroc_sd = _mean_sd(sub["auroc"])
+        ap, ap_sd = _mean_sd(sub["ap"])
+        l1 = _mean_sd(sub["lift_1"])
+        l5 = _mean_sd(sub["lift_5"])
+        l10 = _mean_sd(sub["lift_10"])
+        n_active = int(sub["active"].sum()) if "active" in sub else len(sub)
+        agg.append({
+            "arm": key, "label": label,
+            "auroc_mean": auroc, "auroc_sd": auroc_sd,
+            "ap_mean": ap, "ap_sd": ap_sd,
+            "lift_1_mean": l1[0], "lift_1_sd": l1[1],
+            "lift_5_mean": l5[0], "lift_5_sd": l5[1],
+            "lift_10_mean": l10[0], "lift_10_sd": l10[1],
+            "n_seeds_active": n_active, "n_seeds": int(len(sub)),
+            "note": "" if n_active else str(sub["note"].iloc[0]),
+        })
 
-    results = {
+    def _f(v, nd):
+        return "—" if v is None or (isinstance(v, float) and np.isnan(v)) else f"{v:.{nd}f}"
+
+    lines = ["| arm | 说明 | AUROC | AP | Lift@1% | Lift@5% | Lift@10% |",
+             "| --- | --- | --- | --- | --- | --- | --- |"]
+    for a in agg:
+        if a["n_seeds_active"] == 0:
+            lines.append(f"| `{a['arm']}` | {a['label']} | {a['note']} | — | — | — | — |")
+            continue
+        label = a["label"]
+        if a["n_seeds_active"] < a["n_seeds"]:
+            # 通道被置零的 seed 不计入均值，必须写清楚参与个数，否则 sd=0 会被误读
+            label += (f"（{a['n_seeds']} 个 seed 中 {a['n_seeds_active']} 个通道参与，"
+                      f"其余置零）")
+        lines.append("| `{arm}` | {label} | {auroc} ± {auroc_sd} | {ap} ± {ap_sd} "
+                     "| {l1} ± {s1} | {l5} ± {s5} | {l10} ± {s10} |".format(
+                         arm=a["arm"], label=label, auroc=_f(a["auroc_mean"], 3),
+                         auroc_sd=_f(a["auroc_sd"], 3), ap=_f(a["ap_mean"], 3),
+                         ap_sd=_f(a["ap_sd"], 3), l1=_f(a["lift_1_mean"], 2),
+                         s1=_f(a["lift_1_sd"], 2), l5=_f(a["lift_5_mean"], 2),
+                         s5=_f(a["lift_5_sd"], 2), l10=_f(a["lift_10_mean"], 2),
+                         s10=_f(a["lift_10_sd"], 2)))
+    (out_dir / "tables.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    result = {
+        "experiment": "potential_customer",
+        "question": "在银行四表模型里，家庭路径证据与同公司/同行业/同画像的群体证据各自能带来多少增量？",
         "config": {
-            "n": args.n, "seeds": seeds, "rhos": rhos, "arms": ARMS,
-            "target_rate": 0.05, "train_frac": 0.5, "hop_decay": 0.5,
-            "evaluation": "relation_lift_exp.evaluate，按名单算 Lift@1/5/10% 与命中数",
-            "label_definition": "y ~ Bern(sigmoid(b0 + 1.10*z + 1.60*g_group + 0.80*eps))；不含任何邻居 y",
-            "edge_generation": "固定度数序列的存根配对，rho 控制同群体配对强度",
-            "zero_control": "保留每点度数与各关系类型边数的随机重连",
+            "seeds": seeds, "n": args.n, "target_product": args.target_product,
+            "max_hops": args.max_hops, "prior_strength": args.prior_strength,
+            "time_split": "训练快照 cutoff-24 个月；评估快照 cutoff-12 个月；标签为之后 12 个月新增持有",
+            "hop_definition": "1 跳 = 跨过 1 张业务单据（ guardian / joint_account / co_borrower / "
+                              "policyholder_insured / shared_address），不是社交距离",
+            "null_controls": {
+                "relations_shuffled": "同一 rel_type 内随机重连 dst，保留度数/类型/时间",
+                "affiliations_shuffled": "同一 org_type 内随机置换 customer_id，保留组织规模",
+            },
         },
-        "per_seed": per_seed,
+        "per_seed": [{"seed": r["seed"], "eval": r["eval"]} for r in per_seed],
         "aggregate": agg,
-        "critical": critical,
-        "runtime_seconds": round(time.time() - t0, 1),
+        "dataset": per_seed[0]["data"]["stats"],
+        "mechanism": per_seed[0]["data"]["mechanism"],
     }
-    with open(results_dir / "results.json", "w", encoding="utf-8") as f:
-        json.dump(results, f, ensure_ascii=False, indent=2)
+    with open(out_dir / "results.json", "w", encoding="utf-8") as f:
+        json.dump(result, f, ensure_ascii=False, indent=2)
 
-    with open(results_dir / "per_seed_metrics.csv", "w", newline="", encoding="utf-8-sig") as f:
-        w = csv.writer(f)
-        w.writerow(["seed", "rho", "arm"] + METRICS + ["n_eval", "n_pos_eval", "base_rate"])
-        for s in seeds:
-            for r in rhos:
-                for arm in ARMS:
-                    rec = per_seed[str(s)][f"{r:.1f}"]["arms"][arm]
-                    w.writerow([s, f"{r:.1f}", arm] + [f"{rec[m]:.6f}" for m in METRICS]
-                               + [rec["n_eval"], rec["n_pos_eval"], f"{rec['base_rate']:.6f}"])
-
-    lines = []
-    lines.append("# 合成数据评测：多跳关系找潜在客户\n")
-    lines.append(f"> {len(seeds)} 个 seed 的均值；括号内为 seed 间标准差。评估客户 {per_seed[str(seeds[0])][f'{rhos[0]:.1f}']['arms']['random']['n_eval']} 个，"
-                 f"正例 {per_seed[str(seeds[0])][f'{rhos[0]:.1f}']['arms']['random']['n_pos_eval']} 个（基线 {per_seed[str(seeds[0])][f'{rhos[0]:.1f}']['arms']['random']['base_rate']:.4f}）。\n")
-
-    lines.append("## 表 1 各臂 Lift@5%（括号内 seed 标准差）\n")
-    lines.append("| rho | 同群体边占比 | 关系质量(持有同配) | random | self_only | degree_only | hop1 | hop2 | hop3 | hop3_re‑wired |")
-    lines.append("|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
-    for i, r in enumerate(rhos):
-        def f(arm, metric="lift_5"):
-            return f"{agg['arms'][arm][metric]['mean'][i]:.2f} ({agg['arms'][arm][metric]['std'][i]:.2f})"
-        lines.append(
-            f"| {r:.1f} | {agg['quality']['same_group_rate']['mean'][i]:.3f} | "
-            f"{agg['quality']['concordance_lift']['mean'][i]:.2f} | {f('random')} | {f('self_only')} | "
-            f"{f('degree_only')} | {f('hop1')} | {f('hop2')} | {f('hop3')} | {f('hop3_rewired')} |"
-        )
-
-    lines.append("\n## 表 2 Lift@1% 与命中数（top 名单里的正例数）\n")
-    lines.append("| rho | hop1 L@1% | hop3 L@1% | hop3 命中@1% | hop1 命中@1% | hop3 L@10% | hop1 L@10% |")
-    lines.append("|---:|---:|---:|---:|---:|---:|---:|")
-    for i, r in enumerate(rhos):
-        lines.append(
-            f"| {r:.1f} | {agg['arms']['hop1']['lift_1']['mean'][i]:.2f} | {agg['arms']['hop3']['lift_1']['mean'][i]:.2f} | "
-            f"{agg['arms']['hop3']['hits_1']['mean'][i]:.1f} | {agg['arms']['hop1']['hits_1']['mean'][i]:.1f} | "
-            f"{agg['arms']['hop3']['lift_10']['mean'][i]:.2f} | {agg['arms']['hop1']['lift_10']['mean'][i]:.2f} |"
-        )
-
-    lines.append("\n## 表 3 增量（3 seed 均值）\n")
-    lines.append("| rho | ΔLift@5% hop3−hop1 | ΔLift@5% hop3−self | ΔLift@5% hop3−deg | ΔLift@5% hop3−rewired | ΔAUROC hop3−hop1 |")
-    lines.append("|---:|---:|---:|---:|---:|---:|")
-    for i, r in enumerate(rhos):
-        d = agg["delta"]
-        lines.append(
-            f"| {r:.1f} | {d['hop3_minus_hop1']['lift_5']['mean'][i]:+.3f} | "
-            f"{d['hop3_minus_self']['lift_5']['mean'][i]:+.3f} | "
-            f"{d['hop3_minus_degree']['lift_5']['mean'][i]:+.3f} | "
-            f"{d['hop3_minus_rewired']['lift_5']['mean'][i]:+.3f} | "
-            f"{d['hop3_minus_hop1']['auroc']['mean'][i]:+.4f} |"
-        )
-
-    lines.append("\n## 表 4 临界点 rho*（增量由负转正的插值横坐标）\n")
-    lines.append("| 增量 | Lift@5% | Lift@1% |")
-    lines.append("|---|---:|---:|")
-    for dname in deltas:
-        v5 = critical.get(f"{dname}__lift_5")
-        v1 = critical.get(f"{dname}__lift_1")
-        lines.append(f"| {dname} | {'未转正' if v5 is None else f'{v5:.3f}'} | "
-                     f"{'未转正' if v1 is None else f'{v1:.3f}'} |")
-
-    (results_dir / "tables.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    log(f"\n结果已写入 {results_dir}")
-    log(f"总耗时 {results['runtime_seconds']}s")
+    print("\n".join(lines))
+    print(f"\n结果写入 {out_dir}；数据目录 {data_root}")
+    if not args.keep_data:
+        shutil.rmtree(data_root, ignore_errors=True)
 
 
 if __name__ == "__main__":

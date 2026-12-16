@@ -1,33 +1,100 @@
 {
   "experiment": "potential_customer",
-  "question": "多跳关系特征在什么同配强度下才开始优于客户自身特征？增益来自关系内容还是连接规模？",
+  "question": "在银行四表模型里，家庭路径证据与同公司/同行业/同画像的群体证据各自能带来多少增量？零对照下是否仍然成立？",
   "data": {
-    "type": "synthetic",
-    "generator": "fkgb.synth.customer",
-    "n": 6000,
-    "n_groups": 300,
-    "target_rate": 0.05,
-    "train_frac": 0.5,
-    "rhos": [0.0, 0.2, 0.4, 0.5, 0.6, 0.8, 1.0],
+    "type": "synthetic_bank_four_tables",
+    "generator": "fkgb.synth.bank",
+    "n": 4000,
     "seeds": [1, 2, 3],
-    "note": "数据不入库；run_eval.py 会按 seed/rho 现场生成到 --data-root"
+    "horizon_months": 48,
+    "cutoff_month": 36,
+    "cutoff_date": "2023-12",
+    "target_product": "INS_CI",
+    "target_adoption_rate": 0.28,
+    "products": {
+      "WM_SAFE": "稳健理财90天（自有理财，role=holder）",
+      "WM_FUND": "混合基金（自有理财，role=holder）",
+      "INS_CI": "重疾险（保险，目标产品）",
+      "INS_MED": "医疗险（保险）",
+      "INS_ANN": "年金险（保险）"
+    },
+    "relation_types": [
+      "guardian",
+      "joint_account",
+      "co_borrower",
+      "policyholder_insured",
+      "shared_address"
+    ],
+    "mechanism": {
+      "family": {
+        "household_insurance_sd": 1.0,
+        "household_wealth_sd": 0.8,
+        "parent_to_child_weight": 0.55,
+        "parent_insures_minor_rate": 0.55,
+        "spouse_insures_rate": 0.12,
+        "adult_child_insures_parent_rate": 0.22,
+        "childhood_policy_rate": 0.6,
+        "childhood_effect": 1.6
+      },
+      "organization": {
+        "company_effect_sd": 0.65,
+        "industry_effect_sd": 0.45,
+        "company_coef": 1.25,
+        "industry_coef": 0.6,
+        "job_change_rate": 0.2
+      },
+      "profile": {
+        "bucket_effect_sd": 0.4,
+        "bucket_coef": 0.5,
+        "income_coef": 0.55,
+        "age_coef": 0.22,
+        "couple_age_gap_sd": 3.0
+      }
+    },
+    "note": "数据不入库；run_eval.py 按 seed 现场生成到 --data-root，演示数据另存在 data/demo/bank4k"
+  },
+  "engine": {
+    "max_hops": 2,
+    "hop_decay": 0.5,
+    "role_weights": {
+      "joint_account": 1.0,
+      "guardian": 0.9,
+      "policyholder_insured": 0.75,
+      "co_borrower": 0.55,
+      "shared_address": 0.2
+    },
+    "path_evidence_weights": {
+      "family_member_insured_me": 1.0,
+      "family_member_holds_target": 0.5
+    },
+    "group_prior_strength": 20.0,
+    "group_leave_one_out": true,
+    "channel_normalization": "按当前打分快照标准化并截断到 ±3",
+    "self_model": "StandardScaler + LogisticRegression(C=1.0)，5 折 out-of-fold 训练特征",
+    "combo_model": "LogisticRegression(C=0.3) on 3 standardized channel features",
+    "time_split": {
+      "train_snapshot": "cutoff-24 个月",
+      "train_label": "训练窗口内新增目标产品投保",
+      "eval_snapshot": "cutoff",
+      "eval_label": "(cutoff, cutoff+12 个月] 内新增目标产品投保"
+    },
+    "hop_definition": "1 跳 = 跨过 1 张业务单据（guardian / joint_account / co_borrower / policyholder_insured / shared_address），不是社交距离"
   },
   "arms": {
     "random": "均匀随机分数",
-    "self_only": "仅客户自身特征（max_hops=0）",
-    "degree_only": "仅度数（连接规模）",
-    "hop1": "自身特征 + 1 跳关系特征",
-    "hop2": "自身特征 + 1..2 跳",
-    "hop3": "自身特征 + 1..3 跳",
-    "hop3_rewired": "同 hop3，但关系边同类内随机重连（零对照，保留度数与类型边数）"
+    "degree_only": "关系表里的加权度数（连接规模对照）",
+    "self_only": "仅客户自身特征",
+    "path_only": "仅路径通道（角色感知的家庭路径）",
+    "group_only": "仅群体通道（同公司/同行业/同画像，收缩 + LOO）",
+    "full": "自身 + 路径 + 群体",
+    "full_relations_shuffled": "零对照：同 rel_type 内随机重连 dst，保度数/类型/时间",
+    "full_affiliations_shuffled": "零对照：同 org_type 内置换 customer_id，保组织规模",
+    "path_only_relations_shuffled": "路径通道在关系打乱后（应塌到随机）",
+    "group_only_relations_shuffled": "群体通道在关系打乱后（应基本不动）",
+    "group_only_affiliations_shuffled": "群体通道在归属打乱后（应塌到随机）",
+    "path_only_affiliations_shuffled": "路径通道在归属打乱后（应基本不动）"
   },
-  "engine": {
-    "max_hops": 3,
-    "hop_decay": 0.5,
-    "model": "HistGradientBoostingClassifier(max_iter=250, lr=0.06, max_leaf_nodes=15, class_weight=balanced)",
-    "seed": 42
-  },
-  "metrics": ["auroc", "ap", "lift_1", "lift_5", "lift_10", "hits_1", "hits_5", "hits_10"],
+  "metrics": ["auroc", "ap", "lift_1", "lift_5", "lift_10", "hits_5"],
   "outputs": {
     "results": ["results/results.json", "results/per_seed_metrics.csv", "results/tables.md"],
     "logs": ["logs/run.log"]
