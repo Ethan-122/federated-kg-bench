@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "fkgb"
 version = "0.2.0"
-description = "纵向联邦知识图谱：联邦嵌入训练、多跳关系挖掘与防泄漏评估"
+description = "纵向联邦知识图谱：联邦嵌入训练、银行四表双通道挖掘与防泄漏评估"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"

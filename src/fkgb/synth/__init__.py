@@ -1,4 +1,4 @@
-"""合成数据生成：同配关系图与合成客户画像。"""
+"""合成数据生成：同配关系图与银行四表。"""
 
 from .assortative import (
     COLD_FRAC,
@@ -13,23 +13,18 @@ from .assortative import (
     make_portfolio,
     neighbor_stats,
 )
-from .customer import (
-    FEATURE_COLS,
+from .bank import (
     TARGET_PRODUCT,
-    TIER_LABELS,
-    TIER_RHOS,
     generate,
+    write_null_controls,
 )
 
 __all__ = [
     "COLD_FRAC",
-    "FEATURE_COLS",
     "N_FEATURES",
     "N_PRODUCTS",
     "TARGET_PRODUCT",
     "TARGET_RATE",
-    "TIER_LABELS",
-    "TIER_RHOS",
     "build_adjacency",
     "build_simple_graph",
     "expit",
@@ -38,4 +33,5 @@ __all__ = [
     "make_population",
     "make_portfolio",
     "neighbor_stats",
+    "write_null_controls",
 ]
