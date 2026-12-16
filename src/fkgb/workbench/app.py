@@ -12,13 +12,14 @@
 GET  /                         单页工作台
 POST /api/session              新建会话
 POST /api/upload?slot=&name=   上传一个槽（请求体为原始 CSV）
-POST /api/demo                 载入演示数据（四表 + truth）
+POST /api/demo?n=30000|4000    载入演示数据（默认 30,000 人；首次生成在后台跑）
+GET  /api/demo/progress        演示数据生成 / 载入进度
 POST /api/clear?slot=          清空一个槽
 POST /api/inspect              体检（覆盖率 / 公司规模 / 关系类型 / 产品）
-POST /api/run                  双通道打分 + 解释（含"已覆盖 · 可加保"清单）
+POST /api/run                  五通道打分 + 解释 + 反事实列 + cohort 切面
 POST /api/evidence             按需补算单个客户的路径 / 群体证据
-POST /api/backtest             时间切分 + 两个零对照 + 通道体检
-GET  /api/export?session=&kind= 导出名单（kind=ranking，默认）或已覆盖清单（kind=covered）
+POST /api/backtest             时间切分 + 三个零对照 + 通道体检 + 证据校准
+GET  /api/export?session=&kind=ranking|covered&cohort=  导出名单（按当前切面）或已覆盖清单
 
 关于"跳"：1 跳 = 跨过 1 张业务单据（监护人 / 联名账户 / 共同借款 / 保单 / 同住地址），
 不是社交距离；2 跳 = 例如"配偶的母亲"（联名账户 + 监护人两张单据）。
@@ -32,6 +33,7 @@ import json
 import os
 import tempfile
 import threading
+import time
 import uuid
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -41,11 +43,16 @@ import pandas as pd
 
 from ..config import PRODUCT_NAMES, BankConfig
 from ..mining import bank as engine
+from ..synth import bank as synth
 
 PKG_DIR = Path(__file__).resolve().parent
 REPO_ROOT = PKG_DIR.parents[2]
 HTML_PATH = PKG_DIR / "workbench.html"
-DEFAULT_DEMO_DIR = REPO_ROOT / "experiments" / "potential_customer" / "data" / "demo" / "bank4k"
+DEMO_SEED = 101
+# 演示数据档位：默认 30,000 人；4,000 人保留给 smoke test
+DEMO_SETS = {30000: "bank30k", 4000: "bank4k"}
+DEFAULT_DEMO_N = 30000
+DEMO_EXPECTED_SECONDS = {30000: 95, 4000: 8}
 MAX_UPLOAD_BYTES = 80 * 1024 * 1024
 
 SLOTS = ("customers", "relations", "affiliations", "holdings")
@@ -255,44 +262,155 @@ def inspect_session(session, target_product=None, max_hops=2):
             "slot_summary": session.summary()["slots"]}
 
 
-def run_session(session, target_product, max_hops=2, limit=200):
-    cfg = _cfg(session, target_product, max_hops)
-    inputs = engine.load_bank_inputs(cfg, session.frames)
-    model = engine.fit_model(inputs, cfg)
-    ranked = engine.score_candidates(inputs, model, cfg)
-    covered = engine.covered_candidates(inputs, cfg)
-    explanations = engine.build_explanations(inputs, cfg, model, ranked, limit=min(limit, 50))
-    diag = engine.diagnostics(inputs, cfg, model)
+RUN_CACHE_PREFIX = "run"
 
-    ranking_path = session.dir / "ranking.csv"
-    pd.DataFrame(ranked).to_csv(ranking_path, index=False, encoding="utf-8-sig")
-    session.cache["ranking_path"] = str(ranking_path)
-    covered_path = session.dir / "covered.csv"
-    pd.DataFrame(covered).to_csv(covered_path, index=False, encoding="utf-8-sig")
-    session.cache["covered_path"] = str(covered_path)
 
+def _run_key(target_product, max_hops):
+    return (RUN_CACHE_PREFIX, str(target_product), int(max_hops))
+
+
+def _cohort_view(run, cohort, limit):
+    """按切面过滤并重新排名；返回 (全部切面行, 展示行)。
+
+    名次、Δrank 都在切面内重算，这样"前 200 名里有多少是加了关系通道才进来的"
+    与当前看到的名单是同一批人。
+    """
+    rows = run["ranked"]
+    if cohort and cohort != "all":
+        rows = [r for r in rows if cohort in r.get("cohorts", [])]
+    ordered = sorted(rows, key=lambda r: (-r["score"], r["customer_id"]))
+    self_order = sorted(rows, key=lambda r: (-r["self_only_score"], r["customer_id"]))
+    self_rank = {r["customer_id"]: i for i, r in enumerate(self_order, start=1)}
+    view = []
+    for i, row in enumerate(ordered, start=1):
+        item = dict(row)
+        item["rank"] = i
+        item["self_only_rank"] = self_rank[row["customer_id"]]
+        item["delta_rank"] = int(item["self_only_rank"] - i)
+        item["in_top_self_only"] = bool(item["self_only_rank"] <= min(limit, len(ordered)))
+        view.append(item)
+    return view, view[:limit]
+
+
+def _cohort_record(run, cohort, limit, masks=None):
+    """当前切面的汇总：候选数、基线、证据覆盖、反事实计数。"""
+    inputs = run["inputs"]
+    view, top = _cohort_view(run, cohort, limit)
+    mask = masks or run.get("cohort_masks") or engine.cohort_masks(inputs)
+    subset = mask.get(cohort, mask["all"]) if cohort != "all" else mask["all"]
+    elig = inputs.eligible & subset
+    holders = int(inputs.holders[elig].sum()) if elig.any() else 0
+    base = (holders / int(elig.sum())) if elig.any() else 0.0
+    labels = {k: (lab, desc) for k, lab, desc in engine.COHORT_OPTIONS}
+    label, desc = labels.get(cohort, labels["all"])
+    n_top = len(top)
+    came_in = sum(1 for r in top if r["self_only_rank"] > n_top)
+    return {
+        "key": cohort,
+        "label": label,
+        "description": desc,
+        "n_candidates": len(view),
+        "n_eligible": int(elig.sum()),
+        "n_holders": holders,
+        "base_rate": round(base, 6),
+        "top_n": n_top,
+        "came_in_via_relations": int(came_in),
+        "n_path_evidence": sum(1 for r in view if r["path_signal"] > 0),
+        "n_peer_company_evidence": sum(1 for r in view if r["peer_company_llr"] > 0),
+        "n_peer_industry_evidence": sum(1 for r in view if r["peer_industry_llr"] > 0),
+        "n_lookalike_evidence": sum(1 for r in view if r["lookalike_llr"] > 0),
+        "n_no_kinship": sum(1 for r in view if r["no_kinship"]),
+        "n_minor_child": sum(1 for r in view if r["has_minor_child"] > 0),
+        "n_company": sum(1 for r in view if "company" in r["cohorts"]),
+        "n_industry": sum(1 for r in view if "industry" in r["cohorts"]),
+    }
+
+
+def _calibration_from_cache(session, target_product, max_hops, cohort):
+    """取已在本次会话跑过的回测校准；没跑过就明确说"未回测，无校准"。"""
+    for key, value in list(session.cache.items()):
+        if (isinstance(key, tuple) and len(key) >= 3 and key[0] == "backtest"
+                and str(key[1]) == str(target_product) and int(key[2]) == int(max_hops)):
+            rec = None
+            for c in value.get("cohorts", []):
+                if c["key"] == cohort:
+                    rec = c
+                    break
+            return {
+                "available": True,
+                "cutoff": value.get("cutoff"),
+                "train_cutoff": value.get("train_cutoff"),
+                "horizon_months": value.get("horizon_months"),
+                "channels": value.get("evidence_calibration", {}).get("channels", []),
+                "base_rate": value.get("evidence_calibration", {}).get("base_rate"),
+                "n": value.get("evidence_calibration", {}).get("n"),
+                "n_pos": value.get("evidence_calibration", {}).get("n_pos"),
+                "cohort": rec,
+                "uplift_curve": value.get("uplift_curve"),
+            }
+    return {
+        "available": False,
+        "note": "未回测，无校准",
+        "hint": "先在本页「回测」卡片运行一次时间切分回测，命中率与样本量会显示在这里",
+    }
+
+
+def run_session(session, target_product, max_hops=2, limit=200, cohort="all"):
+    """打分并生成名单；同一目标产品 / 跳数复用已拟合的快照，切面只做过滤与重排。"""
+    key = _run_key(target_product, max_hops)
+    run = session.cache.get(key)
+    if run is None:
+        cfg = _cfg(session, target_product, max_hops)
+        inputs = engine.load_bank_inputs(cfg, session.frames)
+        model = engine.fit_model(inputs, cfg)
+        ranked = engine.score_candidates(inputs, model, cfg)
+        covered = engine.covered_candidates(inputs, cfg)
+        diag = engine.diagnostics(inputs, cfg, model)
+        run = {"target_product": target_product, "max_hops": int(max_hops),
+               "cfg": cfg, "inputs": inputs, "model": model, "ranked": ranked,
+               "covered": covered, "diag": diag,
+               "cohort_masks": engine.cohort_masks(inputs)}
+        session.cache[key] = run
+
+    view, top = _cohort_view(run, cohort, limit)
+    explanations = engine.build_explanations(
+        run["inputs"], run["cfg"], run["model"], top, limit=min(len(top), 50))
     by_id = {e["customer_id"]: e for e in explanations}
     rows = []
-    for row in ranked[:limit]:
+    for row in top:
         item = dict(row)
         exp = by_id.get(row["customer_id"])
         item["evidence"] = exp["evidence"] if exp else []
         rows.append(item)
-    # 保留本次打分的快照，供 /api/evidence 按需补算任意一行的证据
-    session.cache["run"] = {
-        "target_product": target_product,
-        "max_hops": int(max_hops),
-        "cfg": cfg,
-        "inputs": inputs,
-        "model": model,
-        "rank_by_id": {r["customer_id"]: r for r in ranked},
-    }
+
+    # 每个切面各写一份 CSV，导出跟随当前切面
+    paths = session.cache.setdefault("ranking_paths", {})
+    export_rows, _ = _cohort_view(run, cohort, limit)
+    flat = []
+    for item in export_rows:
+        rec = {k: v for k, v in item.items() if k != "evidence"}
+        rec["cohorts"] = "|".join(item.get("cohorts", []))
+        flat.append(rec)
+    path = session.dir / f"ranking_{cohort}.csv"
+    pd.DataFrame(flat).to_csv(path, index=False, encoding="utf-8-sig")
+    paths[cohort] = str(path)
+    session.cache["ranking_path"] = str(path)
+    covered_path = session.dir / "covered.csv"
+    if not covered_path.exists():
+        pd.DataFrame(run["covered"]).to_csv(covered_path, index=False, encoding="utf-8-sig")
+    session.cache["covered_path"] = str(covered_path)
+
+    model = run["model"]
+    diag = run["diag"]
+    record = _cohort_record(run, cohort, limit)
+    cohorts = [_cohort_record(run, k, limit) for k, _, _ in engine.COHORT_OPTIONS]
     return {
         "summary": {
-            "n_candidates": len(ranked),
-            "n_holders": int(inputs.holders.sum()),
-            "n_covered": len(covered),
-            "base_rate": diag["base_holder_rate"],
+            "n_candidates": record["n_candidates"],
+            "n_all_candidates": len(run["ranked"]),
+            "n_holders": record["n_holders"],
+            "n_covered": len(run["covered"]),
+            "base_rate": record["base_rate"],
             "weights": model["weights"],
             "weights_raw": model.get("weights_raw", model["weights"]),
             "channel_status": model.get("channel_status", {}),
@@ -301,10 +419,19 @@ def run_session(session, target_product, max_hops=2, limit=200):
             "target_name": PRODUCT_NAMES.get(target_product, target_product),
             "hop_definition": "1 跳 = 跨过 1 张业务单据（监护人 / 联名账户 / 共同借款 / 保单 / 同住地址）",
             "max_hops": max_hops,
+            "cohort": cohort,
+            "cohort_label": record["label"],
+            "cohort_description": record["description"],
+            "top_n": record["top_n"],
+            "top_limit": int(limit),
+            "came_in_via_relations": record["came_in_via_relations"],
         },
         "diagnostics": diag,
-        "covered": covered[:limit],
-        "n_covered_total": len(covered),
+        "cohort": record,
+        "cohorts": cohorts,
+        "calibration": _calibration_from_cache(session, target_product, max_hops, cohort),
+        "covered": run["covered"][:limit],
+        "n_covered_total": len(run["covered"]),
         "rows": rows,
     }
 
@@ -315,22 +442,38 @@ def evidence_session(session, customer_id, target_product=None, max_hops=2):
     ``run_session`` 只为名单前 50 名预生成解释；这里复用同一次打分的
     inputs / model，对任意一行即时补算，并区分"确实没有证据"与"未计算"。
     """
-    run = session.cache.get("run")
-    target = target_product or (run["target_product"] if run else None) or _default_target(session)
+    run = None
+    target = target_product
     hops = int(max_hops)
-    if run is None or run["target_product"] != target or run["max_hops"] != hops:
-        # 没有可复用的快照：按当前目标产品重算一次（慢，仅兜底）
+    if target:
+        run = session.cache.get(_run_key(target, hops))
+    if run is None:
+        for key, value in list(session.cache.items()):
+            if isinstance(key, tuple) and key and key[0] == RUN_CACHE_PREFIX:
+                run, target, hops = value, key[1], int(key[2])
+                break
+    if run is None:
+        target = target or _default_target(session)
+        if not target:
+            raise ValueError("没有可用产品")
         run_session(session, target, hops, limit=200)
-        run = session.cache["run"]
+        run = session.cache[_run_key(target, hops)]
+        target, hops = run["target_product"], int(run["max_hops"])
     inputs, model, cfg = run["inputs"], run["model"], run["cfg"]
+    base_rate = model["base_rate"]
     cid = str(customer_id)
     if cid not in inputs.index:
         return {"customer_id": cid, "found": False, "candidate": False,
                 "evidence": [], "n_path": 0, "n_group": 0,
-                "target_product": target, "max_hops": hops}
+                "target_product": target, "max_hops": hops,
+                "calibration": _calibration_from_cache(session, target, hops, "all")}
     i = inputs.index[cid]
     candidate = bool(engine.candidate_mask(inputs)[i])
-    ranked_row = run["rank_by_id"].get(cid)
+    ranked_row = None
+    for row in run["ranked"]:
+        if row["customer_id"] == cid:
+            ranked_row = row
+            break
     if ranked_row is None:
         ranked_row = {"customer_id": cid, "rank": None,
                       "score": float(model["score"][i])}
@@ -343,11 +486,16 @@ def evidence_session(session, customer_id, target_product=None, max_hops=2):
         "covered": bool(inputs.covered_insured[i]),
         "rank": ranked_row.get("rank"),
         "score": ranked_row.get("score"),
+        "self_only_score": ranked_row.get("self_only_score"),
+        "relations_only_score": ranked_row.get("relations_only_score"),
+        "delta_rank": ranked_row.get("delta_rank"),
+        "base_rate": base_rate,
         "target_product": target,
         "max_hops": hops,
         "n_path": sum(1 for e in evidence if e["evidence_type"] == "路径证据"),
         "n_group": sum(1 for e in evidence if e["evidence_type"] == "群体证据"),
         "evidence": evidence,
+        "calibration": _calibration_from_cache(session, target, hops, "all"),
     }
 
 
@@ -361,6 +509,93 @@ def backtest_session(session, target_product, max_hops=2, null_controls=True):
     result["products"] = _available_products(session)
     session.cache[cache_key] = result
     return result
+
+
+# ---------------------------------------------------------------------------
+# 演示数据：默认 30,000 人；首次生成放后台跑，前端轮询进度，不白屏
+# ---------------------------------------------------------------------------
+def demo_dir(n):
+    env = os.environ.get("FKGB_DEMO_DIR")
+    if env and int(n) == DEFAULT_DEMO_N:
+        return Path(env)
+    return REPO_ROOT / "experiments" / "potential_customer" / "data" / "demo" / DEMO_SETS[int(n)]
+
+
+_DEMO_LOCK = threading.Lock()
+_DEMO_JOB = {
+    "state": "idle", "n": None, "message": "", "error": None,
+    "started": None, "finished": None, "session": None,
+    "slots": None, "meta": {}, "demo_dir": "",
+}
+
+
+def _set_demo_job(**kw):
+    with _DEMO_LOCK:
+        _DEMO_JOB.update(kw)
+
+
+def demo_progress():
+    with _DEMO_LOCK:
+        job = dict(_DEMO_JOB)
+    if job["state"] in ("generating", "loading") and job["started"]:
+        elapsed = time.time() - job["started"]
+    else:
+        elapsed = ((job["finished"] or job["started"]) - job["started"]
+                   if job["started"] else 0.0)
+    expected = DEMO_EXPECTED_SECONDS.get(job["n"], 60)
+    if job["state"] == "generating":
+        pct = min(0.95, elapsed / expected)
+    elif job["state"] == "loading":
+        pct = 0.97
+    elif job["state"] == "ready":
+        pct = 1.0
+    else:
+        pct = 0.0
+    job["elapsed"] = round(max(elapsed, 0.0), 1)
+    job["expected_seconds"] = expected
+    job["progress"] = round(pct, 4)
+    return job
+
+
+def _demo_worker(n, folder):
+    try:
+        missing = [s for s in SLOTS if not (folder / f"{s}.csv").exists()]
+        if missing:
+            folder.mkdir(parents=True, exist_ok=True)
+            _set_demo_job(state="generating",
+                          message=f"首次生成 {n:,} 人演示数据（约 "
+                                  f"{DEMO_EXPECTED_SECONDS.get(n, 60)} 秒）…")
+            synth.generate(seed=DEMO_SEED, n=int(n), out_dir=str(folder),
+                           write_nulls=True)
+        _set_demo_job(state="loading", message="四张表已就绪，正在载入会话…")
+        sess = Session(demo=True)
+        for slot in SLOTS:
+            raw = (folder / f"{slot}.csv").read_bytes()
+            sess.save(slot, f"{slot}.csv（演示）", raw)
+        with _LOCK:
+            _SESSIONS[sess.id] = sess
+        _set_demo_job(state="ready", finished=time.time(), session=sess.id,
+                      slots=sess.summary()["slots"], meta=_read_demo_meta(folder),
+                      message=f"演示数据已载入：{n:,} 人")
+    except Exception as exc:  # noqa: BLE001
+        _set_demo_job(state="error", finished=time.time(), error=str(exc),
+                      message="演示数据生成失败")
+
+
+def start_demo(n):
+    n = int(n)
+    if n not in DEMO_SETS:
+        raise ValueError(f"演示数据只有 {sorted(DEMO_SETS)} 两档")
+    folder = demo_dir(n)
+    with _DEMO_LOCK:
+        if _DEMO_JOB["state"] in ("generating", "loading"):
+            return demo_progress()
+        _DEMO_JOB.update({"state": "loading", "n": n, "message": "准备演示数据…",
+                          "error": None, "started": time.time(), "finished": None,
+                          "session": None, "slots": None, "meta": {},
+                          "demo_dir": str(folder)})
+    threading.Thread(target=_demo_worker, args=(n, folder), daemon=True).start()
+    return demo_progress()
 
 
 # ---------------------------------------------------------------------------
@@ -415,17 +650,22 @@ class Handler(BaseHTTPRequestHandler):
         if parsed.path in ("/", "/index.html"):
             self._html()
             return
+        if parsed.path == "/api/demo/progress":
+            self._json(demo_progress())
+            return
         if parsed.path == "/api/export":
             try:
                 qs = parse_qs(parsed.query)
                 sess = self._session((qs.get("session") or [None])[0])
                 kind = (qs.get("kind") or ["ranking"])[0]
+                cohort = (qs.get("cohort") or ["all"])[0]
                 if kind == "covered":
                     path = sess.cache.get("covered_path")
                     filename = "covered.csv"
                 else:
-                    path = sess.cache.get("ranking_path")
-                    filename = "ranking.csv"
+                    paths = sess.cache.get("ranking_paths", {})
+                    path = paths.get(cohort) or sess.cache.get("ranking_path")
+                    filename = f"ranking_{cohort}.csv"
                 if not path or not Path(path).exists():
                     self._json({"error": "还没有名单，请先运行一次"}, 404)
                     return
@@ -459,23 +699,9 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(sess.summary())
                 return
             if path == "/api/demo":
-                demo_dir = Path(os.environ.get("FKGB_DEMO_DIR", DEFAULT_DEMO_DIR))
-                sess = Session(demo=True)
-                missing = [f for f in ("customers.csv", "relations.csv",
-                                       "affiliations.csv", "holdings.csv")
-                           if not (demo_dir / f).exists()]
-                if missing:
-                    self._json({"error": f"演示数据缺失：{demo_dir}（缺 {', '.join(missing)}）。"
-                                         f"请先运行 experiments/potential_customer/synthetic.py"}, 404)
-                    return
-                for slot in SLOTS:
-                    raw = (demo_dir / f"{slot}.csv").read_bytes()
-                    sess.save(slot, f"{slot}.csv（演示）", raw)
-                with _LOCK:
-                    _SESSIONS[sess.id] = sess
-                self._json({"session": sess.id, "demo": True,
-                            "slots": sess.summary()["slots"],
-                            "meta": _read_demo_meta(demo_dir)})
+                qs = parse_qs(parsed.query)
+                n = (qs.get("n") or [str(DEFAULT_DEMO_N)])[0]
+                self._json(start_demo(n))
                 return
 
             sess = self._session()
@@ -507,8 +733,11 @@ class Handler(BaseHTTPRequestHandler):
                 target = payload.get("target_product") or _default_target(sess)
                 if not target:
                     raise ValueError("没有可用产品")
+                cohort = str(payload.get("cohort") or "all")
+                if cohort not in engine.COHORT_KEYS:
+                    raise ValueError(f"未知人群切面：{cohort}")
                 self._json(run_session(sess, target, int(payload.get("max_hops") or 2),
-                                       int(payload.get("limit") or 200)))
+                                       int(payload.get("limit") or 200), cohort))
                 return
             if path == "/api/evidence":
                 target = payload.get("target_product") or _default_target(sess)

@@ -43,6 +43,7 @@ header p{margin:8px 0 0;color:#c7d6e8;font-size:13px;max-width:980px}
 .pill.path{border-color:#bfd3f6;color:var(--path);background:#f1f6fe}
 .pill.group{border-color:#bce3dd;color:var(--group);background:#f1faf8}
 .pill.self{border-color:#d5dbe3;color:var(--self);background:#f7f8fa}
+.pill.lookalike{border-color:#e8d6a8;color:#8a6b1f;background:#fdf9ef}
 .checks{display:flex;flex-direction:column;gap:6px}
 .check{font-size:12.5px;padding:6px 10px;border-radius:6px;background:#f7f8fa;border-left:3px solid #cbd5e1}
 .check.ok{border-left-color:#12b76a;background:#f3fbf6}
@@ -74,7 +75,7 @@ table.rank tr.active td{background:#eef6ff}
 .score{font-weight:600;color:var(--navy);font-variant-numeric:tabular-nums}
 .mini{display:flex;gap:3px;align-items:center}
 .mini .b{height:6px;border-radius:4px;background:#dbe3ee;min-width:2px}
-.mini .b.p{background:#6b9be4}.mini .b.g{background:#5bb8ac}.mini .b.s{background:#b9c0cb}
+.mini .b.p{background:#6b9be4}.mini .b.g{background:#5bb8ac}.mini .b.s{background:#b9c0cb}.mini .b.k{background:#d0b26a}
 .brief{color:#334155;max-width:430px;white-space:pre-line}
 .muted{color:var(--muted)}
 .evidence{display:flex;flex-direction:column;gap:8px;margin-top:8px}
@@ -94,25 +95,75 @@ table.rank tr.active td{background:#eef6ff}
 @keyframes spin{to{transform:rotate(360deg)}}
 .hidden{display:none!important}
 footer{color:#8a94a3;font-size:11.5px;text-align:center;padding:10px 20px 30px}
+/* 演示数据进度 */
+.progress{margin-top:12px;border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:#fbfcfe}
+.progress .track{height:8px;background:#e8edf4;border-radius:6px;overflow:hidden}
+.progress .track > i{display:block;height:100%;width:0;background:linear-gradient(90deg,#1b4b82,#2e90fa);transition:width .4s}
+.progress .msg{font-size:12px;color:var(--muted);margin-top:6px}
+/* cohort 切面 */
+.cohorts{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.cohort{border:1px solid #cfd8e3;background:#fff;border-radius:20px;padding:5px 13px;font-size:12.5px;cursor:pointer;color:#334155}
+.cohort:hover{border-color:var(--navy-2);background:#f4f8fd}
+.cohort.active{border-color:var(--navy);background:var(--navy);color:#fff}
+.cohort .n{opacity:.7;margin-left:5px;font-size:11px}
+.cohort-desc{font-size:12px;color:var(--muted);margin-top:8px}
+.callout{border-left:3px solid #2e90fa;background:#eff8ff;border-radius:6px;padding:9px 12px;font-size:13px;margin-top:10px}
+.callout b{color:var(--navy)}
+.callout.warnline{border-left-color:#f79009;background:#fffaeb}
+.delta-up{color:#0f766e;font-weight:600}
+.delta-down{color:#b42318}
+.calib{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:#fcfdff;margin-top:10px}
+.calib .hd{font-size:12px;color:var(--muted);margin-bottom:6px}
+table.calib-t{width:100%;border-collapse:collapse;font-size:12px}
+table.calib-t th{color:var(--muted);font-weight:500;text-align:left;padding:5px 8px;border-bottom:1px solid #eef1f5}
+table.calib-t td{padding:5px 8px;border-bottom:1px solid #f2f5f9}
+table.calib-t td.num{font-variant-numeric:tabular-nums}
+.warnbox{border:1px solid #f7c89b;background:#fff8ef;border-radius:8px;padding:10px 13px;font-size:12.5px;color:#7c4a03;margin-bottom:12px}
+.warnbox b{color:#b45309}
+.money{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:8px}
+@media (max-width:980px){.money{grid-template-columns:1fr}}
+.money .panel{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:#fcfdff}
+.money label{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;color:#334155;margin-bottom:8px}
+.money input,.money select{border:1px solid #cfd8e3;border-radius:6px;padding:6px 8px;font-size:13px;width:120px;text-align:right}
+.money select{text-align:left;width:150px}
+.money .u{color:var(--muted);font-size:11.5px;width:56px;text-align:left}
+.money table{width:100%;border-collapse:collapse;font-size:12.5px}
+.money th{color:var(--muted);font-weight:500;text-align:right;padding:6px 6px;border-bottom:1px solid #eef1f5}
+.money th:first-child{text-align:left}
+.money td{padding:6px 6px;border-bottom:1px solid #f2f5f9;text-align:right;font-variant-numeric:tabular-nums}
+.money td:first-child{text-align:left;color:#334155}
+.money tr.sum td{font-weight:600;color:var(--navy);border-top:1px solid var(--line)}
+.money .hint{font-size:11.5px;color:var(--muted);margin-top:8px}
 </style>
 </head>
 <body>
 <header>
   <h1>潜在客户挖掘工作台 · 银行四表</h1>
-  <p>客户 / 关系 / 归属 / 持有四张表进来，路径通道（家庭角色 + 业务单据）与群体通道（同公司 / 同行业 / 同画像持有率，带小样本收缩）分别给证据，再与客户自身特征一起打分。关系是单据的副产品，不是"朋友"标签。</p>
+  <p>客户 / 关系 / 归属 / 持有四张表进来，四条证据通道（自身特征 · 家庭路径 · 同群采纳-公司/行业 · 相似人群 kNN）分别给证据，再与自身特征一起打分。名单带<b>反事实列</b>（只按自身 / 只按关系 / 全模型），可按人群切面查看，证据命中率取自回测。关系是单据的副产品，不是"朋友"标签。</p>
 </header>
 
 <div class="wrap">
   <div class="card">
     <h2>数据槽 <span class="tag">四张表</span>
       <span class="spacer"></span>
-      <button class="btn ghost small" id="demoBtn">载入 4,000 人演示数据</button>
+      <label class="status">演示数据
+        <select id="demoSelect">
+          <option value="30000" selected>30,000 人（默认）</option>
+          <option value="4000">4,000 人（smoke test）</option>
+        </select>
+      </label>
+      <button class="btn ghost small" id="demoBtn">载入演示数据</button>
       <span class="status" id="sessionStatus">正在建立会话…</span>
     </h2>
     <div class="grid4" id="slots"></div>
+    <div class="progress hidden" id="demoProgress">
+      <div class="track"><i id="demoBar"></i></div>
+      <div class="msg" id="demoMsg"></div>
+    </div>
     <div class="note">
       <b>关系类型</b>：guardian（未成年人开户）/ joint_account（联名账户，多为夫妻）/ co_borrower（共同借款）/
       policyholder_insured（投保人-被保人）/ shared_address（同住地址，弱关系）。角色（母亲、配偶、成年子女）由单据方向与双方年龄推出。
+      30,000 人档首次生成约 95 秒，页面会显示进度；4,000 人档用于快速自检。
     </div>
   </div>
 
@@ -153,24 +204,72 @@ footer{color:#8a94a3;font-size:11.5px;text-align:center;padding:10px 20px 30px}
   </div>
 
   <div class="card">
-    <h2>名单 <span class="tag">路径证据 · 群体证据 · 自身特征</span>
+    <h2>名单 <span class="tag">反事实 · 人群切面 · 证据校准</span>
       <span class="spacer"></span>
       <span class="status" id="runStatus"></span>
       <button class="btn" id="runBtn" disabled>打分并生成名单</button>
-      <a class="btn ghost small hidden" id="exportBtn" href="#">导出 CSV</a>
+      <a class="btn ghost small hidden" id="exportBtn" href="#">导出当前切面 CSV</a>
     </h2>
-    <div class="row" id="summaryChips"></div>
+    <div class="cohorts" id="cohortTabs"></div>
+    <div class="status cohort-desc" id="cohortDesc"></div>
+    <div class="row" id="summaryChips" style="margin-top:10px"></div>
+    <div class="callout" id="counterfactual">切换人群切面后，这里显示"前 N 名里有多少人是加了关系通道才进来的"。</div>
+    <div class="calib" id="calibrationWrap">
+      <div class="hd">证据校准：每类证据在回测窗口（12 个月新增持有）里"出现时"的命中率与样本量 · 数据取自「回测」卡片的结果</div>
+      <div id="calibrationBody" class="muted">未回测，无校准。先运行一次回测。</div>
+    </div>
     <div class="checks" id="channelNotes" style="margin-top:10px"></div>
     <div class="tablewrap" style="margin-top:12px">
       <table class="rank">
         <thead><tr>
-          <th style="width:54px">名次</th><th style="width:96px">客户</th><th style="width:74px">分数</th>
-          <th style="width:150px">通道贡献</th><th style="width:88px">证据类型</th>
-          <th style="width:56px">跳</th><th>证据摘要</th>
+          <th style="width:52px">名次</th><th style="width:86px">客户</th>
+          <th style="width:78px">全模型分</th><th style="width:74px">仅自身</th><th style="width:74px">仅关系</th>
+          <th style="width:66px">Δ名次</th>
+          <th style="width:132px">通道贡献</th><th style="width:84px">证据类型</th>
+          <th style="width:118px">回测校准</th><th style="width:44px">跳</th><th>证据摘要</th>
         </tr></thead>
-        <tbody id="rankBody"><tr><td colspan="7" class="muted" style="padding:18px">还没有名单。</td></tr></tbody>
+        <tbody id="rankBody"><tr><td colspan="11" class="muted" style="padding:18px">还没有名单。</td></tr></tbody>
       </table>
     </div>
+  </div>
+
+  <div class="card" id="moneyCard">
+    <h2>金额折算卡 <span class="tag">假设折算，不是预测</span>
+      <span class="spacer"></span>
+      <span class="status" id="moneyStatus"></span>
+    </h2>
+    <div class="warnbox">
+      <b>这是假设折算，不是预测。</b>下面所有假设参数都显示在页面上、可直接修改；默认值只是<b>占位</b>，
+      不是从本行数据学出来的，也不是模型输出。折算用的是<b>回测窗口 12 个月</b>的真实新购命中数（全模型 vs 只看自身特征），
+      再乘上你自己填的转化率与户均口径；换默认值结论就会变，请不要把这里的数字当成承诺。
+    </div>
+    <div class="money">
+      <div class="panel">
+        <label>折算口径
+          <select id="moneyMode">
+            <option value="aum" selected>AUM（户均 AUM × 中收比例）</option>
+            <option value="premium">保费（户均保费 × 佣金率）</option>
+          </select>
+        </label>
+        <label>触达比例（占回测候选池）<span><input id="moneyReach" type="number" value="10" min="1" max="50" step="1"><span class="u">%</span></span></label>
+        <label>触达转化率<span><input id="moneyConv" type="number" value="2" min="0" max="100" step="0.1"><span class="u">%</span></span></label>
+        <label id="moneyAumRow">户均 AUM<span><input id="moneyAum" type="number" value="30" min="0" step="1"><span class="u">万元</span></span></label>
+        <label id="moneyFeeRow">中收比例（年化）<span><input id="moneyFee" type="number" value="0.8" min="0" step="0.05"><span class="u">%</span></span></label>
+        <label id="moneyPremiumRow" class="hidden">户均年保费<span><input id="moneyPremium" type="number" value="3000" min="0" step="100"><span class="u">元</span></span></label>
+        <label id="moneyCommissionRow" class="hidden">佣金率<span><input id="moneyCommission" type="number" value="15" min="0" step="0.5"><span class="u">%</span></span></label>
+        <div class="hint" id="moneyHint">名单触达人数 = 回测候选池 × 触达比例；命中人数取回测窗口内 top-k 名单里真的新买的人数。</div>
+      </div>
+      <div class="panel">
+        <table id="moneyTable">
+          <thead><tr><th>指标</th><th>只看自身特征</th><th>加入全部通道</th></tr></thead>
+          <tbody id="moneyBody"><tr><td colspan="3" class="muted">未回测，无法折算。先运行一次回测。</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+    <table class="calib-t" style="margin-top:12px" id="moneyAssume">
+      <thead><tr><th>假设参数</th><th>当前值</th><th>默认值来源 / 口径</th></tr></thead>
+      <tbody></tbody>
+    </table>
   </div>
 
   <div class="card hidden" id="coveredCard">
@@ -196,15 +295,16 @@ footer{color:#8a94a3;font-size:11.5px;text-align:center;padding:10px 20px 30px}
   </div>
 
   <div class="card">
-    <h2>回测 <span class="tag">时间切分 + 零对照</span>
+    <h2>回测 <span class="tag">时间切分 + 零对照 + 证据校准</span>
       <span class="spacer"></span>
-      <label class="status"><input type="checkbox" id="nullToggle" checked> 跑两个零对照</label>
+      <label class="status"><input type="checkbox" id="nullToggle" checked> 跑零对照</label>
       <button class="btn ghost" id="backtestBtn" disabled>运行回测</button>
     </h2>
     <div class="note">
       训练快照取评估切点前 24 个月，训练标签是这段窗口内的<b>新增持有</b>；评估只看之后 12 个月的新增持有。
-      候选池已剔除<b>以被保人身份已覆盖</b>的人。零对照分别打乱关系终点（保留度数/类型/时间）与组织归属
-      （保留组织规模），用来看路径证据与群体证据是否真的来自业务内容。
+      候选池已剔除<b>以被保人身份已覆盖</b>的人。零对照分别打乱关系终点（保留度数/类型/时间）、组织归属
+      （保留组织规模），并把相似人群换成"保度随机邻居"，用来看证据是否真的来自业务内容。
+      30,000 人档勾选零对照约需 2–3 分钟；4,000 人档约 1–2 分钟。
     </div>
     <div id="backtestStatus" class="status" style="margin-top:10px"></div>
     <div class="tablewrap hidden" id="backtestWrap" style="margin-top:10px">
@@ -218,6 +318,13 @@ footer{color:#8a94a3;font-size:11.5px;text-align:center;padding:10px 20px 30px}
         通道体检：每条通道单独对标签的单变量 AUROC（候选池内 bootstrap 95% 置信区间，取未加权原始分数）
       </div>
       <table class="dist" id="healthTable"></table>
+    </div>
+    <div class="hidden" id="cohortCalWrap" style="margin-top:16px">
+      <div class="muted" style="font-size:12px;margin-bottom:6px">
+        按人群切面的回测口径：每类证据"出现时"的命中率（n = 出现该类正向证据的候选人数），
+        与名单页的校准列同源
+      </div>
+      <table class="calib-t" id="cohortCalTable"></table>
     </div>
   </div>
 </div>
@@ -240,10 +347,41 @@ const SLOTS = {
   holdings: {label:"持有表", hint:"customer_id / product_id / role / amount / start_date / policy_id"}
 };
 let sessionId = null;
+try { sessionId = sessionStorage.getItem("fkgb_session") || null; } catch (e) { sessionId = null; }
 let lastRun = null;
 let products = [];
 let inspectSeq = 0;
 let detailSeq = 0;
+let currentCohort = "all";
+let runSeq = 0;
+let demoPolling = null;
+
+const EVIDENCE_CHANNEL = {
+  "路径证据": "path",
+  "相似人群证据": "lookalike",
+  "自身特征": "self"
+};
+
+const MONEY_ASSUMPTIONS = [
+  ["触达比例", "评审验收口径：同样 10% 名单；范围 1–50%，可改"],
+  ["触达转化率", "占位假设（零售保险名单常见 1–3% 区间），无本行数据支撑，必须替换"],
+  ["户均 AUM", "占位假设（示例 30 万元），需替换为本行财富客户户均口径"],
+  ["中收比例（年化）", "占位假设（示例 0.8%/年），需按本行 AUM 中收费率表替换"],
+  ["户均年保费", "占位假设（示例 3,000 元），换成保费口径时使用"],
+  ["佣金率", "占位假设（示例 15%），换成保费口径时使用"]
+];
+
+function num(v, fallback=0) {
+  const x = Number(v);
+  return Number.isFinite(x) ? x : fallback;
+}
+function fmtInt(v) { return (v == null ? "—" : Math.round(v).toLocaleString()); }
+function fmtPct(v, digits=1) { return v == null ? "—" : (v * 100).toFixed(digits) + "%"; }
+function fmtWan(v) {
+  if (v == null) return "—";
+  if (Math.abs(v) >= 10000) return (v / 10000).toFixed(2) + " 亿元";
+  return v.toFixed(1) + " 万元";
+}
 
 const $ = s => document.querySelector(s);
 
@@ -315,6 +453,7 @@ function setStatus(msg, error=false) {
 async function refreshSlots() {
   const data = await api("/api/session", {method:"POST"});
   sessionId = data.session;
+  try { sessionStorage.setItem("fkgb_session", sessionId); } catch (e) { /* 隐私模式忽略 */ }
   products = [];
   Object.entries(data.slots).forEach(([key, info]) => {
     const slot = document.querySelector('.slot[data-slot="' + key + '"]');
@@ -431,16 +570,18 @@ function channelBar(row) {
   const vals = [
     ["s", Math.max(0, row.self_contrib)],
     ["p", Math.max(0, row.path_contrib)],
-    ["g", Math.max(0, row.group_contrib)]
+    ["g", Math.max(0, row.group_contrib)],
+    ["k", Math.max(0, row.lookalike_contrib)]
   ];
   const max = Math.max(0.001, ...vals.map(v => v[1]));
   vals.forEach(([cls, v]) => {
     const b = el("span", {class:"b " + cls});
-    b.style.width = Math.round(6 + 46 * v / max) + "px";
+    b.style.width = Math.round(5 + 32 * v / max) + "px";
     box.appendChild(b);
   });
-  const t = el("span", {class:"muted", style:"font-size:10px;margin-left:4px"},
-    "自" + row.self_contrib.toFixed(2) + " 路" + row.path_contrib.toFixed(2) + " 群" + row.group_contrib.toFixed(2));
+  const t = el("span", {class:"muted", style:"font-size:10px;margin-left:3px"},
+    "自" + row.self_contrib.toFixed(2) + " 路" + row.path_contrib.toFixed(2) +
+    " 群" + row.group_contrib.toFixed(2) + " 近" + row.lookalike_contrib.toFixed(2));
   box.appendChild(t);
   return box;
 }
@@ -448,28 +589,147 @@ function channelBar(row) {
 function evidencePill(type) {
   if (type === "路径证据") return el("span", {class:"pill path"}, type);
   if (type === "群体证据") return el("span", {class:"pill group"}, type);
+  if (type === "相似人群证据") return el("span", {class:"pill lookalike"}, type);
   return el("span", {class:"pill self"}, type || "自身特征");
+}
+
+function rowChannel(row) {
+  if (row.primary_evidence === "群体证据") {
+    return (row.peer_company_llr >= row.peer_industry_llr) ? "peer_company" : "peer_industry";
+  }
+  return EVIDENCE_CHANNEL[row.primary_evidence] || "self";
+}
+
+function calibrationMap() {
+  const map = {};
+  const cal = lastRun && lastRun.calibration;
+  if (cal && cal.available) (cal.channels || []).forEach(c => { map[c.channel] = c; });
+  return map;
+}
+
+function calibCell(ch) {
+  if (!ch) return el("span", {class:"muted", style:"font-size:11px"}, "未回测");
+  if (ch.hit_rate == null) return el("span", {class:"muted", style:"font-size:11px"}, "无样本");
+  const box = el("div");
+  box.appendChild(el("div", {style:"font-weight:600"}, fmtPct(ch.hit_rate)));
+  box.appendChild(el("div", {class:"muted", style:"font-size:10.5px"},
+    "n=" + fmtInt(ch.n_fired) + " · 基线 " + fmtPct(ch.base_rate)));
+  box.title = (ch.evidence || "") + "：命中率 " + fmtPct(ch.hit_rate) +
+    "，样本 " + ch.n_fired + "，基线 " + fmtPct(ch.base_rate) +
+    (ch.lift == null ? "" : "，倍数 " + ch.lift.toFixed(2) + "×");
+  return box;
+}
+
+function renderCohortTabs(data) {
+  const box = $("#cohortTabs");
+  box.innerHTML = "";
+  (data.cohorts || []).forEach(c => {
+    const b = el("button", {class:"cohort" + (c.key === currentCohort ? " active" : "")}, c.label);
+    b.appendChild(el("span", {class:"n"}, c.n_candidates.toLocaleString()));
+    b.addEventListener("click", () => switchCohort(c.key));
+    box.appendChild(b);
+  });
+  const rec = (data.cohorts || []).find(c => c.key === currentCohort) || data.cohort;
+  $("#cohortDesc").textContent = rec ? "切面口径：" + rec.description : "";
+}
+
+async function switchCohort(key) {
+  if (!lastRun || key === currentCohort) return;
+  const s = lastRun.summary;
+  const seq = ++runSeq;
+  try {
+    $("#runStatus").innerHTML = '<span class="spinner"></span> 正在切换切面…';
+    const data = await api("/api/run", {method:"POST", body:JSON.stringify({
+      target_product: s.target_product, max_hops: s.max_hops,
+      limit: s.top_limit, cohort: key
+    })});
+    if (seq !== runSeq) return;
+    renderRun(data);
+    $("#runStatus").textContent = "已生成 " + data.rows.length + " 行（" + data.summary.cohort_label + "）";
+  } catch (e) {
+    if (seq !== runSeq) return;
+    $("#runStatus").textContent = "切换切面失败：" + e.message;
+  }
+}
+
+function renderCalibration(data) {
+  const body = $("#calibrationBody");
+  body.innerHTML = "";
+  const cal = data.calibration || {};
+  if (!cal.available) {
+    body.className = "muted";
+    body.textContent = (cal.note || "未回测，无校准") + "。" + (cal.hint || "");
+    return;
+  }
+  body.className = "";
+  const t = el("table", {class:"calib-t"});
+  t.innerHTML = "<tr><th>证据类型</th><th>回测命中率</th><th>样本量 n</th><th>回测基线</th><th>倍数</th><th>窗口</th></tr>";
+  (cal.channels || []).forEach(c => {
+    const tr = el("tr");
+    tr.appendChild(el("td", {}, c.evidence || c.label));
+    tr.appendChild(el("td", {class:"num"}, c.hit_rate == null ? "—" : fmtPct(c.hit_rate)));
+    tr.appendChild(el("td", {class:"num"}, fmtInt(c.n_fired)));
+    tr.appendChild(el("td", {class:"num"}, fmtPct(c.base_rate)));
+    tr.appendChild(el("td", {class:"num"}, c.lift == null ? "—" : c.lift.toFixed(2) + "×"));
+    tr.appendChild(el("td", {class:"muted"},
+      "评估切点 " + cal.cutoff + " 起 " + cal.horizon_months + " 个月"));
+    if (c.note) tr.title = c.note;
+    t.appendChild(tr);
+  });
+  body.appendChild(t);
+  const rec = cal.cohort;
+  if (rec) {
+    body.appendChild(el("div", {class:"status", style:"margin-top:8px"},
+      "本切面回测口径（" + rec.label + "）：候选 " + fmtInt(rec.n) + " 人 · 正例 " +
+      fmtInt(rec.n_pos) + " · 基线 " + fmtPct(rec.base_rate) +
+      "；同公司证据 " + calibText(rec, "peer_company") +
+      " · 同行业证据 " + calibText(rec, "peer_industry") +
+      " · 相似人群证据 " + calibText(rec, "lookalike") +
+      " · 家庭路径证据 " + calibText(rec, "path")));
+  }
+}
+
+function calibText(rec, key) {
+  const c = (rec.channels || []).find(x => x.channel === key);
+  if (!c) return "—";
+  if (c.hit_rate == null) return "无证据（n=0）";
+  return fmtPct(c.hit_rate) + "（n=" + fmtInt(c.n_fired) + "，基线 " + fmtPct(c.base_rate) + "）";
 }
 
 function renderRun(data) {
   lastRun = data;
+  currentCohort = data.summary.cohort || "all";
   const s = data.summary;
   const chips = $("#summaryChips");
   chips.innerHTML = "";
   [
-    ["候选客户", s.n_candidates.toLocaleString()],
-    ["目标持有者", s.n_holders.toLocaleString()],
-    ["已覆盖被保人", (s.n_covered || 0).toLocaleString()],
-    ["基线持有率", pct(s.base_rate)],
-    ["通道权重 自身/路径/群体", s.weights.self.toFixed(2) + " / " + s.weights.path.toFixed(2) + " / " + s.weights.group.toFixed(2)],
-    ["目标", s.target_product + " · " + s.target_name]
-  ].forEach(([k,v]) => {
+    ["候选客户（本切面）", s.n_candidates.toLocaleString(), "全部候选 " + s.n_all_candidates.toLocaleString()],
+    ["目标持有者（本切面）", s.n_holders.toLocaleString(), "本切面基线 " + pct(s.base_rate)],
+    ["已覆盖被保人", (s.n_covered || 0).toLocaleString(), "已从候选池剔除"],
+    ["通道权重 自/路/公/行/近",
+      [s.weights.self, s.weights.path, s.weights.peer_company, s.weights.peer_industry, s.weights.lookalike]
+        .map(v => Number(v).toFixed(2)).join(" / "), "训练期非负约束"],
+    ["目标", s.target_product + " · " + s.target_name, "快照 " + s.as_of]
+  ].forEach(([k, v, sub]) => {
     const c = el("div", {class:"stat"});
     c.appendChild(el("div", {class:"k"}, k));
     c.appendChild(el("div", {class:"v", style:"font-size:14px"}, v));
+    if (sub) c.appendChild(el("div", {class:"s"}, sub));
     chips.appendChild(c);
   });
+  renderCohortTabs(data);
+  const topN = s.top_n;
+  const limit = s.top_limit;
+  const cf = $("#counterfactual");
+  cf.className = "callout" + (s.came_in_via_relations > 0 ? "" : " warnline");
+  cf.innerHTML = "前 <b>" + topN + "</b> 名里有 <b>" + s.came_in_via_relations +
+    "</b> 人是加了关系通道才进来的" +
+    "（只按自身特征排序时，他们排在前 " + topN + " 名之外）。" +
+    "<span class=\"muted\">Δ名次 = 仅自身名次 − 全模型名次，正数表示加关系后上升；" +
+    "本切面候选 " + s.n_candidates.toLocaleString() + " 人。</span>";
+  renderCalibration(data);
   renderChannelNotes(s.channel_status);
+  const calMap = calibrationMap();
   const body = $("#rankBody");
   body.innerHTML = "";
   data.rows.forEach(row => {
@@ -477,8 +737,16 @@ function renderRun(data) {
     tr.appendChild(el("td", {}, String(row.rank)));
     tr.appendChild(el("td", {}, row.customer_id));
     tr.appendChild(el("td", {class:"score"}, (row.score * 100).toFixed(1) + "%"));
+    tr.appendChild(el("td", {class:"muted"}, (row.self_only_score * 100).toFixed(1) + "%"));
+    tr.appendChild(el("td", {class:"muted"}, (row.relations_only_score * 100).toFixed(1) + "%"));
+    const d = row.delta_rank;
+    const tdD = el("td", {class: d > 0 ? "delta-up" : (d < 0 ? "delta-down" : "muted")},
+      d > 0 ? ("↑" + d) : (d < 0 ? ("↓" + Math.abs(d)) : "—"));
+    tdD.title = "仅自身名次 " + row.self_only_rank + " / 全模型名次 " + row.rank;
+    tr.appendChild(tdD);
     const tdC = el("td"); tdC.appendChild(channelBar(row)); tr.appendChild(tdC);
     const tdE = el("td"); tdE.appendChild(evidencePill(row.primary_evidence)); tr.appendChild(tdE);
+    const tdCal = el("td"); tdCal.appendChild(calibCell(calMap[rowChannel(row)])); tr.appendChild(tdCal);
     tr.appendChild(el("td", {class:"muted"}, row.top_path_hops == null ? "—" : row.top_path_hops));
     tr.appendChild(el("td", {class:"brief"}, row.evidence_brief || "—"));
     tr.addEventListener("click", () => openDetail(row));
@@ -486,8 +754,9 @@ function renderRun(data) {
   });
   renderCovered(data);
   $("#exportBtn").classList.remove("hidden");
-  $("#exportBtn").href = "/api/export?session=" + sessionId;
-  $("#runStatus").textContent = "已生成 " + data.rows.length + " 行（完整名单可导出）";
+  $("#exportBtn").href = "/api/export?session=" + sessionId + "&cohort=" + currentCohort;
+  $("#exportBtn").textContent = "导出当前切面 CSV（" + s.cohort_label + "）";
+  renderMoney();
 }
 
 const CHANNEL_NAMES = {self:"自身特征", path:"家庭路径", group:"群体通道"};
@@ -545,20 +814,36 @@ function evidenceCard(ev) {
     meta.push("终点 " + ev.endpoint);
     meta.push("路径权重 " + ev.weight.toFixed(3));
     if (ev.edge_rows) meta.push("来源 " + ev.edge_rows.split("|").join("、"));
+  } else if (ev.evidence_type === "群体证据") {
+    meta.push("近 12 个月新单 " + ev.h_recent + " / " + ev.sample_size);
+    meta.push("累计持有 " + ev.h_stock);
+    meta.push("收缩后新单率 " + pct(ev.rate));
+    if (ev.base_rate != null) meta.push("全局新单率 " + pct(ev.base_rate));
+    meta.push("可靠性 " + ev.reliability.toFixed(2));
   } else {
-    meta.push("持有人数 " + ev.holders + " / " + ev.sample_size);
-    meta.push("收缩后持有率 " + pct(ev.rate));
+    meta.push("近邻已购 " + ev.holders + " / " + ev.sample_size);
+    meta.push("收缩后已购率 " + pct(ev.rate));
     meta.push("可靠性 " + ev.reliability.toFixed(2));
   }
   card.appendChild(el("div", {class:"meta"}, meta.join(" · ")));
+  const calKey = ev.evidence_type === "路径证据" ? "path"
+    : (ev.evidence_type === "相似人群证据" ? "lookalike"
+      : (ev.group_kind === "industry" ? "peer_industry" : "peer_company"));
+  const cal = calibrationMap()[calKey];
+  card.appendChild(el("div", {class:"meta"},
+    cal && cal.hit_rate != null
+      ? "回测校准：" + fmtPct(cal.hit_rate) + "（n=" + fmtInt(cal.n_fired) +
+        "，基线 " + fmtPct(cal.base_rate) + "）"
+      : "回测校准：未回测，无校准"));
   return card;
 }
 
 function openDetail(row) {
   $("#detailTitle").textContent = "客户 " + row.customer_id;
-  $("#detailSub").textContent = "分数 " + (row.score * 100).toFixed(1) + "% · " +
-    row.primary_evidence + " · 路径 " + row.path_contrib.toFixed(2) +
-    " / 群体 " + row.group_contrib.toFixed(2) + " / 自身 " + row.self_contrib.toFixed(2);
+  $("#detailSub").textContent = "全模型 " + (row.score * 100).toFixed(1) + "% · 仅自身 " +
+    (row.self_only_score * 100).toFixed(1) + "% · 仅关系 " +
+    (row.relations_only_score * 100).toFixed(1) + "% · Δ名次 " +
+    (row.delta_rank > 0 ? "+" + row.delta_rank : row.delta_rank);
   const box = $("#detailBody");
   const seq = ++detailSeq;
   box.innerHTML = "";
@@ -602,12 +887,22 @@ function renderDetail(data) {
 }
 
 const ARM_LABELS = {
-  random:"随机分数", degree_only:"仅关系度数", self_only:"仅自身特征", path_only:"仅路径通道",
-  group_only:"仅群体通道", org_only:"仅组织口径（公司+行业）", full:"自身 + 路径 + 群体",
+  random:"随机分数", degree_only:"仅关系度数", self_only:"仅自身特征", path_only:"仅家庭路径",
+  peer_company_only:"仅同群采纳·公司", peer_industry_only:"仅同群采纳·行业", peer_only:"同群采纳（公司+行业）",
+  lookalike_only:"仅相似人群 kNN", full:"全模型（自身+路径+同群+相似人群）",
   full_relations_shuffled:"全模型 · 关系打乱", full_affiliations_shuffled:"全模型 · 归属打乱",
-  path_only_relations_shuffled:"路径通道 · 关系打乱", group_only_relations_shuffled:"群体通道 · 关系打乱",
-  group_only_affiliations_shuffled:"群体通道 · 归属打乱", path_only_affiliations_shuffled:"路径通道 · 归属打乱",
-  org_only_relations_shuffled:"组织口径 · 关系打乱", org_only_affiliations_shuffled:"组织口径 · 归属打乱"
+  full_lookalike_random_neighbors:"全模型 · 相似人群随机邻居",
+  path_only_relations_shuffled:"家庭路径 · 关系打乱", path_only_affiliations_shuffled:"家庭路径 · 归属打乱",
+  peer_company_only_relations_shuffled:"同群·公司 · 关系打乱", peer_company_only_affiliations_shuffled:"同群·公司 · 归属打乱",
+  peer_industry_only_relations_shuffled:"同群·行业 · 关系打乱", peer_industry_only_affiliations_shuffled:"同群·行业 · 归属打乱",
+  peer_only_relations_shuffled:"同群合并 · 关系打乱", peer_only_affiliations_shuffled:"同群合并 · 归属打乱",
+  lookalike_only_relations_shuffled:"相似人群 · 关系打乱", lookalike_only_affiliations_shuffled:"相似人群 · 归属打乱",
+  lookalike_only_random_neighbors:"相似人群 · 随机邻居（保度）",
+  group_only:"同群采纳（旧口径别名）", org_only:"组织口径（旧口径别名）",
+  group_only_relations_shuffled:"同群合并 · 关系打乱（旧别名）",
+  group_only_affiliations_shuffled:"同群合并 · 归属打乱（旧别名）",
+  org_only_relations_shuffled:"组织口径 · 关系打乱（旧别名）",
+  org_only_affiliations_shuffled:"组织口径 · 归属打乱（旧别名）"
 };
 
 function renderBacktest(data) {
@@ -635,6 +930,28 @@ function renderBacktest(data) {
   });
   $("#backtestWrap").classList.remove("hidden");
   renderHealth(data.channel_health || []);
+  renderCohortCalibration(data.cohorts || []);
+}
+
+function renderCohortCalibration(rows) {
+  const t = $("#cohortCalTable");
+  t.innerHTML = "<tr><th>人群切面</th><th>候选</th><th>正例</th><th>基线</th>" +
+    "<th>自身</th><th>家庭路径</th><th>同公司</th><th>同行业</th><th>相似人群</th></tr>";
+  const keys = ["self", "path", "peer_company", "peer_industry", "lookalike"];
+  rows.forEach(r => {
+    const tr = el("tr");
+    tr.appendChild(el("td", {}, r.label));
+    tr.appendChild(el("td", {class:"num"}, fmtInt(r.n)));
+    tr.appendChild(el("td", {class:"num"}, fmtInt(r.n_pos)));
+    tr.appendChild(el("td", {class:"num"}, fmtPct(r.base_rate)));
+    keys.forEach(k => {
+      const c = (r.channels || []).find(x => x.channel === k);
+      tr.appendChild(el("td", {class:"num", title: c && c.note ? c.note : ""},
+        c && c.hit_rate != null ? fmtPct(c.hit_rate) + "（n=" + fmtInt(c.n_fired) + "）" : "—"));
+    });
+    t.appendChild(tr);
+  });
+  $("#cohortCalWrap").classList.toggle("hidden", rows.length === 0);
 }
 
 function renderHealth(rows) {
@@ -663,50 +980,223 @@ $("#hopsSelect").addEventListener("change", () => { if (sessionId) autoInspect()
 $("#targetSelect").addEventListener("change", () => { if (sessionId) autoInspect(); });
 $("#inspectBtn").addEventListener("click", autoInspect);
 
-$("#demoBtn").addEventListener("click", async () => {
-  try {
-    $("#demoBtn").disabled = true;
-    const data = await fetch("/api/demo", {method:"POST"}).then(r => r.json());
-    if (data.error) throw new Error(data.error);
-    sessionId = data.session;
-    products = [];
-    await refreshSlots();
-    if (data.meta && data.meta.mechanism) {
-      const m = data.meta.mechanism;
-      const box = $("#checks");
-      box.appendChild(el("div", {class:"check info"},
-        "演示数据：" + data.meta.n + " 人 · " + (data.meta.generator || "") + " · 切点 " + data.meta.cutoff_date));
-    }
-  } catch (e) { setStatus("演示数据载入失败：" + e.message, true); }
-  finally { $("#demoBtn").disabled = false; }
+// ---------------------------------------------------------------------------
+// 金额折算卡：所有参数可见可改；回测没跑过就明确显示"未回测，无法折算"
+// ---------------------------------------------------------------------------
+function moneyInputs() {
+  return {
+    mode: $("#moneyMode").value,
+    reach: Math.min(50, Math.max(1, Math.round(num($("#moneyReach").value, 10)))),
+    conv: Math.min(100, Math.max(0, num($("#moneyConv").value, 2))),
+    aum: Math.max(0, num($("#moneyAum").value, 30)),
+    fee: Math.max(0, num($("#moneyFee").value, 0.8)),
+    premium: Math.max(0, num($("#moneyPremium").value, 3000)),
+    commission: Math.max(0, num($("#moneyCommission").value, 15))
+  };
+}
+
+function renderMoneyAssumptions(p) {
+  const aumMode = p.mode === "aum";
+  const t = $("#moneyAssume").querySelector("tbody");
+  t.innerHTML = "";
+  const rows = [
+    ["折算口径", aumMode ? "AUM × 中收比例" : "保费 × 佣金率", "两种口径只用于对照，不叠加"],
+    ["触达比例", p.reach + "%", MONEY_ASSUMPTIONS[0][1]],
+    ["触达转化率", p.conv + "%", MONEY_ASSUMPTIONS[1][1]],
+    aumMode ? ["户均 AUM", p.aum + " 万元", MONEY_ASSUMPTIONS[2][1]]
+            : ["户均年保费", p.premium + " 元", MONEY_ASSUMPTIONS[4][1]],
+    aumMode ? ["中收比例（年化）", p.fee + "%", MONEY_ASSUMPTIONS[3][1]]
+            : ["佣金率", p.commission + "%", MONEY_ASSUMPTIONS[5][1]]
+  ];
+  const cal = lastRun && lastRun.calibration;
+  if (cal && cal.available && cal.uplift_curve) {
+    rows.push(["回测候选池（数据，非假设）",
+      fmtInt(cal.uplift_curve.n_eval) + " 人 · 正例 " + fmtInt(cal.uplift_curve.n_pos),
+      "评估切点 " + cal.cutoff + " 起 " + cal.horizon_months + " 个月的新增持有"]);
+  }
+  rows.forEach(([k, v, src]) => {
+    const tr = el("tr");
+    tr.appendChild(el("td", {}, k));
+    tr.appendChild(el("td", {}, v));
+    tr.appendChild(el("td", {class:"muted"}, src));
+    t.appendChild(tr);
+  });
+}
+
+function renderMoney() {
+  const p = moneyInputs();
+  const aumMode = p.mode === "aum";
+  $("#moneyAumRow").classList.toggle("hidden", !aumMode);
+  $("#moneyFeeRow").classList.toggle("hidden", !aumMode);
+  $("#moneyPremiumRow").classList.toggle("hidden", aumMode);
+  $("#moneyCommissionRow").classList.toggle("hidden", aumMode);
+  renderMoneyAssumptions(p);
+  const body = $("#moneyBody");
+  body.innerHTML = "";
+  const cal = lastRun && lastRun.calibration;
+  if (!cal || !cal.available || !cal.uplift_curve) {
+    const tr = el("tr");
+    tr.appendChild(el("td", {colspan:"3", class:"muted"},
+      "未回测，无法折算。先在上方「回测」卡片运行一次回测。"));
+    body.appendChild(tr);
+    $("#moneyStatus").textContent = "未回测，无法折算";
+    return;
+  }
+  const curve = cal.uplift_curve;
+  const idx = Math.min(curve.full.pcts.length, p.reach) - 1;
+  const k = curve.full.k[idx];
+  const hFull = curve.full.hits[idx];
+  const hSelf = curve.self_only.hits[idx];
+  const dHit = hFull - hSelf;
+  const conv = p.conv / 100;
+  const cFull = hFull * conv;
+  const cSelf = hSelf * conv;
+  const unit = aumMode ? p.aum : p.premium;          // 万元 / 元
+  const rate = aumMode ? p.fee / 100 : p.commission / 100;
+  const scaleFmt = v => aumMode ? fmtWan(v) : (Math.round(v).toLocaleString() + " 元");
+  const revFmt = v => aumMode ? fmtWan(v) + "/年" : (Math.round(v).toLocaleString() + " 元/年");
+  const rows = [
+    ["名单触达人数", fmtInt(k), fmtInt(k)],
+    ["回测命中人数（12 个月）", fmtInt(hSelf), fmtInt(hFull)],
+    ["命中率", fmtPct(hSelf / k), fmtPct(hFull / k)],
+    ["预计成交件数", cSelf.toFixed(1), cFull.toFixed(1)],
+    [aumMode ? "增量 AUM" : "增量保费", scaleFmt(cSelf * unit), scaleFmt(cFull * unit)],
+    ["年化中收", revFmt(cSelf * unit * rate), revFmt(cFull * unit * rate)]
+  ];
+  rows.forEach(([a, b, c], i) => {
+    const tr = el("tr", {class: i === rows.length - 1 ? "sum" : ""});
+    tr.appendChild(el("td", {}, a));
+    tr.appendChild(el("td", {}, b));
+    tr.appendChild(el("td", {}, c));
+    body.appendChild(tr);
+  });
+  $("#moneyStatus").textContent = "触达 " + p.reach + "%（" + fmtInt(k) + " 人）· 多命中 " +
+    (dHit > 0 ? "+" : "") + dHit + " 人 · 年化中收增量 " +
+    revFmt((cFull - cSelf) * unit * rate);
+}
+
+["moneyMode", "moneyReach", "moneyConv", "moneyAum", "moneyFee",
+ "moneyPremium", "moneyCommission"].forEach(id => {
+  const node = $("#" + id);
+  node.addEventListener("input", renderMoney);
+  node.addEventListener("change", renderMoney);
 });
+
+// ---------------------------------------------------------------------------
+// 演示数据：30k 首次生成约 95 秒，轮询进度，不白屏
+// ---------------------------------------------------------------------------
+function showDemoProgress(st) {
+  $("#demoProgress").classList.remove("hidden");
+  $("#demoBar").style.width = Math.round((st.progress || 0) * 100) + "%";
+  let msg = st.message || "";
+  if (st.state === "generating" || st.state === "loading") {
+    msg += "（已用 " + (st.elapsed || 0).toFixed(0) + " 秒，预计约 " +
+      (st.expected_seconds || 60) + " 秒）";
+  } else if (st.state === "ready") {
+    msg = st.message + "（用时 " + (st.elapsed || 0).toFixed(0) + " 秒）";
+  } else if (st.state === "error") {
+    msg = st.error || "演示数据生成失败";
+  }
+  $("#demoMsg").textContent = msg;
+  $("#demoMsg").style.color = st.state === "error" ? "#b42318" : "";
+}
+
+async function loadDemo() {
+  const n = $("#demoSelect").value;
+  $("#demoBtn").disabled = true;
+  try {
+    const st = await fetch("/api/demo?n=" + n, {method: "POST"}).then(r => r.json());
+    if (st.error) throw new Error(st.error);
+    showDemoProgress(st);
+    if (!demoPolling) demoPolling = setInterval(pollDemo, 1000);
+    pollDemo();
+  } catch (e) {
+    setStatus("演示数据载入失败：" + e.message, true);
+    $("#demoBtn").disabled = false;
+  }
+}
+
+async function pollDemo() {
+  try {
+    const st = await fetch("/api/demo/progress").then(r => r.json());
+    showDemoProgress(st);
+    if (st.state === "ready") {
+      if (demoPolling) clearInterval(demoPolling);
+      demoPolling = null;
+      $("#demoBtn").disabled = false;
+      sessionId = st.session;
+      try { sessionStorage.setItem("fkgb_session", sessionId); } catch (e) { /* 忽略 */ }
+      products = [];
+      lastRun = null;
+      await refreshSlots();
+      if (st.meta) {
+        const box = $("#checks");
+        box.appendChild(el("div", {class: "check info"},
+          "演示数据：" + (st.meta.n || "") + " 人 · " + (st.meta.generator || "") +
+          " · 切点 " + (st.meta.cutoff_date || "") + " · 行业 " +
+          ((st.meta.stats && st.meta.stats.n_industries) || "?") + " 个"));
+      }
+      setTimeout(() => $("#demoProgress").classList.add("hidden"), 5000);
+    } else if (st.state === "error") {
+      if (demoPolling) clearInterval(demoPolling);
+      demoPolling = null;
+      $("#demoBtn").disabled = false;
+      setStatus("演示数据生成失败", true);
+    }
+  } catch (e) {
+    if (demoPolling) clearInterval(demoPolling);
+    demoPolling = null;
+    $("#demoBtn").disabled = false;
+    setStatus("进度查询失败：" + e.message, true);
+  }
+}
+
+$("#demoBtn").addEventListener("click", loadDemo);
 
 $("#runBtn").addEventListener("click", async () => {
   const btn = $("#runBtn");
+  const seq = ++runSeq;
   try {
     btn.disabled = true;
-    $("#runStatus").innerHTML = '<span class="spinner"></span> 正在打分…';
+    $("#runStatus").innerHTML = '<span class="spinner"></span> 正在打分（首次会拟合通道权重）…';
     const data = await api("/api/run", {method:"POST", body:JSON.stringify({
       target_product: $("#targetSelect").value,
       max_hops: Number($("#hopsSelect").value),
-      limit: 200
+      limit: 200,
+      cohort: currentCohort
     })});
+    if (seq !== runSeq) return;
     renderRun(data);
-  } catch (e) { $("#runStatus").textContent = "打分失败：" + e.message; }
-  finally { btn.disabled = false; }
+    $("#runStatus").textContent = "已生成 " + data.rows.length + " 行（" +
+      data.summary.cohort_label + "），完整名单可导出";
+  } catch (e) {
+    if (seq === runSeq) $("#runStatus").textContent = "打分失败：" + e.message;
+  } finally { btn.disabled = false; }
 });
 
 $("#backtestBtn").addEventListener("click", async () => {
   const btn = $("#backtestBtn");
   try {
     btn.disabled = true;
-    $("#backtestStatus").innerHTML = '<span class="spinner"></span> 正在做时间切分与零对照，大约需要 1-2 分钟…';
+    $("#backtestStatus").innerHTML = '<span class="spinner"></span> 正在做时间切分与零对照（30,000 人约 2–3 分钟）…';
     const data = await api("/api/backtest", {method:"POST", body:JSON.stringify({
       target_product: $("#targetSelect").value,
       max_hops: Number($("#hopsSelect").value),
       null_controls: $("#nullToggle").checked
     })});
     renderBacktest(data);
+    if (lastRun) {
+      try {
+        const refreshed = await api("/api/run", {method:"POST", body:JSON.stringify({
+          target_product: lastRun.summary.target_product,
+          max_hops: lastRun.summary.max_hops,
+          limit: lastRun.summary.top_limit,
+          cohort: currentCohort
+        })});
+        renderRun(refreshed);
+        $("#runStatus").textContent = "回测完成，名单已刷新证据校准";
+      } catch (e) { /* 校准刷新失败不影响回测结果 */ }
+    }
   } catch (e) { $("#backtestStatus").textContent = "回测失败：" + e.message; }
   finally { btn.disabled = false; }
 });

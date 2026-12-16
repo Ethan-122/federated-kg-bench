@@ -133,6 +133,7 @@ class BankConfig:
     max_explain: int = 500                # 为前多少个候选生成解释
     top_paths: int = 3
     max_path_scan: int = 20000            # 单候选路径枚举预算
+    lookalike_k: int = 50                 # 相似人群通道的邻居数 K
     horizon_months: int = 12              # 时间切分：评估窗口长度
     seed: int = 42
     product_names: dict[str, str] = field(default_factory=lambda: dict(PRODUCT_NAMES))

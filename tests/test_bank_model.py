@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 import pandas as pd
 
@@ -191,9 +193,11 @@ def test_evaluation_time_split_and_null_controls(tmp_path):
     res = engine.evaluate(cfg, seed=7, null_controls=True)
     assert res["train_cutoff"] < res["cutoff"]
     assert res["n_pos"] > 0
-    required = {"random", "self_only", "path_only", "group_only", "full",
+    required = {"random", "self_only", "path_only", "peer_company_only",
+                "peer_industry_only", "lookalike_only", "peer_only", "full",
                 "full_relations_shuffled", "full_affiliations_shuffled",
-                "path_only_relations_shuffled", "group_only_affiliations_shuffled"}
+                "path_only_relations_shuffled", "peer_company_only_affiliations_shuffled",
+                "lookalike_only_random_neighbors"}
     assert required <= set(res["arms"])
     for arm in required:
         m = res["arms"][arm]
@@ -202,17 +206,44 @@ def test_evaluation_time_split_and_null_controls(tmp_path):
         else:
             # 通道训练期为负 → 置零，指标记 None 并写明"本轮不参与"
             assert m["auroc"] is None and "不参与" in m["note"]
-    # 关系打乱后，路径通道的 AUROC 应接近随机；组织归属打乱后，群体通道应接近随机
-    # （通道权重被置零时该臂不参与，等价于已经失去信号）
-    for arm in ("path_only_relations_shuffled", "group_only_affiliations_shuffled"):
+    # 关系打乱后，路径通道的 AUROC 应接近随机；归属打乱后，同群通道应接近随机
+    for arm in ("path_only_relations_shuffled", "peer_company_only_affiliations_shuffled"):
         m = res["arms"][arm]
         assert (not m["active"]) or m["auroc"] < 0.60
-    # 通道体检：五条通道各一行，带 95% 置信区间
+    # 通道体检：五条通道各一行，带 95% 置信区间与零对照点估计
     health = {h["channel"]: h for h in res["channel_health"]}
-    assert set(health) == {"self", "path", "group_company",
-                           "group_industry", "group_profile"}
+    assert set(health) == {"self", "path", "peer_company",
+                           "peer_industry", "lookalike"}
     for h in health.values():
         assert h["ci_low"] <= h["auc"] <= h["ci_high"]
+        assert "relations_shuffled" in h["null_auc"]
+    # 两张子群表：无亲属关系候选 / 父母给孩子买
+    assert res["subgroups"]["no_kinship"]["n"] > 0
+    assert res["subgroups"]["family_task"]["n"] > 0
+    # 证据校准：每类证据的命中率 / 样本量 / 基线，供名单页直接展示
+    calib = res["evidence_calibration"]
+    assert set(c["channel"] for c in calib["channels"]) == {
+        "self", "path", "peer_company", "peer_industry", "lookalike"}
+    for c in calib["channels"]:
+        assert c["n_fired"] >= 0
+        if c["n_fired"]:
+            assert 0.0 <= c["hit_rate"] <= 1.0
+            assert c["hits"] <= c["n_fired"]
+        else:
+            assert c["hit_rate"] is None and c["note"]
+    # 人群切面：每个切面都有自己的候选数与基线
+    cohorts = {c["key"]: c for c in res["cohorts"]}
+    assert set(cohorts) == set(engine.COHORT_KEYS)
+    assert cohorts["all"]["n"] == res["n_eval"]
+    assert cohorts["no_kinship"]["n"] <= cohorts["all"]["n"]
+    # 金额折算卡：top-k 累计命中数单调递增，且不超过总正例
+    curve = res["uplift_curve"]
+    assert len(curve["full"]["pcts"]) == len(curve["full"]["hits"]) == 50
+    assert curve["full"]["hits"] == sorted(curve["full"]["hits"])
+    assert curve["self_only"]["hits"] == sorted(curve["self_only"]["hits"])
+    assert curve["n_pos"] == res["n_pos"]
+    assert curve["full"]["hits"][-1] <= curve["n_pos"]
+    assert curve["self_only"]["hits"][-1] <= curve["n_pos"]
 
 
 def test_insured_counts_as_covered():
@@ -263,16 +294,18 @@ def test_channel_weights_are_non_negative():
     y = np.asarray([0] * 30 + [1] * 30, dtype=np.int8)
 
     model = engine.fit_model(inputs, _cfg(), y=y)
-    assert model["weights_raw"]["group"] < 0
-    assert model["weights"]["group"] == 0.0
-    status = model["channel_status"]["group"]
+    assert model["weights_raw"]["peer_company"] < 0
+    assert model["weights"]["peer_company"] == 0.0
+    status = model["channel_status"]["peer_company"]
     assert status["active"] is False
     assert "不参与" in status["note"]
+    assert model["weights"]["group"] == 0.0
+    assert model["channel_status"]["group"]["active"] is False
     assert model["channel_status"]["self"]["active"] is True
     # 权重为 0 时该通道贡献恒为 0，名单不会把它说成主证据
     ranked = engine.score_candidates(inputs, model, _cfg())
     for row in ranked:
-        assert row["group_contrib"] == 0.0
+        assert row["peer_company_contrib"] == 0.0
         assert row["primary_evidence"] != "群体证据"
 
 
@@ -287,10 +320,295 @@ def test_channel_health_flags_no_signal():
     model = engine.fit_model(inputs, _cfg(), y=y)
     health = {h["channel"]: h for h in engine.channel_health(
         inputs, _cfg(), y, engine.candidate_mask(inputs), model, n_boot=200)}
-    assert set(health) == {"self", "path", "group_company",
-                           "group_industry", "group_profile"}
-    for key in ("path", "group_company", "group_industry", "group_profile"):
+    assert set(health) == {"self", "path", "peer_company",
+                           "peer_industry", "lookalike"}
+    for key in ("path", "peer_company", "peer_industry"):
         h = health[key]
         assert h["auc"] == 0.5
         assert h["status"] == "no_signal"
         assert h["note"] == engine.NO_SIGNAL_NOTE
+    # 没有任何家庭阶段差异时，kNN 邻居已购率只反映随机抽样，AUC 应在 0.5 附近
+    assert abs(health["lookalike"]["auc"] - 0.5) < 0.10
+
+
+def test_generate_family_stage_and_cross_company_industry(tmp_path):
+    meta = synth.generate(seed=3, n=1200, out_dir=tmp_path, write_nulls=False)
+    stats = meta["stats"]
+    assert stats["n_industries"] == 24
+    assert stats["n_companies"] >= 24
+    # 15% 左右的雇员跨行业就业：行业不是公司的完全嵌套
+    share = stats["organization"]["cross_industry_share_actual"]
+    assert 0.05 < share < 0.30
+    # 行业采纳率要拉开差距，而不是只差 1-2 个百分点
+    rng = stats["industry_adoption_range"]
+    assert rng["max"] - rng["min"] > 0.05
+    assert meta["child_target_simulation"]["n_families"] > 0
+    assert meta["child_target_simulation"]["share"] > 0.10
+
+    cust = pd.read_csv(tmp_path / "customers.csv")
+    assert {"has_minor_child", "n_minor_children", "youngest_child_age"} <= set(cust.columns)
+    minor = cust[cust["has_minor_child"] == 1]
+    assert (minor["n_minor_children"] >= 1).all()
+    assert (minor["youngest_child_age"] >= 0).all()
+    none = cust[cust["has_minor_child"] == 0]
+    assert (none["n_minor_children"] == 0).all()
+    assert (none["youngest_child_age"] == -1).all()
+    assert stats["family_stage"]["n_adults_with_minor_child"] > 0
+    assert stats["family_stage"]["n_child_target_policies"] > 0
+
+
+def test_child_target_policies_come_from_parent_links(tmp_path):
+    meta = synth.generate(seed=4, n=1500, out_dir=tmp_path, write_nulls=False)
+    cust = pd.read_csv(tmp_path / "customers.csv", dtype={"customer_id": str})
+    hold = pd.read_csv(tmp_path / "holdings.csv",
+                       dtype={"customer_id": str, "policy_id": str})
+    rel = pd.read_csv(tmp_path / "relations.csv", dtype=str)
+    birth = dict(zip(cust["customer_id"], cust["birth_year"].astype(int)))
+    parent_edge = set()
+    for r in rel.itertuples(index=False):
+        if r.rel_type in ("guardian", "policyholder_insured"):
+            parent_edge.add((r.src, r.dst))
+    policies = {}
+    for r in hold.itertuples(index=False):
+        if r.policy_id:
+            policies.setdefault(r.policy_id, []).append(r)
+    child_targets = []
+    for pid, roles in policies.items():
+        holders = [r for r in roles if r.role == "policyholder"]
+        insured = [r for r in roles if r.role == "insured"]
+        if not holders or not insured:
+            continue
+        h, c = holders[0], insured[0]
+        if h.product_id != "INS_CI" or h.customer_id == c.customer_id:
+            continue
+        y, m = (int(x) for x in h.start_date.split("-"))
+        age_at_policy = (y * 12 + m - 1) // 12 - birth[c.customer_id]
+        if age_at_policy < 18:
+            child_targets.append((h.customer_id, c.customer_id, pid))
+    assert child_targets, "家庭机制应生成以未成年子女为被保人的重疾险"
+    for h, c, _ in child_targets:
+        assert (h, c) in parent_edge or (c, h) in parent_edge
+    # 年龄段参数确实存在，不是随机把被保人指给孩子
+    bands = meta["child_target_simulation"]["band_effects"]
+    assert set(bands) == {"0-3", "4-6", "7-11", "12-17"}
+    assert bands["0-3"] > bands["12-17"]
+
+
+def test_peer_channel_uses_recent_flow_not_stock():
+    rows = [_customer(f"A{i:02d}", 1985) for i in range(1, 41)]
+    rows += [_customer(f"B{i:02d}", 1985) for i in range(1, 41)]
+    affs = [{"customer_id": r["customer_id"], "org_type": "company",
+             "org_id": r["customer_id"][0], "start_date": "2018-01", "end_date": ""}
+            for r in rows]
+    holds = []
+    # A 公司：20 人近 12 个月新单，10 人只有老存量；B 公司只有 2 人近 12 个月新单
+    for i in range(1, 21):
+        holds.append({"customer_id": f"A{i:02d}", "product_id": "INS_CI",
+                      "role": "policyholder", "amount": 1000,
+                      "start_date": "2023-06", "policy_id": f"PA{i}"})
+    for i in range(21, 31):
+        holds.append({"customer_id": f"A{i:02d}", "product_id": "INS_CI",
+                      "role": "policyholder", "amount": 1000,
+                      "start_date": "2020-01", "policy_id": f"OA{i}"})
+    for i in range(1, 3):
+        holds.append({"customer_id": f"B{i:02d}", "product_id": "INS_CI",
+                      "role": "policyholder", "amount": 1000,
+                      "start_date": "2023-06", "policy_id": f"PB{i}"})
+    inputs = engine.load_bank_inputs(
+        _cfg(as_of="2023-12", horizon_months=12),
+        _frames(rows, [], affs, holds))
+    llr, best, base = engine.compute_peer_channel(
+        inputs, _cfg(prior_strength=20.0), kind="company")
+    a = inputs.index["A35"]
+    b = inputs.index["B35"]
+    assert llr[a] > llr[b] > -1.0
+    assert best[a][0]["h_recent"] == 20
+    assert best[a][0]["h_stock"] == 30
+    assert 0.2 < base < 0.35
+
+
+def test_lookalike_separates_similar_and_dissimilar():
+    holders = [dict(_customer(f"H{i:02d}", 1983, city="上海", occ="金融", inc=8, aum=8))
+               for i in range(1, 61)]
+    similar = [dict(_customer(f"S{i:02d}", 1983, city="上海", occ="金融", inc=8, aum=8))
+               for i in range(1, 31)]
+    different = [dict(_customer(f"D{i:02d}", 1998, city="成都", occ="制造", inc=2, aum=2))
+                 for i in range(1, 31)]
+    rows = holders + similar + different
+    holds = [{"customer_id": r["customer_id"], "product_id": "INS_CI",
+              "role": "policyholder", "amount": 1000, "start_date": "2022-01",
+              "policy_id": f"P{i}"} for i, r in enumerate(holders)]
+    inputs = engine.load_bank_inputs(
+        _cfg(as_of="2023-12", horizon_months=12, lookalike_k=10),
+        _frames(rows, [], [], holds))
+    llr, best, base = engine.compute_lookalike_channel(
+        inputs, _cfg(lookalike_k=10, prior_strength=20.0))
+    s = inputs.index["S01"]
+    d = inputs.index["D01"]
+    assert 0.45 < base < 0.55
+    assert llr[s] > 0.5 and llr[d] < -0.5
+    assert best[s][0]["rate_raw"] == 1.0
+    assert best[s][0]["similarity"] is not None
+    # 保度随机邻居：近邻数仍为 K，但近邻已购率回到基准率附近
+    rand_llr, _, _ = engine.compute_lookalike_channel(
+        inputs, _cfg(lookalike_k=10, prior_strength=20.0),
+        random_neighbors=True, seed=7)
+    assert abs(np.mean(rand_llr[[s, d]])) < 0.6
+
+
+def test_family_task_uses_policy_link_and_family_level_label():
+    rows = [
+        dict(_customer("A1", 1985, inc=5), has_minor_child=1,
+             n_minor_children=1, youngest_child_age=9),
+        dict(_customer("A2", 1987, inc=7), has_minor_child=1,
+             n_minor_children=1, youngest_child_age=9),
+        dict(_customer("A3", 2014), has_minor_child=0,
+             n_minor_children=0, youngest_child_age=-1),
+        dict(_customer("B1", 1988, inc=4), has_minor_child=1,
+             n_minor_children=1, youngest_child_age=11),
+        dict(_customer("B2", 1986, inc=8), has_minor_child=1,
+             n_minor_children=1, youngest_child_age=11),
+        dict(_customer("B3", 2012), has_minor_child=0,
+             n_minor_children=0, youngest_child_age=-1),
+        dict(_customer("C1", 1990, inc=6), has_minor_child=1,
+             n_minor_children=1, youngest_child_age=8),
+        dict(_customer("C2", 1989, inc=5), has_minor_child=1,
+             n_minor_children=1, youngest_child_age=8),
+        dict(_customer("C3", 2015), has_minor_child=0,
+             n_minor_children=0, youngest_child_age=-1),
+    ]
+    rels = [
+        {"src": "A1", "dst": "A2", "rel_type": "joint_account", "basis": "联名", "ts": "2015-01"},
+        {"src": "A1", "dst": "A3", "rel_type": "guardian", "basis": "开户", "ts": "2016-01"},
+        {"src": "B1", "dst": "B2", "rel_type": "joint_account", "basis": "联名", "ts": "2014-01"},
+        {"src": "B1", "dst": "B3", "rel_type": "guardian", "basis": "开户", "ts": "2016-01"},
+        {"src": "C1", "dst": "C2", "rel_type": "joint_account", "basis": "联名", "ts": "2014-01"},
+        {"src": "C1", "dst": "C3", "rel_type": "guardian", "basis": "开户", "ts": "2016-01"},
+    ]
+    holds = [
+        # A 家庭在切点前已给孩子买过 → 从候选池剔除
+        {"customer_id": "A1", "product_id": "INS_CI", "role": "policyholder",
+         "amount": 1000, "start_date": "2023-01", "policy_id": "P0"},
+        {"customer_id": "A3", "product_id": "INS_CI", "role": "insured",
+         "amount": 30000, "start_date": "2023-01", "policy_id": "P0"},
+        # B 家庭在评估窗内新增一份以未成年子女为被保人的重疾险
+        {"customer_id": "B1", "product_id": "INS_CI", "role": "policyholder",
+         "amount": 1000, "start_date": "2024-03", "policy_id": "P1"},
+        {"customer_id": "B3", "product_id": "INS_CI", "role": "insured",
+         "amount": 30000, "start_date": "2024-03", "policy_id": "P1"},
+    ]
+    frames = _frames(rows, rels, [], holds)
+    inputs = engine.load_bank_inputs(_cfg(as_of="2023-12", horizon_months=12), frames)
+    raw = {key: np.zeros(inputs.n) for key, _ in engine.CHANNEL_LABELS}
+    raw["lookalike"][inputs.index["B2"]] = 1.0
+    full = np.zeros(inputs.n)
+    full[inputs.index["B2"]] = 0.9
+    full[inputs.index["C1"]] = 0.1
+    fam = engine.family_task(inputs, frames, engine.parse_month("2023-12"), 12,
+                             "INS_CI", raw, full, seed=3, n_boot=50)
+    assert fam["n"] == 2          # B、C 两个家庭；A 已投保被剔除
+    assert fam["n_pos"] == 1
+    # 决策人取收入最高的家长
+    assert set(fam["decision_makers"]) == {"B2", "C1"}
+    assert fam["channels"]["lookalike"]["auc"] == 1.0
+    assert fam["full"]["auc"] == 1.0
+
+
+def test_counterfactual_scores_and_cohort_flags():
+    """反事实列：仅自身 / 仅关系 / 全模型三者口径一致，Δrank = 仅自身名次 − 全模型名次。"""
+    holders = [_customer(f"H{i:02d}", 1983) for i in range(1, 21)]
+    others = [_customer(f"O{i:02d}", 1985) for i in range(1, 41)]
+    kin = _customer("N1", 1984)
+    kid = _customer("K1", 2015)
+    rows = holders + others + [kin, kid]
+    affs = []
+    for r in holders:
+        affs.append({"customer_id": r["customer_id"], "org_type": "company",
+                     "org_id": "ORG_A", "start_date": "2018-01", "end_date": ""})
+        affs.append({"customer_id": r["customer_id"], "org_type": "industry",
+                     "org_id": "IND_A", "start_date": "2018-01", "end_date": ""})
+    for r in others:
+        affs.append({"customer_id": r["customer_id"], "org_type": "company",
+                     "org_id": "ORG_B", "start_date": "2018-01", "end_date": ""})
+        affs.append({"customer_id": r["customer_id"], "org_type": "industry",
+                     "org_id": "IND_B", "start_date": "2018-01", "end_date": ""})
+    rels = [{"src": "H01", "dst": "H02", "rel_type": "joint_account",
+             "basis": "联名", "ts": "2015-01"},
+            {"src": "H01", "dst": "N1", "rel_type": "joint_account",
+             "basis": "联名", "ts": "2016-01"},
+            {"src": "H01", "dst": "K1", "rel_type": "guardian", "basis": "开户", "ts": "2016-01"}]
+    holds = [{"customer_id": r["customer_id"], "product_id": "INS_CI",
+              "role": "policyholder", "amount": 1000, "start_date": "2022-01",
+              "policy_id": f"P{i}"} for i, r in enumerate(holders)]
+    inputs = engine.load_bank_inputs(_cfg(), _frames(rows, rels, affs, holds))
+    model = engine.fit_model(inputs, _cfg())
+    ranked = engine.score_candidates(inputs, model, _cfg())
+
+    n = len(ranked)
+    assert sorted(r["rank"] for r in ranked) == list(range(1, n + 1))
+    assert sorted(r["self_only_rank"] for r in ranked) == list(range(1, n + 1))
+    by_self = sorted(ranked, key=lambda r: -r["self_only_score"])
+    for i, r in enumerate(by_self, start=1):
+        assert r["self_only_rank"] == i
+    for r in ranked:
+        assert r["delta_rank"] == r["self_only_rank"] - r["rank"]
+        # 全模型分数 = sigmoid(截距 + 四条通道贡献之和)
+        logit = math.log(r["score"] / (1 - r["score"]))
+        total = (model["intercept"] + r["self_contrib"] + r["path_contrib"]
+                 + r["group_contrib"] + r["lookalike_contrib"])
+        assert abs(logit - total) < 1e-9
+        # 仅关系分数严格由非自身通道组成
+        assert 0.0 < r["relations_only_score"] < 1.0
+
+    masks = engine.cohort_masks(inputs)
+    assert masks["no_kinship"][inputs.index["O01"]]
+    assert not masks["no_kinship"][inputs.index["H01"]]     # 有联名账户
+    assert not masks["no_kinship"][inputs.index["N1"]]      # 与 H01 联名
+    assert masks["minor_child"][inputs.index["H01"]]         # 监护人 → 有未成年子女
+    assert masks["company"][inputs.index["H01"]]
+    by_id = {r["customer_id"]: r for r in ranked}
+    assert "no_kinship" in by_id["O01"]["cohorts"]
+    assert "no_kinship" not in by_id["N1"]["cohorts"]
+    assert by_id["N1"]["no_kinship"] is False
+
+
+def test_workbench_cohort_view_and_export(tmp_path):
+    """工作台切面：名单/汇总/导出都按当前切面走，切换切面复用同一次拟合。"""
+    from fkgb.workbench import app as workbench
+
+    synth.generate(seed=9, n=1200, out_dir=tmp_path, write_nulls=False)
+    sess = workbench.Session()
+    for slot in workbench.SLOTS:
+        sess.frames[slot] = pd.read_csv(tmp_path / f"{slot}.csv", dtype=str)
+        sess.names[slot] = slot
+
+    res = workbench.run_session(sess, "INS_CI", 2, limit=50, cohort="no_kinship")
+    assert res["summary"]["cohort"] == "no_kinship"
+    assert res["summary"]["n_candidates"] > 0
+    assert all("no_kinship" in r["cohorts"] for r in res["rows"])
+    assert all(r["delta_rank"] == r["self_only_rank"] - r["rank"] for r in res["rows"])
+    assert 0 <= res["summary"]["came_in_via_relations"] <= len(res["rows"])
+    # 未跑回测时校准必须明确写"未回测，无校准"，不能拿别的数字顶替
+    assert res["calibration"]["available"] is False
+    assert "未回测" in res["calibration"]["note"]
+
+    path = sess.cache["ranking_paths"]["no_kinship"]
+    df = pd.read_csv(path)
+    assert len(df) == res["summary"]["n_candidates"]
+    assert {"self_only_score", "relations_only_score", "self_only_rank",
+            "delta_rank", "cohorts", "primary_evidence"} <= set(df.columns)
+
+    run_keys = [k for k in sess.cache if isinstance(k, tuple) and k[0] == "run"]
+    assert len(run_keys) == 1
+    res_all = workbench.run_session(sess, "INS_CI", 2, limit=50, cohort="all")
+    assert len([k for k in sess.cache if isinstance(k, tuple) and k[0] == "run"]) == 1
+    assert res_all["summary"]["n_candidates"] >= res["summary"]["n_candidates"]
+    assert res_all["summary"]["cohort"] == "all"
+
+    # 回测跑完后，同一个名单请求应带回证据校准与折算曲线
+    bt = workbench.backtest_session(sess, "INS_CI", 2, False)
+    res2 = workbench.run_session(sess, "INS_CI", 2, limit=50, cohort="no_kinship")
+    assert res2["calibration"]["available"] is True
+    assert res2["calibration"]["cutoff"] == bt["cutoff"]
+    assert res2["calibration"]["uplift_curve"]["n_eval"] == bt["n_eval"]
+    assert res2["calibration"]["cohort"]["key"] == "no_kinship"

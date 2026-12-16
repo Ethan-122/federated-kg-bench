@@ -1,9 +1,10 @@
-"""银行四表的双通道潜在客户挖掘。
+"""银行四表的四条通道潜在客户挖掘。
 
 输入
 ----
 1. 客户表 ``customers``：customer_id / birth_year / gender / city / occupation /
-   income_band / aum_band / open_date。
+   income_band / aum_band / open_date，以及家庭阶段 ``has_minor_child`` /
+   ``n_minor_children`` / ``youngest_child_age``（缺失时由关系表 + 出生年推导）。
 2. 关系表 ``relations``：src / dst / rel_type / basis / ts。关系类型只允许
    ``guardian`` / ``joint_account`` / ``co_borrower`` / ``policyholder_insured`` /
    ``shared_address``；角色（母亲、配偶、成年子女……）由单据方向与双方年龄推出。
@@ -11,28 +12,37 @@
 4. 持有表 ``holdings``：customer_id / product_id / role / amount / start_date
    （可选 policy_id）。
 
-两条通道
+四条通道
 --------
-* **路径通道**：以候选人为起点，沿业务单据做角色感知的多跳搜索，终点是
+* **自身特征**：年龄、收入/资产档、职业/城市、开户年限、家庭阶段、已有保单数。
+* **家庭路径**：以候选人为起点，沿业务单据做角色感知的多跳搜索，终点是
   "已表现出目标行为的家庭成员"（持有目标产品，或曾为候选人投保过）。
   每条边按关系类型乘一个角色权重，逐跳再乘 ``hop_decay``。
-* **群体通道**：同公司 / 同行业 / 同画像分组的持有率。所有比率都做小样本收缩
-  ``rate = (h + k*base) / (n + k)``，并排除本人（leave-one-out），
-  解释文本里始终带样本量。
+* **同群采纳**：同公司、同行业**近 12 个月新单率**（流量），不是累计存量。
+  两个 membership 分开打分、分开报告；小样本向全局新单率收缩并排除本人。
+* **相似人群**：在成年客户池里按年龄、收入档、资产档、职业、城市、家庭阶段、
+  行业、任职年限找 K 近邻，输出近邻已购率、邻居数、平均相似度；零对照是
+  "保度随机邻居"（邻居数仍为 K，随机选人）。
 
-两条通道与自身特征一起进入一个三特征逻辑回归：``score = sigmoid(b + w_self*self
-+ w_path*path + w_group*group)``；每个候选的贡献可以拆开，因此解释能区分
-"路径证据"与"群体证据"。
+四条通道与自身特征一起进入一个五特征逻辑回归：``score = sigmoid(b + w_self*self
++ w_path*path + w_peer_company*pc + w_peer_industry*pi + w_lookalike*lk)``；
+每条通道的贡献可以拆开，解释能区分"路径证据""同群证据""相似人群证据"。
 
 三条口径约束：
 
 * **候选池**：成年、且**没有**以任何身份（投保人 ``policyholder`` 或被保人
   ``insured``）持有目标产品的人。被保人同样算"已覆盖"，从主名单剔除后单独输出
   "已覆盖 · 可加保"清单。
-* **权重非负**：路径通道与群体通道的拟合权重不允许为负，训练期为负就置零，
+* **权重非负**：路径、同群、相似人群的拟合权重不允许为负，训练期为负就置零，
   该通道本轮不参与打分（自身特征通道不受此约束）。
-* **通道体检**：回测时对每条通道单独算单变量 AUC 与 95% 置信区间，区间跨 0.5
-  时标注"没有可用信号"。
+* **通道体检**：回测时对每条通道单独算单变量 AUC 与 95% 置信区间，并附零对照
+  （关系打乱 / 归属打乱 / kNN 随机邻居）。
+
+家庭任务
+--------
+``family_task`` 把"父母给孩子买"作为独立任务：候选 = 有未成年子女的家庭
+（决策人取收入最高的家长）；标签 = 未来 12 个月该家庭新增一份以未成年子女为
+被保人的目标产品保单，用 ``policy_id`` 连投保人 - 被保人得到。
 
 关于"跳"
 --------
@@ -69,10 +79,28 @@ NO_SIGNAL_NOTE = "这个产品在这条通道上没有可用信号，相关证�
 CHANNEL_LABELS = (
     ("self", "自身特征"),
     ("path", "家庭路径"),
-    ("group_company", "群体-公司"),
-    ("group_industry", "群体-行业"),
-    ("group_profile", "群体-画像"),
+    ("peer_company", "同群采纳-公司"),
+    ("peer_industry", "同群采纳-行业"),
+    ("lookalike", "相似人群(kNN)"),
 )
+# 同群采纳的近因窗口：用"近 12 个月新单率"而不是累计存量
+PEER_WINDOW_MONTHS = 12
+
+# 工作台的人群切面：候选池内的子集，名单 / 汇总 / 导出都按同一套定义过滤
+COHORT_OPTIONS = (
+    ("all", "全部候选", "成年、且没有以任何身份持有目标产品"),
+    ("no_kinship", "无任何亲属关系",
+     "没有任何 guardian / joint_account / co_borrower / policyholder_insured 边；"
+     "shared_address（同住地址）不算亲属关系"),
+    ("no_kinship_org", "无亲属 · 有公司或行业",
+     "无亲属关系，但有公司或行业归属：验证“互不认识但同公司/同行业”"),
+    ("minor_child", "有未成年子女",
+     "客户表家庭阶段快照 has_minor_child=1（缺失时由监护人/保单关系推导）"),
+    ("company", "同公司", "有在岗公司归属（org_type=company）"),
+    ("industry", "同行业", "有行业归属（org_type=industry，岗位行业档案）"),
+)
+COHORT_KEYS = tuple(k for k, _, _ in COHORT_OPTIONS)
+KINSHIP_REL_TYPES = ("guardian", "joint_account", "co_borrower", "policyholder_insured")
 
 
 # ---------------------------------------------------------------------------
@@ -89,6 +117,15 @@ def parse_month(value):
     text = str(value).strip()
     if not text or text.lower() in ("nan", "none", "null"):
         return None
+    # 快速路径：数据里的日期都是 YYYY-MM / YYYY-MM-DD，直接切字符串，
+    # 避免 30k 规模下几十万次 pandas 日期推断（占加载时间 80% 以上）。
+    if len(text) >= 7 and text[4] in "-/":
+        try:
+            y, m = int(text[:4]), int(text[5:7])
+            if 1 <= m <= 12:
+                return y * 12 + m - 1
+        except ValueError:
+            pass
     num = pd.to_numeric(text, errors="coerce")
     if not pd.isna(num):
         return int(num)
@@ -123,6 +160,14 @@ def _s(v):
 def _num(row, key, default=0.0):
     v = pd.to_numeric(row.get(key), errors="coerce")
     return float(v) if not pd.isna(v) else float(default)
+
+
+def _opt_int(value):
+    """可缺省的家庭阶段整数字段；缺失返回 None，交给关系表推导。"""
+    v = pd.to_numeric(value, errors="coerce")
+    if pd.isna(v):
+        return None
+    return int(v)
 
 
 # ---------------------------------------------------------------------------
@@ -174,6 +219,18 @@ class BankInputs:
         self.n_wealth = np.zeros(self.n, dtype=np.int64)
         self.wealth_amount = np.zeros(self.n, dtype=np.float64)
         self.n_other_insurance = np.zeros(self.n, dtype=np.int64)
+        # 家庭阶段（客户表快照；缺失时由关系表 + 出生年推导）
+        self.has_minor_child = np.zeros(self.n, dtype=np.int64)
+        self.n_minor_children = np.zeros(self.n, dtype=np.int64)
+        self.youngest_child_age = np.full(self.n, -1, dtype=np.int64)
+        self.family_stage_source = "customer_table"
+        # 近 12 个月新单（流量）与相似人群特征
+        self.recent_holders = np.zeros(self.n, dtype=bool)
+        self.lookalike_num = None
+        self.lookalike_names = []
+        self.lookalike_city = np.full(self.n, -1, dtype=np.int64)
+        self.lookalike_occ = np.full(self.n, -1, dtype=np.int64)
+        self.lookalike_industry = np.full(self.n, -1, dtype=np.int64)
 
     # -- 供解释/诊断使用 ---------------------------------------------------
     def gender(self, i):
@@ -275,6 +332,9 @@ def load_bank_inputs(cfg: BankConfig, frames=None) -> BankInputs:
             "aum_band": _num(row, "aum_band"),
             "open_month": open_m,
             "age": 0,
+            "has_minor_child": _opt_int(row.get("has_minor_child")),
+            "n_minor_children": _opt_int(row.get("n_minor_children")),
+            "youngest_child_age": _opt_int(row.get("youngest_child_age")),
         })
     for p in people:
         year = (as_of_abs // 12) if as_of_abs is not None else 2024
@@ -363,6 +423,13 @@ def load_bank_inputs(cfg: BankConfig, frames=None) -> BankInputs:
         if prev is None or (info["month"] or -1) > (prev["month"] or -1):
             cur[h["i"]] = info
 
+    # 近 12 个月新单（流量）：同群采纳通道用 flow 而不是累计存量
+    recent_lo = as_of_abs - PEER_WINDOW_MONTHS
+    inputs.recent_holders = np.asarray(
+        [inputs.holders[i] and 0 <= inputs.holder_month[i] <= as_of_abs
+         and inputs.holder_month[i] > recent_lo for i in range(inputs.n)],
+        dtype=bool)
+
     # ---- 归属表：时点在岗 + 分组 ----
     if cfg.as_of:
         def _active(start, end):
@@ -395,6 +462,36 @@ def load_bank_inputs(cfg: BankConfig, frames=None) -> BankInputs:
             if not inputs.company_industry.get(c) and inds:
                 inputs.company_industry[c] = sorted(inds)[0]
 
+    # ---- 家庭阶段：优先客户表快照；缺失时用监护人/保单关系 + 出生年推导 ----
+    if all(p.get("has_minor_child") is not None for p in people):
+        inputs.family_stage_source = "customer_table"
+        for i, p in enumerate(people):
+            inputs.has_minor_child[i] = max(0, int(p["has_minor_child"] or 0))
+            inputs.n_minor_children[i] = max(0, int(p["n_minor_children"] or 0))
+            yca = p.get("youngest_child_age")
+            if yca is None:
+                yca = -1 if not inputs.has_minor_child[i] else 0
+            inputs.youngest_child_age[i] = int(yca)
+    else:
+        inputs.family_stage_source = "relations"
+        child_parents = {}
+        for rec in inputs.rel_rows:
+            if rec["rel_type"] not in ("guardian", "policyholder_insured"):
+                continue
+            u, v = rec["u"], rec["v"]
+            if inputs.eligible[u] and not inputs.eligible[v]:
+                parent, child = u, v
+            elif inputs.eligible[v] and not inputs.eligible[u]:
+                parent, child = v, u
+            else:
+                continue
+            if inputs.age(child) < 18:
+                child_parents.setdefault(parent, set()).add(child)
+        for parent, kids in child_parents.items():
+            inputs.has_minor_child[parent] = 1
+            inputs.n_minor_children[parent] = len(kids)
+            inputs.youngest_child_age[parent] = min(inputs.age(k) for k in kids)
+
     # ---- 自身特征矩阵 ----
     income = np.asarray([p["income_band"] for p in people], dtype=np.float64)
     aum = np.asarray([p["aum_band"] for p in people], dtype=np.float64)
@@ -410,14 +507,20 @@ def load_bank_inputs(cfg: BankConfig, frames=None) -> BankInputs:
     occ_oh, occ_names = _one_hot([p["occupation"] for p in people], "occupation",
                                  [p["occupation"] for p in people])
     wealth_log = np.log1p(np.maximum(inputs.wealth_amount, 0.0))
+    has_minor = inputs.has_minor_child.astype(np.float64)
+    youngest = np.where(inputs.youngest_child_age >= 0,
+                        inputs.youngest_child_age, 18).astype(np.float64)
+    n_minor = inputs.n_minor_children.astype(np.float64)
     X = np.column_stack([
         age, np.clip(income, 0, 12), np.clip(aum, 0, 12), tenure, male,
         np.log1p(inputs.n_wealth), wealth_log, np.log1p(inputs.n_other_insurance),
+        has_minor, youngest, n_minor,
         city_oh, occ_oh,
     ]).astype(np.float32)
     inputs.self_X = X
     inputs.self_names = (["age", "income_band", "aum_band", "tenure_years", "gender_male",
-                          "n_wealth", "wealth_amount_log", "n_other_insurance"]
+                          "n_wealth", "wealth_amount_log", "n_other_insurance",
+                          "has_minor_child", "youngest_child_age", "n_minor_children"]
                          + city_names + occ_names)
 
     # ---- 画像分组与组织分组 ----
@@ -443,6 +546,27 @@ def load_bank_inputs(cfg: BankConfig, frames=None) -> BankInputs:
         inputs.group_members.setdefault(key, []).append(i)
         memberships.append(key)
         inputs.memberships[i] = memberships
+
+    # ---- 相似人群（kNN）特征：年龄、收入档、资产档、职业、城市、家庭阶段、行业、任职年限 ----
+    cities = sorted({p["city"] for p in people if p["city"]})
+    occs = sorted({p["occupation"] for p in people if p["occupation"]})
+    city_code = {v: k for k, v in enumerate(cities)}
+    occ_code = {v: k for k, v in enumerate(occs)}
+    industries = sorted({org for i in range(inputs.n)
+                         for t, org in inputs.aff_active[i] if t == "industry"})
+    ind_code = {v: k for k, v in enumerate(industries)}
+    inputs.lookalike_num = np.column_stack([
+        age, np.clip(income, 0, 12), np.clip(aum, 0, 12), tenure,
+        has_minor, youngest, n_minor,
+    ]).astype(np.float32)
+    inputs.lookalike_names = ["age", "income_band", "aum_band", "tenure_years",
+                              "has_minor_child", "youngest_child_age",
+                              "n_minor_children", "city", "occupation", "industry"]
+    for i, p in enumerate(people):
+        inputs.lookalike_city[i] = city_code.get(p["city"], -1)
+        inputs.lookalike_occ[i] = occ_code.get(p["occupation"], -1)
+        inds = sorted({org for t, org in inputs.aff_active[i] if t == "industry"})
+        inputs.lookalike_industry[i] = ind_code.get(inds[0], -1) if inds else -1
     return inputs
 
 
@@ -502,13 +626,14 @@ def compute_path_channel(inputs: BankInputs, cfg: BankConfig):
 
 
 # ---------------------------------------------------------------------------
-# 群体通道
+# 群体通道（旧口径：累计存量；仅保留给旧诊断脚本，不参与打分）
 # ---------------------------------------------------------------------------
 def compute_group_channel(inputs: BankInputs, cfg: BankConfig, kinds=None):
-    """小样本收缩 + leave-one-out 的同公司/同行业/同画像持有率。
+    """小样本收缩 + leave-one-out 的同公司/同行业/同画像**累计持有率**。
 
-    ``kinds`` 可只取 ``("company", "industry")``，用于把"组织口径"和"画像相似"
-    拆开做零对照（打乱归属不会影响画像分组）。
+    这是旧口径，仅用于和 ``report.md`` 的历史数字对照；新打分链路用
+    :func:`compute_peer_channel`（近 12 个月新单率）与
+    :func:`compute_lookalike_channel`（kNN）。
     """
     kinds = set(kinds or ("company", "industry", "profile"))
     base = float(inputs.holders[inputs.eligible].mean()) if inputs.eligible.any() else 0.0
@@ -546,15 +671,178 @@ def compute_group_channel(inputs: BankInputs, cfg: BankConfig, kinds=None):
 
 
 # ---------------------------------------------------------------------------
+# 同群采纳通道（company / industry 分开报告）
+# ---------------------------------------------------------------------------
+def compute_peer_channel(inputs: BankInputs, cfg: BankConfig, kind="company"):
+    """近 12 个月同公司 / 同行业新单率（流量），leave-one-out + 小样本收缩。
+
+    与旧的累计存量口径不同：某公司三年前团险一次性卖了一批，存量高但近期没有
+    新单，这个通道就不会继续给高分。``company`` 与 ``industry`` 分开返回，
+    不再把两个 membership 加权平均成一个数。
+    """
+    if kind not in ("company", "industry"):
+        raise ValueError(f"未知的同群类型：{kind}")
+    eligible = inputs.eligible
+    base = float(inputs.recent_holders[eligible].mean()) if eligible.any() else 0.0
+    base_logit = _logit(base) if 0 < base < 1 else 0.0
+    k = float(cfg.prior_strength)
+    stats = {}
+    for key, members in inputs.group_members.items():
+        if key[0] != kind:
+            continue
+        arr = np.asarray(members, dtype=np.int64)
+        stats[key] = (int(arr.size), int(inputs.recent_holders[arr].sum()),
+                      int(inputs.holders[arr].sum()))
+
+    score = np.zeros(inputs.n, dtype=np.float64)
+    best = [None] * inputs.n
+    for i in range(inputs.n):
+        if not eligible[i]:
+            continue
+        vals = []
+        for key in inputs.memberships[i]:
+            if key[0] != kind:
+                continue
+            n, h_recent, h_stock = stats[key]
+            n_loo = max(n - 1, 0)
+            h_loo = h_recent - (1 if inputs.recent_holders[i] else 0)
+            rate = (h_loo + k * base) / (n_loo + k) if n_loo + k > 0 else base
+            llr = (_logit(rate) - base_logit) if 0 < rate < 1 else 0.0
+            reliability = n_loo / (n_loo + k) if n_loo + k > 0 else 0.0
+            vals.append({
+                "kind": kind, "key": key[1], "n": n,
+                "h": h_recent, "h_recent": h_recent, "h_stock": h_stock,
+                "rate": rate,
+                "rate_raw": (h_recent / n if n else 0.0),
+                "stock_rate": (h_stock / n if n else 0.0),
+                "llr": llr, "reliability": reliability,
+            })
+        if vals:
+            wsum = sum(v["reliability"] for v in vals)
+            score[i] = (sum(v["llr"] * v["reliability"] for v in vals) / wsum
+                        if wsum > 0 else 0.0)
+            best[i] = sorted(vals, key=lambda v: -(v["llr"] * v["reliability"]))
+    return score, best, base
+
+
+# ---------------------------------------------------------------------------
+# 相似人群通道（user-based kNN）
+# ---------------------------------------------------------------------------
+def _lookalike_matrix(inputs, pool):
+    num = inputs.lookalike_num[pool].astype(np.float32)
+    mu = num.mean(axis=0)
+    sd = num.std(axis=0)
+    sd[sd < 1e-6] = 1.0
+    z = (num - mu) / sd
+    cat = np.column_stack([
+        inputs.lookalike_city[pool],
+        inputs.lookalike_occ[pool],
+        inputs.lookalike_industry[pool],
+    ]).astype(np.int32)
+    return z, cat
+
+
+def compute_lookalike_channel(inputs: BankInputs, cfg: BankConfig,
+                              random_neighbors=False, seed=42):
+    """在成年客户池里找 K 近邻，输出近邻已购率 / 邻居数 / 平均相似度。
+
+    特征：年龄、收入档、资产档、职业、城市、家庭阶段（有无未成年子女 / 最小子女
+    年龄 / 子女数）、行业、任职年限。数值特征标准化，城市/职业/行业按类别不等
+    计 0.5 的距离惩罚。
+
+    ``random_neighbors=True`` 是零对照：邻居数与真实臂相同（K），但随机选人，
+    因此近邻已购率与相似度无关，AUC 应塌回 0.5。
+    """
+    n = inputs.n
+    pool = np.nonzero(inputs.eligible)[0]
+    base = float(inputs.holders[pool].mean()) if pool.size else 0.0
+    base_logit = _logit(base) if 0 < base < 1 else 0.0
+    k_prior = float(cfg.prior_strength)
+    k = max(5, int(cfg.lookalike_k))
+    if pool.size < k + 1:
+        return (np.zeros(n, dtype=np.float64), [None] * n, base)
+
+    z, cat = _lookalike_matrix(inputs, pool)
+    labels = inputs.holders[pool].astype(np.float64)
+    rate = np.full(n, base, dtype=np.float64)
+    dist = np.zeros(n, dtype=np.float64)
+    ar = np.arange(pool.size)
+
+    if random_neighbors:
+        rng = np.random.default_rng(seed)
+        chunk = 4096
+        for start in range(0, pool.size, chunk):
+            q = np.arange(start, min(start + chunk, pool.size))
+            idx = rng.integers(0, pool.size, size=(q.size, k))
+            # 保度随机选邻居：邻居数仍为 K，只把"自己"换掉
+            idx = (idx + (idx >= q[:, None])) % pool.size
+            rate[pool[q]] = labels[idx].mean(axis=1)
+    else:
+        p2 = (z * z).sum(axis=1)
+        city, occ, ind = cat[:, 0], cat[:, 1], cat[:, 2]
+        chunk = 512
+        for start in range(0, pool.size, chunk):
+            q = np.arange(start, min(start + chunk, pool.size))
+            zq = z[q]
+            d2 = (p2[None, :] + (zq * zq).sum(axis=1)[:, None] - 2.0 * (zq @ z.T))
+            d2 += 0.5 * (city[q, None] != city[None, :]).astype(np.float32)
+            d2 += 0.5 * (occ[q, None] != occ[None, :]).astype(np.float32)
+            d2 += 0.5 * (ind[q, None] != ind[None, :]).astype(np.float32)
+            d2[np.arange(q.size), q] = np.inf
+            part = np.argpartition(d2, k - 1, axis=1)[:, :k]
+            rate[pool[q]] = labels[part].mean(axis=1)
+            dd = np.take_along_axis(d2, part, axis=1)
+            dist[pool[q]] = np.sqrt(np.maximum(dd, 0.0)).mean(axis=1)
+
+    rate = np.clip(rate, 0.0, 1.0)
+    shrunk = (rate * k + k_prior * base) / (k + k_prior)
+    llr = np.zeros(n, dtype=np.float64)
+    ok = (shrunk > 0) & (shrunk < 1)
+    llr[ok] = np.log(shrunk[ok] / (1.0 - shrunk[ok])) - base_logit
+    llr[~inputs.eligible] = 0.0
+    best = [None] * n
+    for i in np.nonzero(inputs.eligible)[0]:
+        best[i] = [{
+            "kind": "lookalike", "key": "kNN", "n": k,
+            "h": int(round(rate[i] * k)), "rate": float(shrunk[i]),
+            "rate_raw": float(rate[i]), "llr": float(llr[i]),
+            "reliability": k / (k + k_prior),
+            "similarity": float(np.exp(-dist[i])) if not random_neighbors else None,
+            "mean_distance": float(dist[i]),
+        }]
+    return llr, best, base
+
+
+# ---------------------------------------------------------------------------
 # 打分
 # ---------------------------------------------------------------------------
-def channel_components(inputs: BankInputs, cfg: BankConfig):
-    """计算两条通道的原始证据（不涉及拟合）。"""
+CHANNEL_KEYS = ("self", "path", "peer_company", "peer_industry", "lookalike")
+
+
+def channel_components(inputs: BankInputs, cfg: BankConfig, lookalike_random=False):
+    """计算四条通道的原始证据（不涉及拟合）。
+
+    同群采纳拆成 company / industry 两条；相似人群是一条 kNN 通道。不再把三个
+    membership 加权平均成一个"群体通道"数。
+    """
     path_signal, act_signal, holder_signal, best_paths = compute_path_channel(inputs, cfg)
-    group_llr, best_group, base = compute_group_channel(inputs, cfg)
-    return {"path_signal": path_signal, "act_signal": act_signal,
-            "holder_signal": holder_signal, "best_paths": best_paths,
-            "group_llr": group_llr, "best_group": best_group, "base": base}
+    peer_c, best_c, base_c = compute_peer_channel(inputs, cfg, kind="company")
+    peer_i, best_i, base_i = compute_peer_channel(inputs, cfg, kind="industry")
+    lk, best_lk, base_lk = compute_lookalike_channel(
+        inputs, cfg, random_neighbors=lookalike_random, seed=int(cfg.seed))
+    best_group = []
+    for i in range(inputs.n):
+        vals = (best_c[i] or []) + (best_i[i] or [])
+        best_group.append(sorted(vals, key=lambda v: -(v["llr"] * v["reliability"]))
+                          if vals else None)
+    return {
+        "path_signal": path_signal, "act_signal": act_signal,
+        "holder_signal": holder_signal, "best_paths": best_paths,
+        "peer_company_llr": peer_c, "best_peer_company": best_c, "base_company": base_c,
+        "peer_industry_llr": peer_i, "best_peer_industry": best_i, "base_industry": base_i,
+        "lookalike_llr": lk, "best_lookalike": best_lk, "base_lookalike": base_lk,
+        "best_group": best_group,
+    }
 
 
 def _self_log_odds(inputs, self_model, base_logit):
@@ -569,8 +857,18 @@ def _new_self_model():
     return make_pipeline(StandardScaler(), LogisticRegression(max_iter=1000, C=1.0))
 
 
+def _feature_matrix(self_llr, comp):
+    return np.column_stack([
+        self_llr,
+        np.log1p(comp["path_signal"]),
+        comp["peer_company_llr"],
+        comp["peer_industry_llr"],
+        comp["lookalike_llr"],
+    ]).astype(np.float64)
+
+
 def fit_model(inputs: BankInputs, cfg: BankConfig, y=None, comp=None):
-    """训练"自身 + 路径 + 群体"三特征模型。
+    """训练"自身 + 家庭路径 + 同群采纳(公司/行业) + 相似人群"五特征模型。
 
     ``y`` 默认是 as_of 时的持有状态（存量）。时间切分评测应传入**前一段窗口内的
     新增持有**（流量），这样权重学的是"未来会不会买"，而不是"现在是不是客户"。
@@ -604,10 +902,8 @@ def fit_model(inputs: BankInputs, cfg: BankConfig, y=None, comp=None):
         np.log(np.clip(oof, 1e-6, 1 - 1e-6) / np.clip(1 - oof, 1e-6, 1)) - base_logit,
         -8.0, 8.0)
 
-    path_sig = comp["path_signal"]
-    F_train = np.column_stack([self_llr_train, np.log1p(path_sig),
-                               comp["group_llr"]]).astype(np.float64)
-    # 三通道量纲不同：按训练快照标准化后再学权重，避免某一通道的尺度压倒其它通道
+    F_train = _feature_matrix(self_llr_train, comp)
+    # 五条通道量纲不同：按训练快照标准化后再学权重，避免某一通道的尺度压倒其它通道
     mu = F_train[inputs.eligible].mean(axis=0)
     sd = F_train[inputs.eligible].std(axis=0)
     sd[sd < 1e-9] = 1.0
@@ -616,65 +912,85 @@ def fit_model(inputs: BankInputs, cfg: BankConfig, y=None, comp=None):
     combo.fit(Z_train[inputs.eligible], y_el)
     raw_weights = [float(c) for c in combo.coef_[0]]
     intercept = float(combo.intercept_[0])
-    # 路径 / 群体通道不允许为负：训练期为负就置零，本轮不参与打分（界面必须写明）。
+    # 关系 / 群体通道不允许为负：训练期为负就置零，本轮不参与打分（界面必须写明）。
     # 自身特征通道不受此约束——它与目标方向的负相关是真实信息，不应被抹掉。
     weights = list(raw_weights)
     channel_status = {}
-    for j, key, active in ((0, "self", True), (1, "path", False), (2, "group", False)):
+    for j, key in enumerate(CHANNEL_KEYS):
         w = weights[j]
-        if not active and w < 0:
+        if key != "self" and w <= 0:
             weights[j] = 0.0
             channel_status[key] = {"weight": 0.0, "raw_weight": w,
                                    "active": False, "note": CHANNEL_ZERO_NOTE}
         else:
             channel_status[key] = {"weight": w, "raw_weight": w,
                                    "active": True, "note": ""}
+    group_weight = max(0.0, weights[2]) + max(0.0, weights[3])
+    group_raw = max(0.0, raw_weights[2]) + max(0.0, raw_weights[3])
+    group_active = group_weight > 0
+    channel_status["group"] = {
+        "weight": float(group_weight),
+        "raw_weight": float(group_raw),
+        "active": group_active,
+        "note": "" if group_active else CHANNEL_ZERO_NOTE,
+    }
 
     self_llr = _self_log_odds(inputs, self_model, base_logit)
-    F = np.column_stack([self_llr, np.log1p(path_sig),
-                         comp["group_llr"]]).astype(np.float64)
+    F = _feature_matrix(self_llr, comp)
     Z = np.clip((F - mu) / sd, -3.0, 3.0)
     score = _expit(Z @ np.asarray(weights) + intercept)
+    named = {key: float(weights[j]) for j, key in enumerate(CHANNEL_KEYS)}
+    named_raw = {key: float(raw_weights[j]) for j, key in enumerate(CHANNEL_KEYS)}
+    named["group"] = float(group_weight)
+    named_raw["group"] = float(group_raw)
     return {
         "self_model": self_model,
         "combo": combo,
         "mu": mu,
         "sd": sd,
-        "weights": {"self": float(weights[0]), "path": float(weights[1]),
-                    "group": float(weights[2])},
-        "weights_raw": {"self": raw_weights[0], "path": raw_weights[1],
-                        "group": raw_weights[2]},
+        "weights": named,
+        "weights_raw": named_raw,
         "channel_status": channel_status,
         "intercept": intercept,
         "base_rate": base,
         "base_logit": base_logit,
         "self_llr": self_llr,
-        "path_signal": path_sig,
+        "path_signal": comp["path_signal"],
         "act_signal": comp["act_signal"],
         "holder_signal": comp["holder_signal"],
-        "group_llr": comp["group_llr"],
+        "peer_company_llr": comp["peer_company_llr"],
+        "peer_industry_llr": comp["peer_industry_llr"],
+        "group_llr": comp["peer_company_llr"] + comp["peer_industry_llr"],
+        "lookalike_llr": comp["lookalike_llr"],
         "features": F,
         "z": Z,
         "score": score,
         "best_paths": comp["best_paths"],
         "best_group": comp["best_group"],
+        "best_peer_company": comp["best_peer_company"],
+        "best_peer_industry": comp["best_peer_industry"],
+        "best_lookalike": comp["best_lookalike"],
+        "base_company": float(comp["base_company"]),
+        "base_industry": float(comp["base_industry"]),
+        "base_lookalike": float(comp["base_lookalike"]),
     }
 
 
-def apply_model(inputs: BankInputs, cfg: BankConfig, fitted):
+def apply_model(inputs: BankInputs, cfg: BankConfig, fitted, lookalike_random=False):
     """把训练好的自身模型与通道权重应用到另一个时点的快照上。"""
-    comp = channel_components(inputs, cfg)
+    comp = channel_components(inputs, cfg, lookalike_random=lookalike_random)
     self_llr = _self_log_odds(inputs, fitted["self_model"], fitted["base_logit"])
     w = fitted["weights"]
-    F = np.column_stack([self_llr, np.log1p(comp["path_signal"]),
-                         comp["group_llr"]]).astype(np.float64)
+    F = _feature_matrix(self_llr, comp)
     # 按"当前打分快照"重新标准化：通道分数的绝对尺度会随时间漂移，
     # 用训练期的 mean/sd 会放大漂移（自身 logit 尤其明显）。
     mu = F[inputs.eligible].mean(axis=0)
     sd = F[inputs.eligible].std(axis=0)
     sd[sd < 1e-9] = 1.0
     Z = np.clip((F - mu) / sd, -3.0, 3.0)
-    score = _expit(Z @ np.asarray([w["self"], w["path"], w["group"]]) + fitted["intercept"])
+    wv = np.asarray([w["self"], w["path"], w["peer_company"],
+                     w["peer_industry"], w["lookalike"]])
+    score = _expit(Z @ wv + fitted["intercept"])
     return {
         "weights": w,
         "weights_raw": fitted.get("weights_raw", dict(w)),
@@ -685,12 +1001,21 @@ def apply_model(inputs: BankInputs, cfg: BankConfig, fitted):
         "path_signal": comp["path_signal"],
         "act_signal": comp["act_signal"],
         "holder_signal": comp["holder_signal"],
-        "group_llr": comp["group_llr"],
+        "peer_company_llr": comp["peer_company_llr"],
+        "peer_industry_llr": comp["peer_industry_llr"],
+        "group_llr": comp["peer_company_llr"] + comp["peer_industry_llr"],
+        "lookalike_llr": comp["lookalike_llr"],
         "features": F,
         "z": Z,
         "score": score,
         "best_paths": comp["best_paths"],
         "best_group": comp["best_group"],
+        "best_peer_company": comp["best_peer_company"],
+        "best_peer_industry": comp["best_peer_industry"],
+        "best_lookalike": comp["best_lookalike"],
+        "base_company": float(comp["base_company"]),
+        "base_industry": float(comp["base_industry"]),
+        "base_lookalike": float(comp["base_lookalike"]),
     }
 
 
@@ -706,6 +1031,41 @@ def candidate_mask(inputs: BankInputs):
     :func:`covered_candidates` 单独输出"已覆盖 · 可加保"清单。
     """
     return inputs.eligible & ~inputs.holders & ~inputs.covered_insured
+
+
+def kinship_nodes(inputs: BankInputs):
+    """与别人有亲属类单据（监护人 / 联名账户 / 共同借款 / 保单）的节点。"""
+    nodes = np.zeros(inputs.n, dtype=bool)
+    for rec in inputs.rel_rows:
+        if rec["rel_type"] in KINSHIP_REL_TYPES:
+            nodes[rec["u"]] = True
+            nodes[rec["v"]] = True
+    return nodes
+
+
+def cohort_masks(inputs: BankInputs):
+    """候选池的人群切面：返回 ``{key: bool 数组}``，覆盖所有节点。
+
+    切面只做过滤，不改变通道定义或打分；名单、汇总、导出共用这一份定义。
+    """
+    has_company = np.zeros(inputs.n, dtype=bool)
+    has_industry = np.zeros(inputs.n, dtype=bool)
+    for i in range(inputs.n):
+        for org_type, _ in inputs.aff_active[i]:
+            if org_type == "company":
+                has_company[i] = True
+            elif org_type == "industry":
+                has_industry[i] = True
+    no_kin = ~kinship_nodes(inputs)
+    minor = inputs.has_minor_child > 0
+    return {
+        "all": np.ones(inputs.n, dtype=bool),
+        "no_kinship": no_kin,
+        "no_kinship_org": no_kin & (has_company | has_industry),
+        "minor_child": minor,
+        "company": has_company,
+        "industry": has_industry,
+    }
 
 
 def covered_candidates(inputs: BankInputs, cfg: BankConfig):
@@ -738,7 +1098,20 @@ def covered_candidates(inputs: BankInputs, cfg: BankConfig):
 
 
 def score_candidates(inputs: BankInputs, model, cfg: BankConfig):
-    """对未持有目标产品的成年客户打分并排序。"""
+    """对未持有目标产品的成年客户打分并排序。
+
+    每条通道的贡献单独输出；``group_contrib`` 只是"同群采纳（公司+行业）"的合计，
+    分解在 ``peer_company_contrib`` / ``peer_industry_contrib`` 两列，相似人群单独一列。
+
+    同时给出三列反事实分数，用于回答"不加这条通道，这个人还排第几"：
+
+    * ``self_only_score``：只有自身特征通道（同截距，可横向比较）；
+    * ``relations_only_score``：只有家庭路径 + 同群公司 + 同群行业 + 相似人群；
+    * ``score``：全部通道（最终名单分数）。
+
+    ``self_only_rank`` 是按 ``self_only_score`` 单独排序的名次，
+    ``delta_rank = self_only_rank - rank``（正数表示加了关系通道后名次上升）。
+    """
     cand = candidate_mask(inputs)
     idxs = np.nonzero(cand)[0]
     w = model["weights"]
@@ -747,52 +1120,87 @@ def score_candidates(inputs: BankInputs, model, cfg: BankConfig):
     contrib = {
         "self": w["self"] * Z[:, 0],
         "path": w["path"] * Z[:, 1],
-        "group": w["group"] * Z[:, 2],
+        "peer_company": w["peer_company"] * Z[:, 2],
+        "peer_industry": w["peer_industry"] * Z[:, 3],
+        "lookalike": w["lookalike"] * Z[:, 4],
     }
+    contrib["group"] = contrib["peer_company"] + contrib["peer_industry"]
     # 权重被置零的通道本轮不参与，不能把它的证据说成本条名单的主证据
-    active = {"path": w["path"] > 0, "group": w["group"] > 0}
+    active = {key: w[key] > 0 for key in ("path", "group", "lookalike")}
     score = model["score"]
+    intercept = float(model["intercept"])
+    self_only_logit = intercept + contrib["self"]
+    rel_logit = intercept + (contrib["path"] + contrib["peer_company"]
+                             + contrib["peer_industry"] + contrib["lookalike"])
+    self_only_score = _expit(self_only_logit)
+    relations_only_score = _expit(rel_logit)
+    masks = cohort_masks(inputs)
     rows = []
     for i in idxs:
-        p_contrib, g_contrib = contrib["path"][i], contrib["group"][i]
-        if not active["path"]:
-            p_contrib = 0.0
-        if not active["group"]:
-            g_contrib = 0.0
-        if p_contrib <= 0 and g_contrib <= 0:
+        p_contrib = contrib["path"][i] if active["path"] else 0.0
+        g_contrib = contrib["group"][i] if active["group"] else 0.0
+        l_contrib = contrib["lookalike"][i] if active["lookalike"] else 0.0
+        if p_contrib <= 0 and g_contrib <= 0 and l_contrib <= 0:
             primary = "自身特征"
-        elif p_contrib >= g_contrib:
+        elif p_contrib >= g_contrib and p_contrib >= l_contrib:
             primary = "路径证据"
-        else:
+        elif g_contrib >= l_contrib:
             primary = "群体证据"
+        else:
+            primary = "相似人群证据"
         top_path = model["best_paths"][i][0] if model["best_paths"][i] else None
         top_group = model["best_group"][i][0] if model["best_group"][i] else None
+        top_lk = model["best_lookalike"][i][0] if model["best_lookalike"][i] else None
         brief = ""
         if primary == "路径证据" and top_path is not None:
             brief = _path_sentence(inputs, cfg, int(i), top_path)
         elif primary == "群体证据" and top_group is not None:
-            brief = _group_sentence(inputs, cfg, model["base_rate"], top_group)
+            brief = _group_sentence(inputs, cfg, _group_base(model, top_group["kind"]), top_group)
+        elif primary == "相似人群证据" and top_lk is not None:
+            brief = _lookalike_sentence(top_lk)
         elif active["path"] and top_path is not None:
             brief = _path_sentence(inputs, cfg, int(i), top_path)
         elif active["group"] and top_group is not None:
-            brief = _group_sentence(inputs, cfg, model["base_rate"], top_group)
+            brief = _group_sentence(inputs, cfg, _group_base(model, top_group["kind"]), top_group)
+        elif active["lookalike"] and top_lk is not None:
+            brief = _lookalike_sentence(top_lk)
         rows.append({
             "customer_id": inputs.ids[i],
             "score": float(score[i]),
+            "self_only_score": float(self_only_score[i]),
+            "relations_only_score": float(relations_only_score[i]),
             "self_llr": float(F[i, 0]),
             "path_signal": float(model["path_signal"][i]),
-            "group_llr": float(F[i, 2]),
+            "peer_company_llr": float(model["peer_company_llr"][i]),
+            "peer_industry_llr": float(model["peer_industry_llr"][i]),
+            "lookalike_llr": float(model["lookalike_llr"][i]),
+            "group_llr": float(F[i, 2] + F[i, 3]),
             "self_contrib": float(contrib["self"][i]),
             "path_contrib": float(p_contrib),
+            "peer_company_contrib": float(contrib["peer_company"][i]),
+            "peer_industry_contrib": float(contrib["peer_industry"][i]),
             "group_contrib": float(g_contrib),
+            "lookalike_contrib": float(l_contrib),
             "primary_evidence": primary,
             "evidence_brief": brief,
             "top_path_hops": (len(top_path["steps"]) if top_path is not None else None),
             "group_sample": (top_group["n"] if top_group is not None else None),
+            "lookalike_n": (top_lk["n"] if top_lk is not None else None),
+            "lookalike_rate": (top_lk["rate_raw"] if top_lk is not None else None),
+            "lookalike_similarity": (top_lk.get("similarity") if top_lk is not None else None),
+            "has_minor_child": int(inputs.has_minor_child[i]),
+            "no_kinship": bool(masks["no_kinship"][i]),
+            "cohorts": [k for k in COHORT_KEYS
+                        if k != "all" and bool(masks[k][i])],
         })
     rows.sort(key=lambda r: -r["score"])
     for rank, row in enumerate(rows, start=1):
         row["rank"] = rank
+    self_order = sorted(rows, key=lambda r: -r["self_only_score"])
+    for rank, row in enumerate(self_order, start=1):
+        row["self_only_rank"] = rank
+    for row in rows:
+        row["delta_rank"] = int(row["self_only_rank"] - row["rank"])
     return rows
 
 
@@ -891,7 +1299,10 @@ def _path_sentence(inputs, cfg, start, path):
 
 
 def _group_sentence(inputs, cfg, base, g):
-    kind, key, n, h, rate = g["kind"], g["key"], g["n"], g["h"], g["rate"]
+    """同群证据文案：与通道口径一致，用**近 12 个月新单率**，同时给出累计持有。"""
+    kind, key, n, rate = g["kind"], g["key"], g["n"], g["rate"]
+    h_recent = int(g.get("h_recent", g.get("h", 0)))
+    h_stock = int(g.get("h_stock", g.get("h", 0)))
     target = inputs.target_name()
     if kind == "company":
         ind = inputs.company_industry.get(key, "")
@@ -900,13 +1311,31 @@ def _group_sentence(inputs, cfg, base, g):
         prefix = f"同行业「{key}」"
     else:
         prefix = f"同画像分组（{key}）"
-    raw_rate = h / n if n else 0.0
+    raw_rate = h_recent / n if n else 0.0
     lift_raw = raw_rate / base if base > 0 else 0.0
     lift_shrunk = rate / base if base > 0 else 0.0
-    text = (f"{prefix} {n} 人中有 {h} 人持有「{target}」，持有率 {raw_rate:.1%}，"
-            f"是全局平均 {base:.1%} 的 {lift_raw:.1f} 倍（收缩后 {lift_shrunk:.1f} 倍）")
+    text = (f"{prefix} {n} 人中近 12 个月有 {h_recent} 人新买「{target}」，"
+            f"新单率 {raw_rate:.1%}，是全局近 12 个月新单率 {base:.1%} 的 "
+            f"{lift_raw:.1f} 倍（收缩后 {lift_shrunk:.1f} 倍）；"
+            f"累计持有 {h_stock} 人（{h_stock / n:.1%}）")
     if n < cfg.prior_strength:
         text += f"；样本仅 {n} 人，已向全局均值收缩"
+    return text
+
+
+def _group_base(model, kind):
+    """同群通道各自的基线：公司/行业用近 12 个月新单率，不能用存量基线。"""
+    return float(model.get(f"base_{kind}", model.get("base_rate", 0.0)))
+
+
+def _lookalike_sentence(g):
+    """相似人群证据：近邻已购率 + 邻居数 + 平均相似度。"""
+    rate = g.get("rate_raw", 0.0)
+    sim = g.get("similarity")
+    text = (f"相似人群中最近 {g['n']} 位有 {g['h']} 位已购"
+            f"（近邻已购率 {rate:.1%}）")
+    if sim is not None:
+        text += f"，平均相似度 {sim:.2f}"
     return text
 
 
@@ -929,20 +1358,38 @@ def build_explanations(inputs: BankInputs, cfg: BankConfig, model, ranked, limit
                 "edge_rows": "|".join(f"relations.csv:{st[0]}" for st in steps),
                 "score": round(float(b["score"]), 6),
             })
-        for g in model["best_group"][i][:3]:
+        for g in (model["best_group"][i] or [])[:3]:
             evidence.append({
                 "evidence_type": "群体证据",
-                "sentence": _group_sentence(inputs, cfg, model["base_rate"], g),
+                "sentence": _group_sentence(inputs, cfg, _group_base(model, g["kind"]), g),
                 "group_kind": g["kind"],
                 "group_key": g["key"],
                 "sample_size": g["n"],
                 "holders": g["h"],
+                "h_recent": g.get("h_recent", g["h"]),
+                "h_stock": g.get("h_stock", g["h"]),
                 "rate": round(g["rate"], 6),
                 "rate_raw": round(g["rate_raw"], 6),
-                "lift_shrunk": round(g["rate"] / model["base_rate"], 4)
-                if model["base_rate"] > 0 else None,
+                "base_rate": round(_group_base(model, g["kind"]), 6),
+                "lift_shrunk": round(g["rate"] / _group_base(model, g["kind"]), 4)
+                if _group_base(model, g["kind"]) > 0 else None,
                 "llr": round(g["llr"], 6),
                 "reliability": round(g["reliability"], 4),
+            })
+        for g in (model["best_lookalike"][i] or [])[:1]:
+            evidence.append({
+                "evidence_type": "相似人群证据",
+                "sentence": _lookalike_sentence(g),
+                "group_kind": "lookalike",
+                "group_key": "kNN",
+                "sample_size": g["n"],
+                "holders": g["h"],
+                "rate": round(g["rate"], 6),
+                "rate_raw": round(g["rate_raw"], 6),
+                "llr": round(g["llr"], 6),
+                "reliability": round(g["reliability"], 4),
+                "similarity": round(g["similarity"], 4)
+                if g.get("similarity") is not None else None,
             })
         evidence.sort(key=lambda e: (
             0 if e["evidence_type"] == "路径证据" else 1,
@@ -1170,26 +1617,31 @@ def _safe_auc(y, score):
     return float(roc_auc_score(y, score))
 
 
+def _raw_channel_scores(model):
+    """五条通道的未加权原始分数（自身 / 路径 / 公司 / 行业 / kNN）。"""
+    return {
+        "self": model["features"][:, 0],
+        "path": np.log1p(model["path_signal"]),
+        "peer_company": model["peer_company_llr"],
+        "peer_industry": model["peer_industry_llr"],
+        "lookalike": model["lookalike_llr"],
+    }
+
+
 def channel_health(inputs: BankInputs, cfg: BankConfig, y, cand, model,
-                   seed=42, n_boot=1000):
+                   seed=42, n_boot=1000, null_raw=None):
     """回测通道体检：每条通道单独对标签的单变量 AUC 与 95% 置信区间。
 
-    通道取的都是**未加权**的原始分数，所以 AUC 可以直接读出这条通道与标签的
-    方向关系：<0.5 表示训练期方向反了，区间跨 0.5 表示这条通道没有可用信号。
+    通道取的都是**未加权**的原始分数。``null_raw`` 是零对照变体的原始分数
+    （关系打乱 / 归属打乱 / kNN 随机邻居），只报点估计，和主表并列。
     """
     idxs = np.nonzero(cand)[0]
     yy = np.asarray(y)[idxs]
-    scores = {
-        "self": model["features"][idxs, 0],
-        "path": np.log1p(model["path_signal"][idxs]),
-    }
-    for kind in ("company", "industry", "profile"):
-        llr, _, _ = compute_group_channel(inputs, cfg, kinds=(kind,))
-        scores[f"group_{kind}"] = llr[idxs]
+    scores = _raw_channel_scores(model)
 
     out = []
     for key, label in CHANNEL_LABELS:
-        ci = _bootstrap_auc_ci(yy, scores[key], n_boot=n_boot, seed=seed)
+        ci = _bootstrap_auc_ci(yy, scores[key][idxs], n_boot=n_boot, seed=seed)
         auc, low, high = ci["auc"], ci["ci_low"], ci["ci_high"]
         if auc is None or low is None:
             status, note = "undefined", "标签或通道分数没有方差，算不出 AUC"
@@ -1199,12 +1651,223 @@ def channel_health(inputs: BankInputs, cfg: BankConfig, y, cand, model,
             status, note = "negative", "单变量 AUC 显著低于 0.5：训练期方向为负，不能正向使用"
         else:
             status, note = "positive", ""
+        nulls = {}
+        if null_raw:
+            for name, arrs in null_raw.items():
+                if key not in arrs:
+                    continue
+                a = _safe_auc(yy, np.asarray(arrs[key])[idxs])
+                nulls[name] = round(a, 6) if a is not None else None
         out.append({"channel": key, "label": label, "auc": auc,
                     "ci_low": low, "ci_high": high,
                     "crosses_random": low is not None and low <= 0.5 <= high,
                     "status": status, "note": note,
-                    "n": int(yy.size), "n_pos": int(yy.sum())})
+                    "n": int(yy.size), "n_pos": int(yy.sum()),
+                    "null_auc": nulls})
     return out
+
+
+def _subset_auc_table(y, raw, full, mask, seed, n_boot=500):
+    """子群表：每条通道与全模型的 AUC + bootstrap 95% 区间。"""
+    idx = np.nonzero(mask)[0]
+    yy = np.asarray(y)[idx]
+    if yy.size == 0 or yy.min() == yy.max():
+        return {"n": int(yy.size), "n_pos": int(yy.sum()),
+                "base_rate": round(float(yy.mean()), 4) if yy.size else 0.0,
+                "channels": {}, "full": None}
+    channels = {}
+    for key, label in CHANNEL_LABELS:
+        ci = _bootstrap_auc_ci(yy, raw[key][idx], n_boot=n_boot, seed=seed)
+        channels[key] = {"label": label, **ci}
+    full_ci = _bootstrap_auc_ci(yy, full[idx], n_boot=n_boot, seed=seed)
+    return {"n": int(yy.size), "n_pos": int(yy.sum()),
+            "base_rate": round(float(yy.mean()), 4),
+            "channels": channels, "full": full_ci}
+
+
+# 证据校准的展示名：名单页按"证据类型"显示命中率，不与通道体检的 AUC 混用
+EVIDENCE_NAMES = {
+    "self": "自身特征高于基线",
+    "path": "家庭路径证据",
+    "peer_company": "同公司证据",
+    "peer_industry": "同行业证据",
+    "lookalike": "相似人群证据（近邻已购率高于基线）",
+}
+
+
+def evidence_calibration(inputs: BankInputs, y, cand, model, raw=None):
+    """回测窗口内，每类证据"出现时"的命中率、样本量与基线。
+
+    口径：``fired = 该通道未加权原始分数 > 0``（即这条证据把候选人推到基线之上），
+    命中率 = fired 的人里在评估窗口真的新买了的人占比；样本量 n 就是 fired 的人数。
+    它回答的是"这类证据准不准"，不是"这条通道的排序能力"（后者看 AUROC）。
+    没有回测标签时调用方必须显示"未回测，无校准"，不能拿别的数字顶替。
+    """
+    raw = _raw_channel_scores(model) if raw is None else raw
+    idxs = np.nonzero(cand)[0]
+    yy = np.asarray(y, dtype=np.int64)[idxs]
+    base = float(yy.mean()) if yy.size else 0.0
+    out = []
+    for key, label in CHANNEL_LABELS:
+        fired = np.asarray(raw[key], dtype=np.float64)[idxs] > 0
+        n_fired = int(fired.sum())
+        hits = int(yy[fired].sum())
+        hit_rate = (hits / n_fired) if n_fired else None
+        out.append({
+            "channel": key,
+            "label": label,
+            "evidence": EVIDENCE_NAMES.get(key, label),
+            "n_fired": n_fired,
+            "hits": hits,
+            "hit_rate": round(hit_rate, 6) if hit_rate is not None else None,
+            "base_rate": round(base, 6),
+            "lift": (round(hit_rate / base, 4)
+                     if hit_rate is not None and base > 0 else None),
+            "note": "" if n_fired else "回测窗口内没有出现该类正向证据，无法校准",
+        })
+    return {"n": int(yy.size), "n_pos": int(yy.sum()),
+            "base_rate": round(base, 6), "channels": out}
+
+
+def topk_hit_curve(y, scores, max_pct=50):
+    """top-k 名单的累计命中数（1%…max_pct%），金额折算卡按触达比例取用。"""
+    y = np.asarray(y, dtype=np.int64)
+    scores = np.asarray(scores, dtype=np.float64)
+    ys = y[np.argsort(-scores, kind="stable")]
+    cum = np.cumsum(ys)
+    n = int(ys.size)
+    pcts, ks, hits = [], [], []
+    for p in range(1, max_pct + 1):
+        k = max(1, int(round(n * p / 100.0)))
+        pcts.append(p)
+        ks.append(int(k))
+        hits.append(int(cum[k - 1]))
+    return {"pcts": pcts, "k": ks, "hits": hits}
+
+
+def cohort_breakdown(inputs: BankInputs, y, cand, model, raw=None):
+    """每个 cohort 切面的回测口径：候选数、正例、基线与各类证据命中率。"""
+    raw = _raw_channel_scores(model) if raw is None else raw
+    masks = cohort_masks(inputs)
+    out = []
+    for key, label, desc in COHORT_OPTIONS:
+        calib = evidence_calibration(inputs, y, cand & masks[key], model, raw=raw)
+        out.append({"key": key, "label": label, "description": desc, **calib})
+    return out
+
+
+def _family_components(inputs: BankInputs):
+    """把成年客户并成家庭：夫妻单据（联名账户/共同借款）+ 共同监护同一个孩子。"""
+    n = inputs.n
+    parent = list(range(n))
+
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    def union(a, b):
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[rb] = ra
+
+    child_parents = {}
+    for rec in inputs.rel_rows:
+        u, v, rt = rec["u"], rec["v"], rec["rel_type"]
+        if rt in ("joint_account", "co_borrower"):
+            if inputs.eligible[u] and inputs.eligible[v]:
+                union(u, v)
+        elif rt in ("guardian", "policyholder_insured"):
+            if inputs.eligible[u] and not inputs.eligible[v]:
+                p, c = u, v
+            elif inputs.eligible[v] and not inputs.eligible[u]:
+                p, c = v, u
+            else:
+                continue
+            if inputs.age(c) < 18:
+                child_parents.setdefault(p, set()).add(c)
+    by_child = {}
+    for p, kids in child_parents.items():
+        for c in kids:
+            by_child.setdefault(c, []).append(p)
+    for ps in by_child.values():
+        for q in ps[1:]:
+            union(ps[0], q)
+
+    comps = {}
+    for i in range(n):
+        if inputs.eligible[i]:
+            comps.setdefault(find(i), []).append(i)
+    return comps, find
+
+
+def family_task(inputs: BankInputs, frames, cutoff_abs, horizon, target_product,
+                raw, full, seed=42, n_boot=500):
+    """父母给孩子买目标产品：家庭级候选、家庭级标签。
+
+    * 候选 = 有未成年子女的家庭；决策人取收入档最高的家长（并列取客户号最小）。
+    * 标签 = 未来 ``horizon`` 个月内该家庭新增一份以未成年子女为被保人的目标产品
+      保单；用 holdings 的 ``policy_id`` 连投保人 - 被保人得到。
+    * 已经给孩子买过目标产品的家庭从候选池剔除（与个体任务的"未持有"口径一致）。
+    """
+    comps, find = _family_components(inputs)
+    birth = {p["customer_id"]: p["birth_year"] for p in inputs.people}
+    policies = {}
+    for row in frames["holdings"].itertuples(index=False):
+        pid = _s(getattr(row, "policy_id", ""))
+        if not pid:
+            continue
+        policies.setdefault(pid, []).append(row)
+
+    covered, events = set(), set()
+    for roles in policies.values():
+        holders = [r for r in roles if (_s(getattr(r, "role", "")) == "policyholder")]
+        insured = [r for r in roles if (_s(getattr(r, "role", "")) == "insured")]
+        if not holders or not insured:
+            continue
+        h = holders[0]
+        prod = _s(getattr(h, "product_id", getattr(h, "product", "")))
+        if prod != str(target_product):
+            continue
+        h_cid = _s(getattr(h, "customer_id", ""))
+        c_cid = _s(getattr(insured[0], "customer_id", ""))
+        if h_cid not in inputs.index or c_cid not in inputs.index:
+            continue
+        month = parse_month(getattr(h, "start_date", None))
+        if month is None or c_cid not in birth:
+            continue
+        if month // 12 - birth[c_cid] >= 18:      # 被保人不是未成年子女
+            continue
+        root = find(inputs.index[h_cid])
+        if month <= cutoff_abs:
+            covered.add(root)
+        elif month <= cutoff_abs + horizon:
+            events.add(root)
+
+    rows, labels = [], []
+    for root, members in comps.items():
+        parents = [i for i in members if inputs.has_minor_child[i]]
+        if not parents or root in covered:
+            continue
+        decision = min(parents, key=lambda i: (-inputs.people[i]["income_band"], i))
+        rows.append(decision)
+        labels.append(1 if root in events else 0)
+    idx = np.asarray(rows, dtype=np.int64)
+    yy = np.asarray(labels, dtype=np.int64)
+    if idx.size == 0 or yy.min() == yy.max():
+        return {"n": int(idx.size), "n_pos": int(yy.sum()) if yy.size else 0,
+                "base_rate": round(float(yy.mean()), 4) if yy.size else 0.0,
+                "channels": {}, "full": None}
+    channels = {}
+    for key, label in CHANNEL_LABELS:
+        ci = _bootstrap_auc_ci(yy, raw[key][idx], n_boot=n_boot, seed=seed)
+        channels[key] = {"label": label, **ci}
+    full_ci = _bootstrap_auc_ci(yy, full[idx], n_boot=n_boot, seed=seed)
+    return {"n": int(idx.size), "n_pos": int(yy.sum()),
+            "base_rate": round(float(yy.mean()), 4),
+            "channels": channels, "full": full_ci,
+            "decision_makers": [inputs.ids[i] for i in idx[:20]]}
 
 
 def evaluate(cfg: BankConfig, seed=42, null_controls=True, frames=None):
@@ -1215,6 +1878,7 @@ def evaluate(cfg: BankConfig, seed=42, null_controls=True, frames=None):
     * 评估快照 = ``cutoff``；标签 = ``(cutoff, cutoff+horizon]`` 内的新增持有。
     * 特征只用快照之前的关系 / 归属 / 持有记录。
     """
+    import time
     frames = read_tables(cfg) if frames is None else frames
     all_months = []
     for key, col in (("relations", "ts"), ("affiliations", "start_date"),
@@ -1225,22 +1889,32 @@ def evaluate(cfg: BankConfig, seed=42, null_controls=True, frames=None):
     max_month = max(all_months) if all_months else 2024 * 12
     horizon = int(cfg.horizon_months)
     cutoff_abs = parse_month(cfg.as_of) if cfg.as_of else max_month - horizon
-    train_horizon = 2 * horizon          # 训练窗口更长，权重更稳
-    train_abs = cutoff_abs - train_horizon
+    # 训练/评估都用 12 个月新增标签，只错开一年：训练快照更靠近评估期，
+    # 相似人群通道的"已购者"池才有足够存量（训练太早会只剩少量已购者，
+    # kNN 近邻已购率全是噪声，权重会学成负数）。
+    train_horizon = horizon
+    train_abs = cutoff_abs - horizon
     train_cfg = dataclasses.replace(cfg, as_of=month_label_abs(train_abs))
     eval_cfg = dataclasses.replace(cfg, as_of=month_label_abs(cutoff_abs))
 
     y_train = _future_labels(frames, cfg.target_product, train_abs, train_horizon)
     y_future = _future_labels(frames, cfg.target_product, cutoff_abs, horizon)
 
-    def fit_and_apply(frames_use):
-        inp_tr = load_bank_inputs(train_cfg, frames_use)
-        fitted = fit_model(inp_tr, train_cfg, y=y_train)
-        inp_ev = load_bank_inputs(eval_cfg, frames_use)
-        applied = apply_model(inp_ev, eval_cfg, fitted)
-        return inp_ev, applied, fitted
+    timing = {}
+    t0 = time.perf_counter()
+    inp_tr = load_bank_inputs(train_cfg, frames)
+    timing["load_train"] = round(time.perf_counter() - t0, 2)
+    t0 = time.perf_counter()
+    fitted = fit_model(inp_tr, train_cfg, y=y_train)
+    timing["fit_train"] = round(time.perf_counter() - t0, 2)
+    t0 = time.perf_counter()
+    inp_ev = load_bank_inputs(eval_cfg, frames)
+    timing["load_eval"] = round(time.perf_counter() - t0, 2)
+    t0 = time.perf_counter()
+    applied = apply_model(inp_ev, eval_cfg, fitted)
+    timing["apply_eval"] = round(time.perf_counter() - t0, 2)
 
-    inputs, model, fitted = fit_and_apply(frames)
+    inputs, model = inp_ev, applied
     cand = candidate_mask(inputs)
     y = y_future[cand]
     idxs = np.nonzero(cand)[0]
@@ -1268,57 +1942,129 @@ def evaluate(cfg: BankConfig, seed=42, null_controls=True, frames=None):
         out["note"] = ""
         return out
 
-    w = model["weights"]
-    contrib_self = w["self"] * model["z"][idxs, 0]
-    contrib_path = w["path"] * model["z"][idxs, 1]
-    contrib_group = w["group"] * model["z"][idxs, 2]
-    rng = np.random.default_rng(seed)
-    degree = np.asarray([len(inputs.adj[i]) for i in idxs], dtype=np.float64)
+    def arm_set(inp, mod, tag=""):
+        w = mod["weights"]
+        z = mod["z"][idxs]
+        c_self = w["self"] * z[:, 0]
+        c_path = w["path"] * z[:, 1]
+        c_pc = w["peer_company"] * z[:, 2]
+        c_pi = w["peer_industry"] * z[:, 3]
+        c_lk = w["lookalike"] * z[:, 4]
+        deg = np.asarray([len(inp.adj[i]) for i in idxs], dtype=np.float64)
+        out = {
+            "random": metrics(np.random.default_rng(seed).random(idxs.size)),
+            "degree_only": metrics(deg),
+            "self_only": metrics(c_self),
+            "path_only": channel_arm(w["path"], c_path),
+            "peer_company_only": channel_arm(w["peer_company"], c_pc),
+            "peer_industry_only": channel_arm(w["peer_industry"], c_pi),
+            "lookalike_only": channel_arm(w["lookalike"], c_lk),
+            "peer_only": channel_arm(w["peer_company"] + w["peer_industry"], c_pc + c_pi),
+            "full": metrics(mod["score"][idxs]),
+        }
+        # 旧 UI / 旧报告的兼容别名：group_only / org_only = 同群采纳两条合并后的臂
+        out["group_only"] = out["peer_only"]
+        out["org_only"] = out["peer_only"]
+        if tag:
+            return {f"{k}_{tag}": v for k, v in out.items()}
+        return out
 
-    arms = {
-        "random": metrics(rng.random(idxs.size)),
-        "degree_only": metrics(degree),
-        "self_only": metrics(contrib_self),
-        "path_only": channel_arm(w["path"], contrib_path),
-        "group_only": channel_arm(w["group"], contrib_group),
-        "full": metrics(model["score"][idxs]),
-    }
+    arms = arm_set(inputs, model)
+    raw = _raw_channel_scores(model)
 
-    # 只保留组织口径（公司 + 行业）的群体分数，用于干净的归属零对照：
-    # 打乱 affiliation 不会影响画像分组，所以必须把画像从这条臂里拿掉。
-    org_llr, _, _ = compute_group_channel(inputs, eval_cfg, kinds=("company", "industry"))
-    arms["org_only"] = metrics(org_llr[idxs])
-
+    null_raw = {}
     if null_controls:
-        # 关系打乱：路径通道应塌到随机，群体通道应基本不受影响
+        t0 = time.perf_counter()
+        # 关系打乱：家庭路径应塌到随机，同群采纳应基本不变
         sh_rel = dict(frames)
         sh_rel["relations"] = shuffle_relation_table(frames["relations"], seed=seed + 1)
-        inp_r, mod_r, _ = fit_and_apply(sh_rel)
-        arms["full_relations_shuffled"] = metrics(mod_r["score"][idxs])
-        arms["path_only_relations_shuffled"] = channel_arm(
-            mod_r["weights"]["path"], mod_r["weights"]["path"] * mod_r["z"][idxs, 1])
-        arms["group_only_relations_shuffled"] = channel_arm(
-            mod_r["weights"]["group"], mod_r["weights"]["group"] * mod_r["z"][idxs, 2])
-        org_r, _, _ = compute_group_channel(inp_r, eval_cfg, kinds=("company", "industry"))
-        arms["org_only_relations_shuffled"] = metrics(org_r[idxs])
+        inp_r = load_bank_inputs(eval_cfg, sh_rel)
+        fit_r = fit_model(load_bank_inputs(train_cfg, sh_rel), train_cfg, y=y_train)
+        mod_r = apply_model(inp_r, eval_cfg, fit_r)
+        arms.update(_rename_arms(arm_set(inp_r, mod_r), "relations_shuffled"))
+        null_raw["relations_shuffled"] = _raw_channel_scores(mod_r)
 
-        # 组织归属打乱：组织口径应塌到随机，路径通道应基本不受影响
+        # 组织归属打乱：同群采纳应塌到随机，路径应基本不变
         sh_aff = dict(frames)
         sh_aff["affiliations"] = shuffle_membership_table(frames["affiliations"], seed=seed + 2)
-        inp_a, mod_a, _ = fit_and_apply(sh_aff)
-        arms["full_affiliations_shuffled"] = metrics(mod_a["score"][idxs])
-        arms["group_only_affiliations_shuffled"] = channel_arm(
-            mod_a["weights"]["group"], mod_a["weights"]["group"] * mod_a["z"][idxs, 2])
-        arms["path_only_affiliations_shuffled"] = channel_arm(
-            mod_a["weights"]["path"], mod_a["weights"]["path"] * mod_a["z"][idxs, 1])
-        org_a, _, _ = compute_group_channel(inp_a, eval_cfg, kinds=("company", "industry"))
-        arms["org_only_affiliations_shuffled"] = metrics(org_a[idxs])
+        inp_a = load_bank_inputs(eval_cfg, sh_aff)
+        fit_a = fit_model(load_bank_inputs(train_cfg, sh_aff), train_cfg, y=y_train)
+        mod_a = apply_model(inp_a, eval_cfg, fit_a)
+        arms.update(_rename_arms(arm_set(inp_a, mod_a), "affiliations_shuffled"))
+        null_raw["affiliations_shuffled"] = _raw_channel_scores(mod_a)
+        timing["null_controls"] = round(time.perf_counter() - t0, 2)
 
-    # 只有被置零的通道臂会带 active=False；其余臂统一补上字段，前端不必判空
+    # 相似人群零对照：邻居数仍为 K，但随机选人
+    t0 = time.perf_counter()
+    lk_rand, _, _ = compute_lookalike_channel(inputs, eval_cfg,
+                                              random_neighbors=True, seed=seed + 3)
+    null_raw["lookalike_random_neighbors"] = {"lookalike": lk_rand}
+    lk_idx = lk_rand[idxs]
+    arms["lookalike_only_random_neighbors"] = channel_arm(
+        model["weights"]["lookalike"], lk_idx)
+    lk_arrs = dict(raw)
+    lk_arrs["lookalike"] = lk_rand
+    arms["full_lookalike_random_neighbors"] = metrics(
+        _score_from_arrays(model, inputs, lk_arrs)[idxs])
+    timing["lookalike_random"] = round(time.perf_counter() - t0, 2)
+
     for m in arms.values():
         m.setdefault("active", True)
         m.setdefault("note", "")
 
+    t0 = time.perf_counter()
+    health = channel_health(inputs, eval_cfg, y_future, cand, model,
+                            seed=seed, n_boot=1000, null_raw=null_raw)
+    timing["channel_health"] = round(time.perf_counter() - t0, 2)
+
+    # 子群 1：没有任何亲属关系边（不含 shared_address）的候选人
+    no_kin = cand & ~kinship_nodes(inputs)
+    t0 = time.perf_counter()
+    sub_no_kin = _subset_auc_table(y_future, raw, model["score"], no_kin,
+                                   seed=seed, n_boot=500)
+    timing["subgroup_no_kinship"] = round(time.perf_counter() - t0, 2)
+
+    # 子群 2：父母给孩子买（家庭任务）
+    t0 = time.perf_counter()
+    family = family_task(inputs, frames, cutoff_abs, horizon, cfg.target_product,
+                         raw, model["score"], seed=seed, n_boot=500)
+    if null_controls:
+        family["nulls"] = {}
+        for name in ("relations_shuffled", "affiliations_shuffled"):
+            arrs = null_raw.get(name)
+            if not arrs:
+                continue
+            fam_null = family_task(inputs, frames, cutoff_abs, horizon,
+                                   cfg.target_product, arrs,
+                                   _score_from_arrays(model, inputs, arrs),
+                                   seed=seed, n_boot=0)
+            family["nulls"][name] = {"full": fam_null["full"],
+                                     "channels": fam_null["channels"]}
+        lk_arrs = dict(raw)
+        lk_arrs["lookalike"] = lk_rand
+        fam_rand = family_task(inputs, frames, cutoff_abs, horizon,
+                               cfg.target_product, lk_arrs,
+                               _score_from_arrays(model, inputs, lk_arrs),
+                               seed=seed, n_boot=0)
+        family["nulls"]["lookalike_random_neighbors"] = {
+            "full": fam_rand["full"], "channels": fam_rand["channels"]}
+    timing["subgroup_family"] = round(time.perf_counter() - t0, 2)
+
+    # 证据校准（名单页直接展示）：每类证据"出现时"的命中率 / 样本量 / 基线
+    t0 = time.perf_counter()
+    calibration = evidence_calibration(inputs, y_future, cand, model, raw=raw)
+    cohorts = cohort_breakdown(inputs, y_future, cand, model, raw=raw)
+    timing["evidence_calibration"] = round(time.perf_counter() - t0, 2)
+
+    # 金额折算卡的数据：top-k 名单的累计命中数（全模型 vs 只看自身特征）
+    uplift = {
+        "n_eval": int(idxs.size),
+        "n_pos": int(y.sum()),
+        "full": topk_hit_curve(y, model["score"][idxs]),
+        "self_only": topk_hit_curve(y, model["weights"]["self"] * model["z"][idxs, 0]),
+    }
+
+    w = model["weights"]
     return {
         "cutoff": month_label_abs(cutoff_abs),
         "train_cutoff": month_label_abs(train_abs),
@@ -1330,19 +2076,51 @@ def evaluate(cfg: BankConfig, seed=42, null_controls=True, frames=None):
                                    & ~inputs.holders).sum()),
         "base_rate": round(float(y.mean()), 6) if idxs.size else 0.0,
         "arms": arms,
-        "channel_health": channel_health(inputs, eval_cfg, y_future, cand, model,
-                                         seed=seed),
+        "channel_health": health,
         "channels": {"weights": w,
                      "weights_raw": model.get("weights_raw", dict(w)),
                      "status": model.get("channel_status", {}),
                      "intercept": round(model["intercept"], 6),
                      "base_rate": round(model["base_rate"], 6)},
+        "subgroups": {
+            "no_kinship": sub_no_kin,
+            "family_task": family,
+        },
+        "evidence_calibration": calibration,
+        "cohorts": cohorts,
+        "uplift_curve": uplift,
+        "family_stage_source": inputs.family_stage_source,
+        "timing": timing,
         "diagnostics": diagnostics(inputs, eval_cfg, model),
         "null_controls": {
             "relations_shuffled": "同一 rel_type 内随机重连 dst，保度数/类型/时间",
             "affiliations_shuffled": "同一 org_type 内随机置换 customer_id，保组织规模",
+            "lookalike_random_neighbors": "邻居数仍为 K，随机选人（保度）",
         },
     }
+
+
+def _rename_arms(arms, tag):
+    keys = ("full", "path_only", "peer_company_only", "peer_industry_only",
+            "peer_only", "group_only", "org_only", "lookalike_only")
+    return {f"{k}_{tag}": arms[k] for k in keys if k in arms}
+
+
+def _score_from_arrays(model, inputs, raw):
+    """用给定通道原始分数重建全模型分数（零对照子群用）。"""
+    feats = np.column_stack([
+        model["features"][:, 0],
+        raw["path"],
+        raw["peer_company"],
+        raw["peer_industry"],
+        raw["lookalike"],
+    ]).astype(np.float64)
+    mu = feats[inputs.eligible].mean(axis=0)
+    sd = feats[inputs.eligible].std(axis=0)
+    sd[sd < 1e-9] = 1.0
+    z = np.clip((feats - mu) / sd, -3.0, 3.0)
+    wv = np.asarray([model["weights"][k] for k in CHANNEL_KEYS])
+    return _expit(z @ wv + model["intercept"])
 
 
 # ---------------------------------------------------------------------------
@@ -1377,6 +2155,7 @@ def add_mine_arguments(p):
     p.add_argument("--role-weights", default=None, help="type=value，逗号分隔")
     p.add_argument("--max-explain", type=int, default=500)
     p.add_argument("--top-paths", type=int, default=3)
+    p.add_argument("--lookalike-k", type=int, default=50)
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--evaluate", action="store_true", help="跑时间切分 + 零对照评测")
     return p
@@ -1397,6 +2176,7 @@ def cfg_from_args(args) -> BankConfig:
         role_weights={**BANK_ROLE_WEIGHTS, **parse_weights(args.role_weights)},
         max_explain=args.max_explain,
         top_paths=args.top_paths,
+        lookalike_k=args.lookalike_k,
         seed=args.seed,
     )
 
