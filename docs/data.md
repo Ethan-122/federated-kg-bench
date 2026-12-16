@@ -20,7 +20,8 @@
 | Berka PKDD'99（8 张 `.asc`） | 真实关系锚点 | 约 66 MB | 镜像 tar.gz（21,221,515 B，sha256 `aa623a57…c18d9`） | `run_experiment.py` 启动时校验行数与 sha256 |
 | SNAP soc-pokec（关系 + 画像） | 稀疏拼接 | 约 555 MB | SNAP 官方；画像用 `dl_profiles.py` 8 段并发下载 | sha256 `1A23E0EC…9B14`（关系）、`D4C6B015…BAD9`（画像） |
 | Santander 客户产品宽表 | 业务侧 A/B、拼接 | 约 17 MB | 仓库所有者提供（不入库） | 无公开校验值 |
-| 合成银行四表 + 4,000 人演示 | 潜在客户挖掘、工作台 demo | 四张主表 ≈1.1 MB；连同 truth 与两个零对照共 7 个 CSV ≈1.8 MB | `fkgb synth`、`experiments/potential_customer/synthetic.py` | seed + 参数决定，可完全复现 |
+| 合成银行四表 / 30,000 人演示 | 潜在客户挖掘、工作台默认 demo | 四张主表 ≈9.3 MB；连同 truth 与两个零对照共 7 个 CSV ≈14.0 MB | `fkgb synth`、`experiments/potential_customer/synthetic.py` | seed + 参数决定，可完全复现 |
+| 合成银行四表 / 4,000 人 smoke test | 工作台快速自检 | 四张主表 ≈1.2 MB；7 个 CSV ≈1.9 MB | 同上（`--n 4000`） | 同上 |
 
 ## 各实验的数据要求
 
@@ -44,7 +45,7 @@ experiments/fb15k237_vertical_fede/
 
 | 表 | 必需列 | 说明 |
 |---|---|---|
-| 客户表 `customers.csv` | `customer_id`, `birth_year`, `gender`, `city`, `occupation`, `income_band`, `aum_band`, `open_date` | 收入档 / 资产档为 1–8 的整数档；城市、职业为文本 |
+| 客户表 `customers.csv` | `customer_id`, `birth_year`, `gender`, `city`, `occupation`, `income_band`, `aum_band`, `open_date`（可选家庭阶段 `has_minor_child`, `n_minor_children`, `youngest_child_age`） | 收入档 / 资产档为 1–8 的整数档；城市、职业为文本；家庭阶段缺失时由关系表与出生年推导 |
 | 关系表 `relations.csv` | `src`, `dst`, `rel_type`, `basis`, `ts` | `basis` 是来源单据（如"保单 POL000123"），`ts` 是单据发生年月 |
 | 归属表 `affiliations.csv` | `customer_id`, `org_type`, `org_id`, `start_date`, `end_date` | `org_type` 只能是 `company` 或 `industry`；`end_date` 空 = 仍在职；允许换过公司、同时属于公司 + 行业 |
 | 持有表 `holdings.csv` | `customer_id`, `product_id`, `role`, `amount`, `start_date`, `policy_id`（可选） | `role` 为 `holder`（自有理财）/ `policyholder`（投保人）/ `insured`（被保人）；保单号把投保人与被保人两行连起来 |
@@ -69,19 +70,25 @@ experiments/fb15k237_vertical_fede/
 `--target-product` 必须出现在持有表的 `product_id` 列里，且 `role=policyholder`
 （保险）或 `role=holder`（理财）至少有一个客户持有。
 
-#### 演示数据 `experiments/potential_customer/data/demo/bank4k`
+#### 演示数据 `experiments/potential_customer/data/demo/bank30k`（默认）
 
-由 `fkgb.synth.bank.generate(seed=101, n=4000)` 生成：四张主表（`customers` / `relations` /
-`affiliations` / `holdings`）约 1.1 MB，连同 `truth.csv` 与两个零对照文件共 7 个 CSV 约 1.8 MB。
+由 `fkgb.synth.bank.generate(seed=101, n=30000)` 生成：四张主表（`customers` / `relations` /
+`affiliations` / `holdings`）约 9.3 MB，连同 `truth.csv` 与两个零对照文件共 7 个 CSV 约 14.0 MB
+（目录里另有 `meta.json`）。
 
-- 4,000 人（2,942 名成年人 / 1,058 名未成年人）；6,110 条关系、5,753 条归属、7,606 条持有；
-- 44 家公司、8 个行业；公司员工数中位数 51、P90 120、最大 200；
-- 2021-01 起 48 个月观察窗，切点 2023-12；目标产品 `INS_CI` 在切点有 629 名投保人；
+- 30,000 人（23,879 名成年人 / 6,121 名未成年人）；46,860 条关系、53,042 条归属、61,855 条持有；
+- 429 家公司、24 个行业（行业规模最小 820 / 最大 2,284，每个行业 ≥800 人）；
+- 2021-01 起 48 个月观察窗，切点 2023-12；目标产品 `INS_CI` 在切点有 7,290 名投保人
+  （占成年人 30.5%，见 `meta.json` 的 `stats.n_holders_at_cutoff` / `stats.target_holders_at_cutoff`）；
 - 家庭年龄是硬约束：父母年龄 − 子女年龄 ≥ 18（第二配偶同样约束）、`guardian` 单据落在
   子女满 18 岁之前且监护人当时已成年、子女为父母投保要求父母 ≥ 60 岁且子女成年且有收入记录；
 - 额外两个零对照文件：`relations_shuffled.csv`（同类型重连 dst）与
-  `affiliations_shuffled.csv`（同 org_type 置换 customer_id）。
-- 三股机制的强度参数写在 `meta.json` 的 `mechanism` 字段，与实验 `config.json` 一致。
+  `affiliations_shuffled.csv`（同 org_type 置换 customer_id）；
+- 生成机制的强度参数写在 `meta.json` 的 `mechanism` 字段，并同步在实验 `config.json`。
+
+4,000 人档（`data/demo/bank4k`）保留为 smoke test，只做快速自检，不能据此下结论：
+4,000 人（3,162 名成年人 / 838 名未成年人）、6,225 条关系、6,955 条归属、8,125 条持有、
+57 家公司、24 个行业。
 
 数据不入库；需要时用 `python experiments/potential_customer/synthetic.py --out-dir ...` 现场生成。
 
@@ -105,4 +112,5 @@ experiments/fb15k237_vertical_fede/
 - Pokec：SNAP 公开数据集。
 - Santander 数据：仓库所有者提供，不含在本仓库中。
 
-本仓库尚未添加 `LICENSE` 文件；代码许可待仓库所有者确认。
+本仓库代码以 **Apache License 2.0** 发布，全文见根目录 [`LICENSE`](../LICENSE)，版权行
+`Copyright 2026 Ethan-122`。数据集不随仓库分发，各自遵循上游许可。

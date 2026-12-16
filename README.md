@@ -22,8 +22,8 @@
 **自身特征**、**角色感知的家庭路径**、**同公司/同行业分开收缩的近 12 个月新单率**、
 **相似人群 kNN**，再与自身特征一起排序，并给出"只用自身 / 只用关系 / 全模型"的反事实分数。
 
-> 一句话结论：**最强的是客户自身资料（AUROC 0.653）；三条关系通道都高于随机
-> （0.560–0.626），但彼此排序在当前样本量下不可分辨；真正的增量体现在全模型对自身的
+> 一句话结论：**最强的是客户自身资料（AUROC 0.653）；关系侧通道（同群按公司/行业拆开）
+> 都高于随机（0.560–0.626），但彼此排序在当前样本量下不可分辨；真正的增量体现在全模型对自身的
 > +0.047（0.700 vs 0.653，3 seed 配对区间 [+0.001, +0.093]）。** 用户最关心的两个场景
 > 恰好是弱信号：同群·行业 0.594，差 0.006 未到 0.60 验收线；相似人群 kNN 单看 0.626，
 > 但换成随机邻居后全模型只从 0.700 掉到 0.698。联邦 KGE 侧买到的是覆盖面、不是精度。
@@ -67,12 +67,12 @@ flowchart TD
 
 ```
 customers.csv ┐
-relations.csv ├─→ load_bank_inputs ─→ 路径通道（角色感知 DFS，1..k 张单据）┐
-affiliations ┤                     ├─→ 群体通道（同公司/同行业/同画像 + 收缩）├─→ 标准化 + 组合 → 名单
-holdings.csv  ┘                     └─→ 自身特征（客户表 + 本人持有）─────────┘
-                                                                  ├─→ ranking.csv
-                                                                  ├─→ explanations.csv/json（路径句子 + 群体样本量/倍数）
-                                                                  └─→ diagnostics.json（覆盖率/公司规模/关系类型）
+relations.csv ├─→ load_bank_inputs ─→ 四条通道的原始分数
+affiliations  ┤                     （家庭路径 / 同群·公司 / 同群·行业 / 相似人群 kNN / 自身）
+holdings.csv  ┘                     └─→ 标准化 + 组合 → 名单
+                                        ├─→ ranking.csv
+                                        ├─→ explanations.csv/json（路径句子 + 同群样本量/倍数）
+                                        └─→ diagnostics.json（覆盖率/公司规模/关系类型）
 ```
 
 模块边界与依赖方向见 [docs/architecture.md](docs/architecture.md)。
@@ -130,7 +130,7 @@ python experiments/potential_customer/synthetic.py \
 python experiments/potential_customer/synthetic.py \
   --out-dir experiments/potential_customer/data/demo/bank4k --seed 101 --n 4000
 
-# 命令行：五通道打分 + 名单 + 解释 + 体检（也可以用 fkgb synth 生成）
+# 命令行：四通道打分 + 名单 + 解释 + 体检（也可以用 fkgb synth 生成）
 python -m fkgb.cli mine \
   --customers experiments/potential_customer/data/demo/bank30k/customers.csv \
   --relations experiments/potential_customer/data/demo/bank30k/relations.csv \
@@ -202,7 +202,7 @@ federated-kg-bench/
 │   ├── overview.md            # 项目总览：问题 / 路线 / 数字 / 边界
 │   ├── workbench-guide.md     # 工作台操作、反事实/切面/证据校准/金额折算与排障
 │   ├── architecture.md        # 模块分层与依赖方向
-│   ├── methods.md             # 防泄漏 / 零对照 / 两条通道 / 指标口径
+│   ├── methods.md             # 防泄漏 / 零对照 / 四条通道 / 指标口径
 │   ├── data.md                # 数据来源、许可与校验
 │   ├── results.md             # 结果总览与"数字 → 产物"对照
 │   └── environment.md         # 版本与复现环境

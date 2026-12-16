@@ -1,10 +1,10 @@
 {
   "experiment": "potential_customer",
-  "question": "在银行四表模型里，家庭路径证据与同公司/同行业/同画像的群体证据各自能带来多少增量？零对照下是否仍然成立？",
+  "question": "在银行四表模型里，四条通道（自身特征 / 家庭路径 / 同群·公司 / 同群·行业 / 相似人群 kNN）各自能带来多少增量？三套零对照下是否仍然成立？",
   "data": {
     "type": "synthetic_bank_four_tables",
     "generator": "fkgb.synth.bank",
-    "n": 4000,
+    "n": 30000,
     "seeds": [1, 2, 3],
     "horizon_months": 48,
     "cutoff_month": 36,
@@ -30,28 +30,47 @@
         "household_insurance_sd": 1.0,
         "household_wealth_sd": 0.8,
         "parent_to_child_weight": 0.55,
-        "parent_insures_minor_rate": 0.55,
         "spouse_insures_rate": 0.12,
         "adult_child_insures_parent_rate": 0.22,
-        "childhood_policy_rate": 0.6,
-        "childhood_effect": 1.6
+        "childhood_policy_rate": 0.55,
+        "childhood_intercept": 0.2,
+        "childhood_effect": 1.6,
+        "child_target_share": 0.33,
+        "child_target_income_coef": 0.5,
+        "child_target_aum_coef": 0.3,
+        "child_target_tier1_coef": 0.2,
+        "child_target_hh_ins_coef": 0.35,
+        "child_target_style_coef": 0.55
       },
       "organization": {
         "company_effect_sd": 0.65,
-        "industry_effect_sd": 0.45,
+        "industry_effect_sd": 1.0,
         "company_coef": 1.25,
-        "industry_coef": 0.6,
+        "industry_coef": 1.1,
+        "cross_industry_share": 0.15,
+        "peer_company_coef": 2.0,
+        "peer_industry_coef": 1.5,
+        "peer_window_months": 12,
+        "n_companies": 429,
         "job_change_rate": 0.2
       },
       "profile": {
-        "bucket_effect_sd": 0.4,
-        "bucket_coef": 0.5,
+        "city_effect_sd": 0.3,
+        "occupation_effect_sd": 0.3,
+        "profile_coef": 0.6,
         "income_coef": 0.55,
         "age_coef": 0.22,
         "couple_age_gap_sd": 3.0
+      },
+      "target": {
+        "product": "INS_CI",
+        "horizon_months": 48,
+        "cutoff_month": 36,
+        "base_rate": 0.28,
+        "kappa": 0.55
       }
     },
-    "note": "数据不入库；run_eval.py 按 seed 现场生成到 --data-root，演示数据另存在 data/demo/bank4k"
+    "note": "数据不入库；run_eval.py 按 seed 现场生成到 --data-root。默认演示档 data/demo/bank30k（seed 101），data/demo/bank4k（4,000 人）仅作 smoke test"
   },
   "engine": {
     "max_hops": 2,
@@ -69,34 +88,49 @@
     },
     "group_prior_strength": 20.0,
     "group_leave_one_out": true,
-    "channel_normalization": "按当前打分快照标准化并截断到 ±3",
+    "peer_window_months": 12,
+    "peer_note": "同群采纳用近 12 个月新单率（流量），不是累计持有率；company / industry 分开打分、分开做零对照",
+    "lookalike_k": 50,
+    "channel_normalization": "五条特征（自身 / 路径 / 公司 / 行业 / kNN）按当前打分快照标准化并截断到 ±3",
     "self_model": "StandardScaler + LogisticRegression(C=1.0)，5 折 out-of-fold 训练特征",
-    "combo_model": "LogisticRegression(C=0.3) on 3 standardized channel features",
+    "combo_model": "LogisticRegression(C=0.3) on 5 standardized channel features",
+    "nonneg_constraint": "路径 / 同群公司 / 同群行业 / 相似人群的权重不允许为负，训练期为负置零并标注“该通道本轮不参与”；自身特征不受约束",
     "time_split": {
-      "train_snapshot": "cutoff-24 个月",
-      "train_label": "训练窗口内新增目标产品投保",
-      "eval_snapshot": "cutoff",
+      "train_snapshot": "cutoff-12 个月（2022-12）",
+      "train_label": "训练窗口（12 个月）内新增目标产品投保",
+      "eval_snapshot": "cutoff（2023-12）",
       "eval_label": "(cutoff, cutoff+12 个月] 内新增目标产品投保"
     },
     "hop_definition": "1 跳 = 跨过 1 张业务单据（guardian / joint_account / co_borrower / policyholder_insured / shared_address），不是社交距离"
   },
-  "arms": {
-    "random": "均匀随机分数",
-    "degree_only": "关系表里的加权度数（连接规模对照）",
-    "self_only": "仅客户自身特征",
-    "path_only": "仅路径通道（角色感知的家庭路径）",
-    "group_only": "仅群体通道（同公司/同行业/同画像，收缩 + LOO）",
-    "full": "自身 + 路径 + 群体",
-    "full_relations_shuffled": "零对照：同 rel_type 内随机重连 dst，保度数/类型/时间",
-    "full_affiliations_shuffled": "零对照：同 org_type 内置换 customer_id，保组织规模",
-    "path_only_relations_shuffled": "路径通道在关系打乱后（应塌到随机）",
-    "group_only_relations_shuffled": "群体通道在关系打乱后（应基本不动）",
-    "group_only_affiliations_shuffled": "群体通道在归属打乱后（应塌到随机）",
-    "path_only_affiliations_shuffled": "路径通道在归属打乱后（应基本不动）"
-  },
+  "arms": [
+    ["random", "随机分数"],
+    ["degree_only", "仅关系度数"],
+    ["self_only", "仅自身特征"],
+    ["path_only", "仅家庭路径"],
+    ["peer_company_only", "仅同群采纳·公司"],
+    ["peer_industry_only", "仅同群采纳·行业"],
+    ["lookalike_only", "仅相似人群 kNN"],
+    ["peer_only", "同群采纳（公司+行业，合并臂）"],
+    ["full", "全模型（自身+路径+同群+相似人群）"],
+    ["full_relations_shuffled", "全模型 · 关系打乱"],
+    ["full_affiliations_shuffled", "全模型 · 归属打乱"],
+    ["path_only_relations_shuffled", "家庭路径 · 关系打乱"],
+    ["path_only_affiliations_shuffled", "家庭路径 · 归属打乱"],
+    ["peer_company_only_relations_shuffled", "同群·公司 · 关系打乱"],
+    ["peer_company_only_affiliations_shuffled", "同群·公司 · 归属打乱"],
+    ["peer_industry_only_relations_shuffled", "同群·行业 · 关系打乱"],
+    ["peer_industry_only_affiliations_shuffled", "同群·行业 · 归属打乱"],
+    ["peer_only_relations_shuffled", "同群合并 · 关系打乱"],
+    ["peer_only_affiliations_shuffled", "同群合并 · 归属打乱"],
+    ["lookalike_only_relations_shuffled", "相似人群 · 关系打乱"],
+    ["lookalike_only_affiliations_shuffled", "相似人群 · 归属打乱"],
+    ["lookalike_only_random_neighbors", "相似人群 · 随机邻居（保度）"],
+    ["full_lookalike_random_neighbors", "全模型 · 相似人群换成随机邻居"]
+  ],
   "metrics": ["auroc", "ap", "lift_1", "lift_5", "lift_10", "hits_5"],
   "outputs": {
-    "results": ["results/results.json", "results/per_seed_metrics.csv", "results/tables.md"],
+    "results": ["results/results.json", "results/per_seed_metrics.csv", "results/channel_health.csv", "results/subgroups.csv", "results/tables.md"],
     "logs": ["logs/run.log"]
   }
 }

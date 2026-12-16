@@ -5,7 +5,8 @@
 `fkgb` 是一个**纵向联邦知识图谱**实验系统：实体（客户）空间跨机构共享，关系按机构互斥切分。
 在此设定下研究三件事——联邦嵌入训练能否替代集中式、关系证据能否带来名单增益、
 以及增益是真信号还是度数/泄漏造成的假象。潜在客户挖掘已改为**银行四表**模型：
-客户 / 关系 / 归属 / 持有，关系是业务单据的副产品，打分走"路径通道 + 群体通道 + 自身特征"。
+客户 / 关系 / 归属 / 持有，关系是业务单据的副产品，打分走四条通道
+（自身特征、家庭路径、同群采纳（公司/行业分开）、相似人群 kNN）。
 
 ## 模块分层
 
@@ -13,7 +14,7 @@
 flowchart TD
     CLI[fkgb.cli] --> DATA[fkgb.data<br/>下载/校验/切分]
     CLI --> KGE[fkgb.kge<br/>TransE + FedE 聚合]
-    CLI --> MINE[fkgb.mining.bank<br/>路径/群体/自身]
+    CLI --> MINE[fkgb.mining.bank<br/>自身/路径/同群/相似人群]
     CLI --> WB[fkgb.workbench<br/>四数据槽工作台]
     CLI --> SYN[fkgb.synth.bank<br/>银行四表生成]
 
@@ -45,7 +46,8 @@ flowchart TD
 | 数据下载与切分 | `fkgb.data` | `prepare`、`relation_split`、`make_splits` |
 | 银行四表装载 | `fkgb.mining.bank` | `load_bank_inputs`、`diagnostics` |
 | 路径通道 | `fkgb.mining.bank` | `compute_path_channel`、`role_of`、`_path_sentence` |
-| 群体通道 | `fkgb.mining.bank` | `compute_group_channel`（收缩 + leave-one-out） |
+| 同群采纳通道（公司 / 行业分开） | `fkgb.mining.bank` | `compute_peer_channel`（近 12 个月新单率 + 收缩 + leave-one-out） |
+| 相似人群通道 | `fkgb.mining.bank` | `compute_lookalike_channel`（kNN + 保度随机邻居对照） |
 | 打分与解释 | `fkgb.mining.bank` | `fit_model`、`apply_model`、`score_candidates`、`build_explanations` |
 | 时间切分 + 零对照 | `fkgb.mining.bank.evaluate` | `evaluate`、`_future_labels` |
 | 零对照实现 | `fkgb.eval.nullcontrol` | `shuffle_relation_table`、`shuffle_membership_table` |
@@ -64,15 +66,17 @@ flowchart LR
     H[holdings.csv] --> L
 
     L --> PC[路径通道<br/>角色感知 DFS，1..k 张单据]
-    L --> GC[群体通道<br/>同公司/同行业/同画像 + 收缩]
+    L --> GC[同群采纳通道<br/>同公司/同行业近 12 个月新单率 + 收缩]
+    L --> LK[相似人群通道<br/>kNN 近邻已购率 + 收缩]
     L --> SC[自身特征<br/>客户表 + 本人持有]
 
-    PC --> Z[三通道标准化 + 组合]
+    PC --> Z[四条通道标准化 + 组合]
     GC --> Z
+    LK --> Z
     SC --> Z
     Z --> S[候选人分数]
     S --> N[ranking.csv]
-    S --> E[explanations.csv/json<br/>路径句子 + 群体样本量/倍数]
+    S --> E[explanations.csv/json<br/>路径句子 + 同群样本量/倍数 + kNN 相似度]
     L --> Q[diagnostics.json<br/>覆盖率/公司规模/关系类型]
 ```
 
@@ -86,7 +90,7 @@ experiments/
 ├── fb15k237_vertical_fede/   # 联邦 KGE 主实验
 ├── relation_sensitivity/     # 合成同配敏感性（用 fkgb.synth + fkgb.eval）
 ├── relation_lift_exp/        # DGraphFin 关系增益 + 零对照（用 fkgb.eval）
-├── potential_customer/       # 银行四表双通道挖掘 + 工作台
+├── potential_customer/       # 银行四表四通道挖掘 + 工作台
 │                             # （用 fkgb.synth.bank / fkgb.mining.bank）
 ├── real_anchor/              # Berka 真实共同账户（用 fkgb.eval.lift）
 └── sparse_splice/            # Pokec + Santander 拼接（用 fkgb.mining + fkgb.eval）
@@ -96,8 +100,8 @@ experiments/
 
 | 入口 | 说明 |
 |---|---|
-| `fkgb synth` | 生成银行四表（`--customers` 等由 `mine` 消费） |
-| `fkgb mine` | 双通道打分 + 名单 + 解释 + 体检 |
+| `fkgb synth` | 生成合成银行四表（`--out-dir` / `--seed` / `--n`，产物由 `mine` 消费） |
+| `fkgb mine` | 四通道打分 + 名单 + 解释 + 体检 |
 | `fkgb workbench` | 启动四数据槽工作台 |
 | `potential_customer/synthetic.py` | 实验侧生成入口（薄封装 → `fkgb.synth.bank`） |
 | `potential_customer/engine.py` | 实验侧引擎入口（薄封装 → `fkgb.mining.bank`） |
