@@ -6,6 +6,9 @@
 纵向联邦知识图谱实验系统：**实体（客户）空间跨机构共享、关系按机构互斥切分**，
 在此设定下回答三个问题，并且把负结果一并报告。
 
+> **项目总览**（问题、路线、已验证的数字与边界）：[docs/overview.md](docs/overview.md)
+> · **工作台操作指南**：[docs/workbench-guide.md](docs/workbench-guide.md)
+
 1. 只交换实体表示的联邦训练，能不能替代集中式训练的可用性？代价是什么？
 2. 关系证据能不能比"只用客户自身特征"更准地找出潜在客户？
 3. 如果能，增益是来自**关系/组织内容**，还是只是**度数/连接规模**或**泄漏**造成的假象？
@@ -24,8 +27,8 @@
   评估口径、合成数据、工作台）。
 - `experiments/`：6 个实验，每个目录一份 README（问题 / 方法 / 复现命令 / 结果表）、
   配置与 `results/`。
-- `docs/`：架构、方法（防泄漏 / 零对照 / 选 k）、数据要求、结果总览、环境与版本；
-  变更记录见 [CHANGELOG.md](CHANGELOG.md)。
+- `docs/`：项目总览、工作台操作指南、架构、方法（防泄漏 / 零对照 / 选 k）、数据要求、
+  结果总览、环境与版本；变更记录见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 架构
 
@@ -67,6 +70,21 @@ holdings.csv  ┘                     └─→ 自身特征（客户表 + 本�
 模块边界与依赖方向见 [docs/architecture.md](docs/architecture.md)。
 
 ## 快速开始
+
+### 0) 最短路径：装包 → 生成演示数据 → 起服务
+
+```bash
+python -m pip install -e .
+python experiments/potential_customer/synthetic.py \
+  --out-dir experiments/potential_customer/data/demo/bank4k --seed 101 --n 4000
+python -m fkgb.workbench --port 7861
+```
+
+浏览器打开 **http://127.0.0.1:7861/**。演示数据不入库，必须先生成；四槽载入、体检、目标产品与跳数、
+名单与两类证据、已覆盖清单、回测与导出、停止与排障见
+[docs/workbench-guide.md](docs/workbench-guide.md)。
+
+完整依赖与全部测试：
 
 ```bash
 pip install -e ".[all]"     # numpy/pandas/scikit-learn + torch/scipy/matplotlib/pytest
@@ -111,7 +129,8 @@ python -m fkgb.workbench --port 7861
 ```
 
 工作台默认读 `experiments/potential_customer/data/demo/bank4k`；也可以用四个上传槽
-换成自己的 CSV（列名会自动映射）。
+换成自己的 CSV（列名会自动映射）。完整操作流程、两类证据的读法与排障见
+[docs/workbench-guide.md](docs/workbench-guide.md)。
 
 ### 3) 其它实验
 
@@ -165,8 +184,13 @@ federated-kg-bench/
 │   ├── real_anchor/               # Berka 真实共同账户
 │   └── sparse_splice/             # Pokec + Santander 拼接
 ├── docs/
-│   ├── architecture.md  methods.md  data.md  results.md  environment.md
-│   └── ../CHANGELOG.md   # 版本与变更记录
+│   ├── overview.md            # 项目总览：问题 / 路线 / 数字 / 边界
+│   ├── workbench-guide.md     # 工作台四槽操作与排障
+│   ├── architecture.md        # 模块分层与依赖方向
+│   ├── methods.md             # 防泄漏 / 零对照 / 两条通道 / 指标口径
+│   ├── data.md                # 数据来源、许可与校验
+│   ├── results.md             # 结果总览与"数字 → 产物"对照
+│   └── environment.md         # 版本与复现环境
 └── tests/
 ```
 
