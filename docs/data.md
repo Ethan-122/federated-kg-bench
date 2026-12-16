@@ -20,7 +20,7 @@
 | Berka PKDD'99（8 张 `.asc`） | 真实关系锚点 | 约 66 MB | 镜像 tar.gz（21,221,515 B，sha256 `aa623a57…c18d9`） | `run_experiment.py` 启动时校验行数与 sha256 |
 | SNAP soc-pokec（关系 + 画像） | 稀疏拼接 | 约 555 MB | SNAP 官方；画像用 `dl_profiles.py` 8 段并发下载 | sha256 `1A23E0EC…9B14`（关系）、`D4C6B015…BAD9`（画像） |
 | Santander 客户产品宽表 | 业务侧 A/B、拼接 | 约 17 MB | 仓库所有者提供（不入库） | 无公开校验值 |
-| 合成银行四表 + 4,000 人演示 | 潜在客户挖掘、工作台 demo | ≈1.1 MB（CSV） | `fkgb synth`、`experiments/potential_customer/synthetic.py` | seed + 参数决定，可完全复现 |
+| 合成银行四表 + 4,000 人演示 | 潜在客户挖掘、工作台 demo | 四张主表 ≈1.1 MB；连同 truth 与两个零对照共 7 个 CSV ≈1.8 MB | `fkgb synth`、`experiments/potential_customer/synthetic.py` | seed + 参数决定，可完全复现 |
 
 ## 各实验的数据要求
 
@@ -71,7 +71,8 @@ experiments/fb15k237_vertical_fede/
 
 #### 演示数据 `experiments/potential_customer/data/demo/bank4k`
 
-由 `fkgb.synth.bank.generate(seed=101, n=4000)` 生成，约 1.8 MB：
+由 `fkgb.synth.bank.generate(seed=101, n=4000)` 生成：四张主表（`customers` / `relations` /
+`affiliations` / `holdings`）约 1.1 MB，连同 `truth.csv` 与两个零对照文件共 7 个 CSV 约 1.8 MB。
 
 - 4,000 人（2,942 名成年人 / 1,058 名未成年人）；6,110 条关系、5,753 条归属、7,606 条持有；
 - 44 家公司、8 个行业；公司员工数中位数 51、P90 120、最大 200；

@@ -379,6 +379,7 @@ python experiments/potential_customer/workbench.py --port 7861
 - `results/results.json`：每 seed 的完整评测、通道权重与置零状态、通道体检、数据统计与机制参数；
 - `results/per_seed_metrics.csv`：逐 seed 逐臂指标（`active` 列标出该通道是否参与）；
 - `results/tables.md`：均值 ± 样本标准差，置零的臂写成"该通道本轮不参与"；
-- `logs/run.log`：生成与评估日志；
+- `logs/run.log`：生成与评估日志，本地生成、不入库（`.gitignore` 已排除 `experiments/*/logs/`
+  下的日志、stdout 与诊断 json）；
 - `out/covered.csv`：命令行跑 `fkgb.mining.bank.run` 时的"已覆盖 · 可加保"清单；
 - `data/demo/bank4k/meta.json`：演示数据的规模、机制参数、两个零对照文件说明。
