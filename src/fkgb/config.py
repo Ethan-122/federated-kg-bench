@@ -81,6 +81,10 @@ BANK_REL_TYPES = (
     "policyholder_insured", "shared_address",
 )
 
+# 持有表的角色与归属表的组织类型：取值写死，装载时默认严格校验
+HOLDING_ROLES = ("holder", "policyholder", "insured")
+ORG_TYPES = ("company", "industry")
+
 BANK_REL_PHRASES = {
     "guardian": ("监护人", "被监护人"),
     "joint_account": ("联名账户共有人", "联名账户共有人"),
@@ -130,6 +134,10 @@ class BankConfig:
     # 未知 rel_type 的处理：True=直接报错（默认）；False=进图并走兜底权重 0.3，
     # 同时在体检结果里列出未知类型清单与占比
     strict_rel_types: bool = True
+    # 持有表 role / 归属表 org_type 的处理：True=直接报错（默认）；
+    # False=跳过未知取值（role 空值仍按 holder），并在体检结果里列出清单与占比
+    strict_holdings_roles: bool = True
+    strict_org_types: bool = True
     role_weights: dict[str, float] = field(
         default_factory=lambda: dict(BANK_ROLE_WEIGHTS)
     )

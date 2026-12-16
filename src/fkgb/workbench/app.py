@@ -118,8 +118,11 @@ class Session:
         self.names = {}
         self.demo = demo
         self.cache = {}
-        # 未知 rel_type 的处理：默认严格（报错）；界面上勾"宽松模式"后置 True
+        # 未知 rel_type / role / org_type 的处理：默认严格（报错）；
+        # 界面上勾"宽松模式"后对应开关置 True
         self.allow_unknown_rel_types = False
+        self.allow_unknown_holding_roles = False
+        self.allow_unknown_org_types = False
 
     def save(self, slot, name, raw):
         text = raw.decode("utf-8-sig", errors="replace")
@@ -192,18 +195,27 @@ def _cfg(session, target_product, max_hops=2, as_of=None):
         customers="", relations="", affiliations="", holdings="",
         target_product=target_product, as_of=as_of, max_hops=max_hops,
         strict_rel_types=not getattr(session, "allow_unknown_rel_types", False),
+        strict_holdings_roles=not getattr(session, "allow_unknown_holding_roles", False),
+        strict_org_types=not getattr(session, "allow_unknown_org_types", False),
     )
 
 
-def _apply_rel_type_mode(session, payload):
+VALIDATION_FLAGS = ("allow_unknown_rel_types", "allow_unknown_holding_roles",
+                    "allow_unknown_org_types")
+
+
+def _apply_validation_mode(session, payload):
     """界面上的严格 / 宽松开关；切换后缓存里的结果口径不再成立，直接清掉。"""
-    if "allow_unknown_rel_types" not in payload:
-        return
-    allow = bool(payload.get("allow_unknown_rel_types"))
-    if allow == getattr(session, "allow_unknown_rel_types", False):
-        return
-    session.allow_unknown_rel_types = allow
-    session.cache.clear()
+    changed = False
+    for flag in VALIDATION_FLAGS:
+        if flag not in payload:
+            continue
+        allow = bool(payload.get(flag))
+        if allow != getattr(session, flag, False):
+            setattr(session, flag, allow)
+            changed = True
+    if changed:
+        session.cache.clear()
 
 
 def _available_products(session):
@@ -269,6 +281,21 @@ def inspect_session(session, target_product=None, max_hops=2):
                                   f"（{rel_check['share']:.2%}）的 rel_type 未登记，"
                                   f"已按兜底权重 0.3 进路径通道：{detail}。"
                                   "改数据里的类型拼写，或在 role_weights 里显式设权重"})
+    for key, column, fallback in (
+        ("holdings_role_check", "持有表 role",
+         "已按原有非目标角色语义继续（空值仍按 holder）"),
+        ("org_type_check", "归属表 org_type",
+         "这些行已跳过，不进公司/行业成员关系"),
+    ):
+        check = diag.get(key) or {}
+        if not check.get("n_unknown_rows"):
+            continue
+        detail = "、".join(f"{v['value']}（{v['rows']} 行，{v['share']:.1%}）"
+                          for v in check.get("unknown", []))
+        checks.append({"level": "warn",
+                       "message": f"宽松模式：{column} 有 {check['n_unknown_rows']} 行"
+                                  f"（{check['share']:.2%}）未登记，{fallback}：{detail}。"
+                                  "改数据里的拼写，或关掉宽松模式查看严格报错"})
     if diag["n_target_holders"] == 0:
         checks.append({"level": "error",
                        "message": f"目标产品 {target} 在 as_of 前没有持有人，无法训练"})
@@ -748,7 +775,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(sess.summary())
                 return
             payload = self._payload()
-            _apply_rel_type_mode(sess, payload)
+            _apply_validation_mode(sess, payload)
             if path == "/api/inspect":
                 self._json(inspect_session(sess, payload.get("target_product"),
                                            int(payload.get("max_hops") or 2)))

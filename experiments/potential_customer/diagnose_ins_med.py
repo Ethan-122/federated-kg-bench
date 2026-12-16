@@ -20,6 +20,8 @@
              收缩强度 k 的敏感性、公司级别的"存量持有率 vs 未来新增率"。
 ``pool``     候选池口径核对：训练池 / 评估池 / 标签窗口是否重叠、是否混入已持有者。
 ``control``  同一流程换 INS_CI 的对照数字。
+``seeds``    换多个合成数据 seed 重跑，按五特征顺序报告各自的臂与训练期 AUC；
+             ``--train-months`` 对这里同样生效。
 
 口径变更（2026-12）
 -------------------
@@ -504,13 +506,14 @@ def stage_pool(frames, products, train_months=12):
 # ---------------------------------------------------------------------------
 # 阶段：换数据集 seed 看"群体通道反序"是系统性还是抽样噪声
 # ---------------------------------------------------------------------------
-def stage_seeds(seeds, n, products):
+def stage_seeds(seeds, n, products, train_months=12):
     import tempfile
 
     from fkgb.synth.bank import generate
 
     tmp = Path(tempfile.mkdtemp(prefix="fkgb_seedcheck_"))
-    out = {"workdir": str(tmp), "n": n, "per_seed": {}}
+    out = {"workdir": str(tmp), "n": n, "train_months": int(train_months),
+           "per_seed": {}}
     for seed in seeds:
         d = tmp / f"seed_{seed}"
         generate(seed=seed, n=n, out_dir=d, write_nulls=False)
@@ -520,39 +523,50 @@ def stage_seeds(seeds, n, products):
             frames[slot] = normalize_slot(slot, df)
         rec = {}
         for product in products:
-            ev = build_eval(frames, product)
+            ev = build_eval(frames, product, train_months=train_months)
             inp, applied, fitted = ev["inp_ev"], ev["applied"], ev["fitted"]
             idxs = np.nonzero(ev["cand"])[0]
             y = ev["y"]
             w = fitted["weights"]
-            org_llr, _, _ = engine.compute_group_channel(inp, ev["eval_cfg"],
-                                                         kinds=("company", "industry"))
+            z = applied["z"][idxs]
+            # 与五特征顺序一致：self / path / peer_company / peer_industry / lookalike
             arms = {
-                "group_raw": applied["group_llr"][idxs],
-                "group_arm": w["group"] * applied["z"][idxs, 2],
-                "org_raw": org_llr[idxs],
-                "path_arm": w["path"] * applied["z"][idxs, 1],
+                "self_arm": w["self"] * z[:, 0],
+                "path_arm": w["path"] * z[:, 1],
+                "peer_company_raw": applied["peer_company_llr"][idxs],
+                "peer_company_arm": w["peer_company"] * z[:, 2],
+                "peer_industry_raw": applied["peer_industry_llr"][idxs],
+                "peer_industry_arm": w["peer_industry"] * z[:, 3],
+                "lookalike_arm": w["lookalike"] * z[:, 4],
                 "full": applied["score"][idxs],
             }
+            tr_el = ev["inp_tr"].eligible
             rec[product] = {
                 "weights": {k: float(v) for k, v in w.items()},
                 "stock_rate_at_cutoff": float(inp.holders[inp.eligible].mean()),
                 "n_eval": int(idxs.size), "n_pos": int(y.sum()),
-                "train_group_auc_vs_label": _safe_auc(
-                    ev["y_train"][ev["inp_tr"].eligible],
-                    fitted["group_llr"][ev["inp_tr"].eligible]),
-                "train_group_auc_vs_stock": _safe_auc(
-                    ev["inp_tr"].holders[ev["inp_tr"].eligible],
-                    fitted["group_llr"][ev["inp_tr"].eligible]),
+                "train_peer_company_auc_vs_label": _safe_auc(
+                    ev["y_train"][tr_el], fitted["peer_company_llr"][tr_el]),
+                "train_peer_company_auc_vs_stock": _safe_auc(
+                    ev["inp_tr"].holders[tr_el], fitted["peer_company_llr"][tr_el]),
+                "train_peer_industry_auc_vs_label": _safe_auc(
+                    ev["y_train"][tr_el], fitted["peer_industry_llr"][tr_el]),
+                "train_peer_industry_auc_vs_stock": _safe_auc(
+                    ev["inp_tr"].holders[tr_el], fitted["peer_industry_llr"][tr_el]),
                 "train_stock_rate": float(
                     ev["inp_tr"].holders[ev["inp_tr"].eligible].mean()),
-                "eval_group_auc_vs_future": _safe_auc(y, applied["group_llr"][idxs]),
+                "eval_peer_company_auc_vs_future": _safe_auc(
+                    y, applied["peer_company_llr"][idxs]),
+                "eval_peer_industry_auc_vs_future": _safe_auc(
+                    y, applied["peer_industry_llr"][idxs]),
                 "arms": {k: {"auroc": v.get("auroc"), "lift_5": v.get("lift_5"),
                              "lift_1": v.get("lift_1")}
                          for k, v in {name: engine.lift_metrics(y, sc)
                                       for name, sc in arms.items()}.items()},
             }
         out["per_seed"][seed] = rec
+    arm_keys = ("self_arm", "path_arm", "peer_company_raw", "peer_company_arm",
+                "peer_industry_raw", "peer_industry_arm", "lookalike_arm", "full")
     out["summary"] = {
         p: {
             key: {
@@ -561,7 +575,7 @@ def stage_seeds(seeds, n, products):
                 "sd": float(np.std([out["per_seed"][s][p]["arms"][key]["auroc"]
                                     for s in seeds], ddof=1)) if len(seeds) > 1 else 0.0,
             }
-            for key in ("group_raw", "group_arm", "org_raw", "path_arm", "full")
+            for key in arm_keys
         }
         for p in products
     }
@@ -595,7 +609,8 @@ def main(argv=None):
         result["pool"] = stage_pool(frames, products, train_months=args.train_months)
     if args.stage == "seeds":
         seeds = [int(s) for s in str(args.seeds).split(",") if s.strip()]
-        result["seeds"] = stage_seeds(seeds, args.n, products)
+        result["seeds"] = stage_seeds(seeds, args.n, products,
+                                      train_months=args.train_months)
 
     print(json.dumps(result, ensure_ascii=False, indent=2, default=float))
     if args.out:

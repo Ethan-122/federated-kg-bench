@@ -180,8 +180,8 @@ table.calib-t td.num{font-variant-numeric:tabular-nums}
           <option value="3">3 跳</option>
         </select>
       </label>
-      <label class="status" title="默认严格：未登记的 rel_type 直接报错。勾选后未知类型按兜底权重 0.3 进路径通道，并在下方关系类型表列出清单与占比">
-        <input type="checkbox" id="allowUnknownRel"> 宽松模式（未知关系类型不报错）
+      <label class="status" title="默认严格：未登记的 rel_type / role / org_type 直接报错。勾选后未知关系类型按兜底权重 0.3 进路径通道，未知角色与组织类型保留原有跳过逻辑，并在下方与检查项里列出清单与占比">
+        <input type="checkbox" id="allowUnknownRel"> 宽松模式（未知关系类型 / 角色 / 组织类型不报错）
       </label>
       <button class="btn ghost small" id="inspectBtn">运行体检</button>
     </h2>
@@ -478,7 +478,7 @@ async function autoInspect() {
     const data = await api("/api/inspect", {method:"POST", body:JSON.stringify({
       target_product: $("#targetSelect").value || null,
       max_hops: Number($("#hopsSelect").value),
-      allow_unknown_rel_types: $("#allowUnknownRel").checked
+      ...looseOpts()
     })});
     if (seq !== inspectSeq) return;
     renderInspect(data);
@@ -496,9 +496,11 @@ function renderChecks(checks) {
 
 function pct(v) { return (v * 100).toFixed(1) + "%"; }
 
-// 严格 / 宽松模式开关：默认严格，未知 rel_type 直接报错
-function relModeOpts() {
-  return {allow_unknown_rel_types: $("#allowUnknownRel").checked};
+// 严格 / 宽松模式开关：默认严格，未知 rel_type / role / org_type 直接报错
+function looseOpts() {
+  const allow = $("#allowUnknownRel").checked;
+  return {allow_unknown_rel_types: allow, allow_unknown_holding_roles: allow,
+          allow_unknown_org_types: allow};
 }
 
 function renderInspect(data) {
@@ -666,7 +668,7 @@ async function switchCohort(key) {
     const data = await api("/api/run", {method:"POST", body:JSON.stringify({
       target_product: s.target_product, max_hops: s.max_hops,
       limit: s.top_limit, cohort: key,
-      allow_unknown_rel_types: $("#allowUnknownRel").checked
+      ...looseOpts()
     })});
     if (seq !== runSeq) return;
     renderRun(data);
@@ -1189,7 +1191,7 @@ $("#runBtn").addEventListener("click", async () => {
       max_hops: Number($("#hopsSelect").value),
       limit: 200,
       cohort: currentCohort,
-      allow_unknown_rel_types: $("#allowUnknownRel").checked
+      ...looseOpts()
     })});
     if (seq !== runSeq) return;
     renderRun(data);
@@ -1209,7 +1211,7 @@ $("#backtestBtn").addEventListener("click", async () => {
       target_product: $("#targetSelect").value,
       max_hops: Number($("#hopsSelect").value),
       null_controls: $("#nullToggle").checked,
-      allow_unknown_rel_types: $("#allowUnknownRel").checked
+      ...looseOpts()
     })});
     renderBacktest(data);
     if (lastRun) {
@@ -1219,7 +1221,7 @@ $("#backtestBtn").addEventListener("click", async () => {
           max_hops: lastRun.summary.max_hops,
           limit: lastRun.summary.top_limit,
           cohort: currentCohort,
-          allow_unknown_rel_types: $("#allowUnknownRel").checked
+          ...looseOpts()
         })});
         renderRun(refreshed);
         $("#runStatus").textContent = "回测完成，名单已刷新证据校准";

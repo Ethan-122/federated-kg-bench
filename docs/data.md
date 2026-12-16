@@ -69,6 +69,19 @@ experiments/fb15k237_vertical_fede/
 并在体检结果的 `rel_type_check` 里列出清单与占比。工作台体检卡片上的"宽松模式"勾选框
 对应这个开关，勾上后未知类型会显示在关系类型分布表下方。
 
+另外两列同样默认严格校验：
+
+- `holdings.role` 只能是 `holder` / `policyholder` / `insured`。未知值（含空值）默认报错，
+  错误里列出未知值、行数与该列取值计数；宽松模式（`--allow-unknown-holding-roles`）保留
+  原有语义（未知角色不算目标产品的投保人/被保人，空值仍按 `holder`），并把清单写进
+  `holdings_role_check`。这一列会直接改变候选池与标签，不能静默放过。
+- `affiliations.org_type` 只能是 `company` / `industry`。未知值（含空值）默认报错；宽松模式
+  （`--allow-unknown-org-types`）跳过这些行（与旧行为一致），清单写进 `org_type_check`。
+  否则把 `company` 写成中文或其他拼写会让整类同群证据消失。
+
+关系表缺 `src` / `dst` / `rel_type`，归属表缺 `customer_id` / `org_type` / `org_id`，
+持有表缺 `customer_id` / `product_id` / `role` 时直接报错，不再静默跑出"零关系"名单。
+
 产品至少两类：**自有理财**（本人持有，`role=holder`）与**保险**（投保人与被保人分离，
 同一保单号下两行）。演示数据含 `WM_SAFE`（稳健理财）、`WM_FUND`（混合基金）、
 `INS_CI`（重疾险，默认目标产品）、`INS_MED`（医疗险）、`INS_ANN`（年金险）。

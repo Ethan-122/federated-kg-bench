@@ -13,8 +13,12 @@
    ``--allow-unknown-rel-types``）为宽松模式，未知类型按兜底权重 0.3 进图，
    并在体检结果 ``rel_type_check`` 里列出清单与占比。
 3. 归属表 ``affiliations``：customer_id / org_type / org_id / start_date / end_date。
+   ``org_type`` 只允许 ``company`` / ``industry``；默认严格模式，未知取值直接报错，
+   宽松模式（``--allow-unknown-org-types``）跳过这些行并写进 ``org_type_check``。
 4. 持有表 ``holdings``：customer_id / product_id / role / amount / start_date
-   （可选 policy_id）。
+   （可选 policy_id）。``role`` 只允许 ``holder`` / ``policyholder`` / ``insured``；
+   默认严格模式，未知取值直接报错，宽松模式（``--allow-unknown-holding-roles``）
+   保留原有的"非目标角色语义"并写进 ``holdings_role_check``。
 
 四条通道
 --------
@@ -69,7 +73,8 @@ from sklearn.metrics import roc_auc_score
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-from ..config import BANK_REL_PHRASES, BANK_REL_TYPES, BANK_ROLE_WEIGHTS, BankConfig
+from ..config import (BANK_REL_PHRASES, BANK_REL_TYPES, BANK_ROLE_WEIGHTS,
+                      HOLDING_ROLES, ORG_TYPES, BankConfig)
 from ..eval.lift import lift_metrics
 from ..eval.nullcontrol import shuffle_membership_table, shuffle_relation_table
 
@@ -192,8 +197,10 @@ class BankInputs:
         self.hold = hold
         self.target_product = str(cfg.target_product)
         self.join_issues = {"relations": 0, "affiliations": 0, "holdings": 0}
-        # 关系类型校验结果（未知类型清单 / 占比），由 load_bank_inputs 填入
+        # 关系类型 / 持有角色 / 组织类型校验结果，由 load_bank_inputs 填入
         self.rel_type_audit = {}
+        self.holdings_role_audit = {}
+        self.org_type_audit = {}
 
         months = []
         for p in people:
@@ -369,6 +376,99 @@ def audit_rel_types(rel, cfg: BankConfig):
     return audit
 
 
+def _require_columns(df, columns, label):
+    """必需列缺失时直接报错，不要跑出"零关系 / 零归属"的名单。
+
+    空表（0 行）不要求列：测试与"某张表暂时没有记录"的场景会传空 DataFrame。
+    """
+    if len(df) == 0:
+        return
+    missing = [c for c in columns if c not in df.columns]
+    if missing:
+        raise ValueError(f"{label}缺少必需列：{', '.join(missing)}；"
+                         f"现有列：{', '.join(map(str, df.columns))}")
+
+
+def _enum_audit(df, column, allowed, strict, *, label, loose_flag, loose_note,
+                normalize=None):
+    """校验枚举列，返回取值计数与未登记取值的明细。
+
+    严格模式（默认）遇到未登记取值直接 ``ValueError``，错误信息带未知值、CSV 行号与
+    该列取值计数；宽松模式只返回审计结果，由 ``diagnostics`` 写进体检结果。
+    空值按 ``<空>`` 统计：与 ``rel_type`` 不同，``role`` / ``org_type`` 的空值会影响
+    候选池或证据，不能静默跳过。
+    """
+    allowed = tuple(allowed)
+    audit = {"column_present": column in df.columns, "strict": bool(strict),
+             "n_rows": 0, "n_unknown_rows": 0, "share": 0.0, "unknown": [],
+             "counts": {}, "allowed": list(allowed)}
+    if not audit["column_present"]:
+        return audit
+    counts = {}
+    samples = {}
+    for pos, raw in zip(df.index, df[column].tolist()):
+        value = _s(raw)
+        if normalize is not None:
+            value = normalize(value)
+        key = value if value else "<空>"
+        counts[key] = counts.get(key, 0) + 1
+        if key not in allowed:
+            lines = samples.setdefault(key, [])
+            if len(lines) < 3:
+                lines.append(int(pos) + 2)
+    total = sum(counts.values())
+    unknown = {k: n for k, n in counts.items() if k not in allowed}
+    audit.update({
+        "n_rows": total,
+        "n_unknown_rows": int(sum(unknown.values())),
+        "share": round(sum(unknown.values()) / total, 4) if total else 0.0,
+        "unknown": [{"value": k, "rows": n, "share": round(n / total, 4),
+                     "sample_lines": samples.get(k, [])}
+                    for k, n in sorted(unknown.items(), key=lambda kv: (-kv[1], kv[0]))],
+        "counts": dict(sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))),
+    })
+    if unknown:
+        audit["note"] = loose_note
+        if strict:
+            detail = "；".join(
+                f"{v['value']} × {v['rows']} 行（占比 {v['share']:.2%}，CSV 行号 "
+                f"{', '.join(map(str, v['sample_lines'])) or '—'}）"
+                for v in audit["unknown"])
+            counts_text = "；".join(f"{k}={v}" for k, v in audit["counts"].items())
+            raise ValueError(
+                f"{label} {column} 出现未登记取值，已停止装载（严格模式）：\n"
+                f"  未登记：{detail}\n"
+                f"  该列取值计数：{counts_text}\n"
+                f"  允许的取值：{' / '.join(allowed)}\n"
+                "处理方式二选一：\n"
+                "  1) 改数据：把上面的值改成允许的取值（注意大小写与拼写）；\n"
+                f"  2) 确实要保留：加 {loose_flag}（BankConfig(...=False)）走宽松模式——"
+                f"{loose_note}。"
+            )
+    return audit
+
+
+def audit_holding_roles(hold, cfg: BankConfig):
+    """校验持有表 ``role`` 列：默认严格，未知取值直接报错。"""
+    return _enum_audit(
+        hold, "role", HOLDING_ROLES, cfg.strict_holdings_roles,
+        label="持有表", loose_flag="--allow-unknown-holding-roles",
+        loose_note=("未知角色行仍计入持有覆盖率，但不算目标产品的投保人/被保人，"
+                    "也不计入自有理财与其它保险特征；空 role 在装载时按 holder 处理"),
+    )
+
+
+def audit_org_types(aff, cfg: BankConfig):
+    """校验归属表 ``org_type`` 列：默认严格，未知取值直接报错。"""
+    return _enum_audit(
+        aff, "org_type", ORG_TYPES, cfg.strict_org_types,
+        label="归属表", loose_flag="--allow-unknown-org-types",
+        loose_note=("未知/空 org_type 行不进入公司/行业成员关系，也不计入人群切面；"
+                    "这些行原本就被静默跳过"),
+        normalize=str.lower,
+    )
+
+
 def load_bank_inputs(cfg: BankConfig, frames=None) -> BankInputs:
     """读取（或接受内存中的）四表，按 as_of 截断后构造特征与索引。
 
@@ -386,12 +486,17 @@ def load_bank_inputs(cfg: BankConfig, frames=None) -> BankInputs:
         raise ValueError("客户表 customer_id 有重复")
 
     rel = frames["relations"].copy()
+    _require_columns(rel, ("src", "dst", "rel_type"), "关系表")
     rel_type_audit = audit_rel_types(rel, cfg)
     rel["_ts"] = _month_column(rel, "ts")
     aff = frames["affiliations"].copy()
+    _require_columns(aff, ("customer_id", "org_type", "org_id"), "归属表")
+    org_type_audit = audit_org_types(aff, cfg)
     aff["_start"] = _month_column(aff, "start_date")
     aff["_end"] = _month_column(aff, "end_date")
     hold = frames["holdings"].copy()
+    _require_columns(hold, ("customer_id", "product_id", "role"), "持有表")
+    holdings_role_audit = audit_holding_roles(hold, cfg)
     hold["_start"] = _month_column(hold, "start_date")
 
     as_of_abs = None
@@ -424,6 +529,8 @@ def load_bank_inputs(cfg: BankConfig, frames=None) -> BankInputs:
         p["age"] = max(0, int(year - p["birth_year"]))
     inputs = BankInputs(ids, people, cust, rel, aff, hold, cfg)
     inputs.rel_type_audit = rel_type_audit
+    inputs.holdings_role_audit = holdings_role_audit
+    inputs.org_type_audit = org_type_audit
     if as_of_abs is None:
         as_of_abs = inputs.as_of_abs
         for p in people:
@@ -1556,6 +1663,8 @@ def diagnostics(inputs: BankInputs, cfg: BankConfig, model=None):
         "join_issues": dict(inputs.join_issues),
         "relation_types": rel_types,
         "rel_type_check": dict(inputs.rel_type_audit or {}),
+        "holdings_role_check": dict(inputs.holdings_role_audit or {}),
+        "org_type_check": dict(inputs.org_type_audit or {}),
         "company_size": dist(company_sizes),
         "industry_size": dist(industry_sizes),
         "profile_bucket_size": dist(profile_sizes),
@@ -1580,6 +1689,8 @@ def diagnostics(inputs: BankInputs, cfg: BankConfig, model=None):
             "hop_decay": cfg.hop_decay,
             "prior_strength": cfg.prior_strength,
             "strict_rel_types": bool(cfg.strict_rel_types),
+            "strict_holdings_roles": bool(cfg.strict_holdings_roles),
+            "strict_org_types": bool(cfg.strict_org_types),
             "role_weights": cfg.role_weights,
             "hop_definition": "1 跳 = 跨过 1 张业务单据（监护人/联名账户/共同借款/保单/同住地址）",
         },
@@ -2243,6 +2354,12 @@ def add_mine_arguments(p):
     p.add_argument("--allow-unknown-rel-types", action="store_true",
                    help="宽松模式：未登记的 rel_type 不报错，按兜底权重 0.3 进路径通道，"
                         "并在体检结果的 rel_type_check 里列出清单与占比")
+    p.add_argument("--allow-unknown-holding-roles", action="store_true",
+                   help="宽松模式：未登记的 holdings.role 不报错，保留原有非目标角色语义，"
+                        "并在体检结果的 holdings_role_check 里列出清单与占比")
+    p.add_argument("--allow-unknown-org-types", action="store_true",
+                   help="宽松模式：未登记的 affiliations.org_type 不报错，跳过这些行，"
+                        "并在体检结果的 org_type_check 里列出清单与占比")
     p.add_argument("--max-explain", type=int, default=500)
     p.add_argument("--top-paths", type=int, default=3)
     p.add_argument("--lookalike-k", type=int, default=50)
@@ -2265,6 +2382,8 @@ def cfg_from_args(args) -> BankConfig:
         prior_strength=args.prior_strength,
         role_weights={**BANK_ROLE_WEIGHTS, **parse_weights(args.role_weights)},
         strict_rel_types=not args.allow_unknown_rel_types,
+        strict_holdings_roles=not args.allow_unknown_holding_roles,
+        strict_org_types=not args.allow_unknown_org_types,
         max_explain=args.max_explain,
         top_paths=args.top_paths,
         lookalike_k=args.lookalike_k,

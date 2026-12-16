@@ -402,6 +402,137 @@ def test_custom_role_weight_declares_rel_type():
     assert "spouce" in audit["allowed"]
 
 
+def _unknown_value_frames(role="持有", org_type="公司"):
+    rows = [_customer("C1", 1980, "F"), _customer("C2", 1985, "M")]
+    rels = [{"src": "C1", "dst": "C2", "rel_type": "joint_account",
+             "basis": "联名账户开户协议", "ts": "2015-01"}]
+    affs = [
+        {"customer_id": "C1", "org_type": "company", "org_id": "ORG1",
+         "start_date": "2020-01", "end_date": ""},
+        {"customer_id": "C2", "org_type": org_type, "org_id": "ORG1",
+         "start_date": "2020-01", "end_date": ""},
+    ]
+    holds = [
+        {"customer_id": "C1", "product_id": "INS_CI", "role": "policyholder",
+         "amount": 1000, "start_date": "2022-01", "policy_id": ""},
+        {"customer_id": "C2", "product_id": "WM_SAFE", "role": role,
+         "amount": 1000, "start_date": "2022-01", "policy_id": ""},
+    ]
+    return _frames(rows, rels, affs, holds)
+
+
+def test_unknown_holding_role_strict_raises_and_lenient_reports():
+    """默认严格：未知 role 直接报错，错误里有未知值、行号与该列取值计数。"""
+    try:
+        engine.load_bank_inputs(_cfg(), _unknown_value_frames(role="持有", org_type="company"))
+    except ValueError as exc:
+        msg = str(exc)
+    else:  # pragma: no cover - 严格模式下不应走到这里
+        raise AssertionError("严格模式遇到未登记 role 应当报错")
+
+    assert "持有表 role" in msg
+    assert "持有" in msg
+    assert "1 行" in msg
+    assert "3, 4" not in msg          # 行号按命中行给，不把正确行算进去
+    assert "policyholder=1" in msg
+    assert "allow-unknown-holding-roles" in msg
+
+    cfg = _cfg(strict_holdings_roles=False)
+    inputs = engine.load_bank_inputs(
+        cfg, _unknown_value_frames(role="持有", org_type="company"))
+    audit = engine.diagnostics(inputs, cfg)["holdings_role_check"]
+    assert audit["strict"] is False
+    assert audit["n_rows"] == 2
+    assert audit["n_unknown_rows"] == 1
+    assert audit["unknown"][0]["value"] == "持有"
+    assert audit["unknown"][0]["sample_lines"] == [3]
+    # 宽松模式保持旧语义：未知角色不计入自有理财特征，也不改变候选池
+    assert inputs.n_wealth[inputs.index["C2"]] == 0
+    assert engine.candidate_mask(inputs)[inputs.index["C2"]]
+
+
+def test_unknown_org_type_strict_raises_and_lenient_skips_row():
+    """默认严格：未知 org_type 直接报错；宽松模式跳过该行并写进体检。"""
+    try:
+        engine.load_bank_inputs(_cfg(), _unknown_value_frames(role="holder", org_type="公司"))
+    except ValueError as exc:
+        msg = str(exc)
+    else:  # pragma: no cover - 严格模式下不应走到这里
+        raise AssertionError("严格模式遇到未登记 org_type 应当报错")
+
+    assert "归属表 org_type" in msg
+    assert "公司" in msg
+    assert "company=1" in msg
+    assert "allow-unknown-org-types" in msg
+
+    cfg = _cfg(strict_org_types=False)
+    inputs = engine.load_bank_inputs(
+        cfg, _unknown_value_frames(role="holder", org_type="公司"))
+    audit = engine.diagnostics(inputs, cfg)["org_type_check"]
+    assert audit["strict"] is False
+    assert audit["n_unknown_rows"] == 1
+    assert audit["unknown"][0]["value"] == "公司"
+    assert inputs.aff_active[inputs.index["C2"]] == []
+    assert inputs.aff_active[inputs.index["C1"]] == [("company", "ORG1")]
+
+
+def test_missing_required_columns_raise():
+    """关系表缺 rel_type、持有表缺 role 时直接报错，而不是跑出零关系/零持有。"""
+    frames = _unknown_value_frames(role="holder", org_type="company")
+    frames["relations"] = frames["relations"].drop(columns=["rel_type"])
+    try:
+        engine.load_bank_inputs(_cfg(), frames)
+    except ValueError as exc:
+        msg = str(exc)
+    else:  # pragma: no cover - 缺列时必须报错
+        raise AssertionError("关系表缺 rel_type 应当报错")
+    assert "关系表缺少必需列" in msg and "rel_type" in msg
+
+    frames = _unknown_value_frames(role="holder", org_type="company")
+    frames["holdings"] = frames["holdings"].drop(columns=["role"])
+    try:
+        engine.load_bank_inputs(_cfg(), frames)
+    except ValueError as exc:
+        msg = str(exc)
+    else:  # pragma: no cover - 缺列时必须报错
+        raise AssertionError("持有表缺 role 应当报错")
+    assert "持有表缺少必需列" in msg and "role" in msg
+
+
+def test_workbench_inspect_surfaces_unknown_role_and_org_type(tmp_path):
+    """工作台宽松模式把未知 role / org_type 顶到体检检查项。"""
+    from fkgb.workbench import app as workbench
+
+    synth.generate(seed=11, n=900, out_dir=tmp_path, write_nulls=False)
+    sess = workbench.Session()
+    for slot in workbench.SLOTS:
+        sess.frames[slot] = pd.read_csv(tmp_path / f"{slot}.csv", dtype=str)
+        sess.names[slot] = slot
+    hold0 = sess.frames["holdings"].loc[0, "role"]
+    sess.frames["holdings"].loc[0, "role"] = "持有"
+    strict_role = workbench.inspect_session(sess, "INS_CI", 2)
+    assert strict_role["ok"] is False
+    assert any("持有表 role" in c["message"] for c in strict_role["checks"])
+
+    sess.frames["holdings"].loc[0, "role"] = hold0
+    sess.frames["affiliations"].loc[0, "org_type"] = "公司"
+    strict_org = workbench.inspect_session(sess, "INS_CI", 2)
+    assert strict_org["ok"] is False
+    assert any("归属表 org_type" in c["message"] for c in strict_org["checks"])
+
+    sess.frames["holdings"].loc[0, "role"] = "持有"
+    sess.allow_unknown_holding_roles = True
+    sess.allow_unknown_org_types = True
+    lenient = workbench.inspect_session(sess, "INS_CI", 2)
+    assert lenient["ok"] is True
+    assert lenient["diagnostics"]["holdings_role_check"]["n_unknown_rows"] >= 1
+    assert lenient["diagnostics"]["org_type_check"]["n_unknown_rows"] >= 1
+    assert any("持有表 role" in c["message"] and "宽松模式" in c["message"]
+               for c in lenient["checks"])
+    assert any("归属表 org_type" in c["message"] and "宽松模式" in c["message"]
+               for c in lenient["checks"])
+
+
 def test_workbench_inspect_surfaces_unknown_rel_types(tmp_path):
     """工作台：严格模式把错误顶到检查项；宽松模式在体检里列出未知类型。"""
     from fkgb.workbench import app as workbench
