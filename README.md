@@ -229,8 +229,10 @@ pip install -e ".[all]" -c constraints.txt
 | `package` | 30s | `python -m build --wheel` → 装 wheel → 导入核心子包（`fkgb.kge` 走惰性导出）→ `fkgb --help` | ✓ |
 
 **最近一次**（上表为首跑）：
-[run 49810873632](https://github.com/Ethan-122/federated-kg-bench/actions/runs/49810873632)
-（2026-12-16，`success`，整轮 87 秒；`test (3.10)` 82s、`test (3.12)` 81s、`package` 20s）。
+[run 49812512999](https://github.com/Ethan-122/federated-kg-bench/actions/runs/49812512999)
+（2026-12-16，`success`，提交 `81a66a5`，整轮 104 秒；`test (3.10)` 81s、`test (3.12)` 100s、
+`package` 30s）。再前一次 [run 49810873632](https://github.com/Ethan-122/federated-kg-bench/actions/runs/49810873632)
+为 87 秒，两次都全绿；判失败的只有首跑的 `package` job。
 
 覆盖：路径搜索、Lift/AUROC、时间切分、零对照、联邦切分、联邦聚合（真跑 2 轮训练）、
 wheel 打包与 CLI 入口。
