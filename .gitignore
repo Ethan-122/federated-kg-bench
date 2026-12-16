@@ -11,9 +11,12 @@ dist/
 .venv/
 venv/
 
-# 日志（保留各实验归档的实验日志）
+# 日志与一次性诊断产物：一律不入库（可现场重跑，或本机生成）
 *.log
-!experiments/**/*.log
+experiments/*/logs/*_stdout.txt
+experiments/*/logs/*_after.txt
+experiments/*/logs/diag_*.json
+experiments/*/logs/diagnose_*.json
 
 # 数据与生成物：一律不入库，只保留下载/生成脚本与校验信息
 experiments/*/data/
