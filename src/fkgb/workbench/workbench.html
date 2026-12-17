@@ -288,9 +288,7 @@ table.calib-t td.num{font-variant-numeric:tabular-nums}
       <span class="status" id="moneyStatus"></span>
     </h2>
     <div class="warnbox">
-      <b>这是假设折算，不是预测。</b>下面所有假设参数都显示在页面上、可直接修改；默认值只是<b>占位</b>，
-      不是从本行数据学出来的，也不是模型输出。折算用的是<b>回测窗口 12 个月</b>的真实新购命中数（全模型 vs 只看自身特征），
-      再乘上你自己填的转化率与户均口径；换默认值结论就会变，请不要把这里的数字当成承诺。
+      这是假设折算，不是预测。下面所有假设参数都显示在页面上、可直接修改；默认值只是占位
     </div>
     <div class="money">
       <div class="panel">
@@ -321,9 +319,7 @@ table.calib-t td.num{font-variant-numeric:tabular-nums}
     </table>
     <div class="hd" style="margin-top:16px">盈亏平衡反解：要让这份名单回本，触达必须比"不触达"多转化多少</div>
     <div class="note">
-      上面那张表是"正向折算"（假设参数 × 命中数）。这里反过来解：给定触达成本与客单收入，
-      解出<b>需要的增量转化率</b>，再和你能拿到的 uplift 比。它不写死任何结论，也不把
-      "模型提前识别出的购买者"当成"被触达说服的购买者"——那两件事只有 holdout 对照组能分开。
+      上面那张表是"正向折算"（假设参数 × 命中数）。这里反过来解：给定触达成本与客单收入，解出需要的增量转化率，再和拿到的 uplift 比
     </div>
     <div class="row" style="margin-top:10px">
       <label class="status">单次触达成本
@@ -1045,12 +1041,15 @@ function evidenceCard(ev) {
   const calKey = ev.evidence_type === "路径证据" ? "path"
     : (ev.evidence_type === "相似人群证据" ? "lookalike"
       : (ev.group_kind === "industry" ? "peer_industry" : "peer_company"));
+  const calInfo = lastRun && lastRun.calibration;
+  const calReady = !!(calInfo && calInfo.available);
   const cal = calibrationMap()[calKey];
-  card.appendChild(el("div", {class:"meta"},
-    cal && cal.hit_rate != null
-      ? "回测校准：" + fmtPct(cal.hit_rate) + "（n=" + fmtInt(cal.n_fired) +
-        "，基线 " + fmtPct(cal.base_rate) + "）"
-      : "回测校准：未回测，无校准"));
+  let calText;
+  if (!calReady) calText = "回测校准：未回测，无校准";
+  else if (!cal || cal.hit_rate == null) calText = "回测校准：该类证据在回测窗口没有正向样本";
+  else calText = "回测校准：" + fmtPct(cal.hit_rate) + "（n=" + fmtInt(cal.n_fired) +
+    "，基线 " + fmtPct(cal.base_rate) + "）";
+  card.appendChild(el("div", {class:"meta"}, calText));
   return card;
 }
 
@@ -1244,8 +1243,8 @@ function renderBreakeven(p, curve) {
       : (needUplift > assumed ? "还差 " + fmtPct(needUplift - assumed, 2) : "已覆盖（富余 " +
          fmtPct(assumed - needUplift, 2) + "）"),
       "需要 > 假设才谈得上回本"],
-    ["参照：名单多命中（识别，不是说服）", fmtInt(dHit) + " 人",
-      "全模型比只看自身多命中的未来购买者；他们本来就会买，不能算作触达带来的增量"]
+    ["参照：名单多命中", fmtInt(dHit) + " 人",
+      "全模型比只看自身特征多命中的未来购买者"]
   ];
   rows.forEach(([a, b, c]) => {
     const tr = el("tr");
