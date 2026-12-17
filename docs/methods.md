@@ -72,7 +72,7 @@
 - 关系打乱后，路径通道应塌到随机，同群（公司、行业）与 kNN 应基本不动；
 - 归属打乱后，同群·公司与同群·行业应各自塌到随机，路径通道应基本不动。
   两条同群通道**分开报**（`peer_company_only` / `peer_industry_only`），不合并成一个"群体通道"数。
-  kNN 的行业特征取自归属表，归属打乱会让它轻微变化（30k 上 0.626→0.619），所以它的零对照
+  kNN 的行业特征取自归属表，归属打乱会让它轻微变化（30k 10 seed 上 0.616→0.609），所以它的零对照
   是**保度随机邻居**（0.494），不能拿归属打乱当对照。
 
 实现见 `fkgb.eval.nullcontrol.shuffle_relation_table` / `shuffle_membership_table` 与
@@ -181,6 +181,36 @@ score = sigmoid(b + w_self*z_self + w_path*z_path
 
 实现见 `fkgb.mining.bank.channel_health`，结果写在回测产物的 `channel_health` 字段并显示在
 工作台回测区；同一节同时列出三个零对照的通道级点估计（关系打乱 / 归属打乱 / kNN 随机邻居）。
+
+### 跨 seed 的配对差值区间
+
+通道级 bootstrap 区间只反映"同一批候选里的抽样噪声"，**不回答"两个通道谁更强"**，也不含
+seed 间波动。要回答后者，用逐 seed AUROC 的**配对差值**：
+
+- 对每个 seed 算 `AUROC_A − AUROC_B`，再对这一列差值求均值与标准误；
+- 主口径是配对 t 区间，`df = n_seed − 1`（10 个 seed → t=2.262；旧的 3 个 seed → t=4.303）；
+- 对照口径是**配对 bootstrap**：对 seed 做有放回重抽、保留配对结构，取均值的 2.5/97.5 百分位；
+- 某个 seed 的通道被置零时，该 seed 不参与这一行（表里标 `n`），**不能把 NaN 当 0**。
+
+实现见 `experiments/potential_customer/paired_stats.py`（只读 `per_seed_metrics.csv`，
+不重跑实验）。小样本下 bootstrap 百分位区间偏窄，报告以 t 区间为主、bootstrap 作一致性检查。
+
+### 临界效应量网格（measurement，不是调参）
+
+生成器的效应量是自己设的参数，"调到指标过线"等于自己出题自己答。替代做法是**测量**：
+
+1. 只扫一个参数（当前是 `synth.bank` 的 `industry_effect_sd`），其余机制不动；
+2. 同一 seed 下 `rng.normal(0, sd)` 复用同一组标准正态抽样，因此网格点之间是同一份人口、
+   只改效应幅度，**差值可归因**；
+3. 每个网格点重新生成数据并重跑回测，记录两条单变量 AUROC（`peer_industry` 与 `self`）；
+4. 在差值由负转正的相邻两点间线性插值出交点，并换算成生成器里的 logit 尺度
+   （`sd × industry_coef × kappa`）；
+5. **交点落在哪里就报哪里**：不允许反向收窄网格或改参数去凑一个好看的门槛；交点若在业务上
+   不可能出现，就如实写"需要多强的效应才过线，而这个量级不可信"。
+
+实现见 `experiments/potential_customer/effect_grid.py`，产物 `results/effect_grid.json|md`。
+注意交点两侧的"自身 AUROC"也不是常数：效应量变大后，高效应组的人在切点前就买了、从候选池
+被剔除，候选池的构成随之改变——所以交点是"两条移动曲线的交点"，不是"固定基线 vs 移动线"。
 
 ## 4. 跳数：当前固定 2 跳，选择流程未实现
 

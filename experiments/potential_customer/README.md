@@ -9,14 +9,18 @@
 ——"同公司/同行业很多人买了 → 没买的是潜客"和"相似父母给孩子买 → 别的相似父母也会买"
 ——在当前数据里成立吗？
 
-**答案先写**（3 seed × 30,000 人，全部带区间）：
+**答案先写**（10 seed × 30,000 人，全部带区间；旧的 3 seed 数字见
+`results/seed_1_3/`，两套不混读）：
 
-- 最强的是**客户自身资料**（AUROC 0.653）。关系侧通道（同群按公司/行业拆开）都高于随机：
-  相似人群 kNN 0.626、同群·行业 0.594、家庭路径 0.566、同群·公司 0.560；**彼此排序在 3 seed 下不可分辨**
-  （配对差值区间有多对跨 0）。
-- 真正的增量是**全模型对自身的 +0.047**（0.700 vs 0.653，配对区间 [+0.001, +0.093]）。
-- **没达到的部分**：行业 0.594 差 0.006 未到 0.60 验收线；kNN 换成随机邻居后全模型只从
-  0.700 掉到 0.698（增量≈0）；家庭任务里全模型 0.665 低于自身 0.713。
+- 最强的是**客户自身资料**（AUROC 0.644）。关系侧通道（同群按公司/行业拆开）都高于随机：
+  相似人群 kNN 0.617、同群·行业 0.591、家庭路径 0.572、同群·公司 0.560；10 seed 下
+  "自身 > kNN > 行业 > 公司"的配对区间已离开 0，只有"路径 vs 公司"仍跨 0。
+- 真正的增量是**全模型对自身的 +0.047**（0.692 vs 0.644，10 seed 配对区间 [+0.040, +0.055]，
+  df=9）。旧的 3 seed 口径同样给 +0.047，但区间是 [+0.001, +0.093]（df=2）——均值没变，
+  变的是区间的可靠性。
+- **没达到的部分**：行业 0.591 差 0.009 未到 0.60 验收线；kNN 换成随机邻居后全模型只从
+  0.692 掉到 0.690（增量≈0）；家庭任务里全模型 0.656 低于自身 0.700。
+  "行业效应要多强才追平自身特征"改由临界效应量网格测量（`results/effect_grid.md`）。
 
 ## 数据模型：关系是业务单据的副产品
 
@@ -78,18 +82,32 @@
 ## 复现
 
 ```bash
-# 1) 3 seed × 30,000 人：时间切分 + 三套零对照 + 通道体检 + 两张子群表（约 10.5 分钟）
-python experiments/potential_customer/run_eval.py --seeds 1,2,3 --n 30000 \
+# 1) 主结果：10 seed × 30,000 人（时间切分 + 三套零对照 + 通道体检 + 两张子群表，约 50 分钟）
+python experiments/potential_customer/run_eval.py --seeds 1,2,3,4,5,6,7,8,9,10 --n 30000 \
   --out-dir experiments/potential_customer/results
 
-# 2) 生成 30,000 人演示数据（四表 + truth + 三个对照版本）
+# 2) 配对差值区间（只读 per_seed_metrics.csv，不重跑实验）
+python experiments/potential_customer/paired_stats.py \
+  --csv experiments/potential_customer/results/per_seed_metrics.csv \
+  --out-prefix experiments/potential_customer/results/paired_diffs
+
+# 3) 临界效应量网格：行业效应要多强才追平自身特征（8 个点 × 1 seed，约 29 分钟）
+python experiments/potential_customer/effect_grid.py \
+  --grid 1.0,1.5,2.0,2.5,3.0,4.0,6.0,8.0 --seeds 1 \
+  --out-dir experiments/potential_customer/results
+
+# 3b) 交点稳定性检查：在 sd=3 上补跑 seed 2/3（约 9 分钟）
+python experiments/potential_customer/effect_grid.py --grid 3.0 --seeds 2,3 \
+  --out-dir experiments/potential_customer/results --suffix _seed23
+
+# 4) 生成 30,000 人演示数据（四表 + truth + 三个对照版本）
 python experiments/potential_customer/synthetic.py \
   --out-dir experiments/potential_customer/data/demo/bank30k --seed 101 --n 30000
 
-# 3) 4,000 人 smoke test（只做快速自检，不能据此下结论）
+# 5) 4,000 人 smoke test（只做快速自检，不能据此下结论）
 python experiments/potential_customer/run_eval.py --seeds 1,2,3 --n 4000 --out-dir /tmp/fkgb_smoke
 
-# 4) 命令行出名单与解释
+# 6) 命令行出名单与解释
 python experiments/potential_customer/engine.py \
   --customers experiments/potential_customer/data/demo/bank30k/customers.csv \
   --relations experiments/potential_customer/data/demo/bank30k/relations.csv \
@@ -97,54 +115,54 @@ python experiments/potential_customer/engine.py \
   --holdings experiments/potential_customer/data/demo/bank30k/holdings.csv \
   --target-product INS_CI --max-hops 2 --out-dir /tmp/pc_demo/out
 
-# 5) 工作台（四个数据槽 / 体检 / 名单证据 / 回测）
+# 7) 工作台（四个数据槽 / 体检 / 名单证据 / 回测）
 python experiments/potential_customer/workbench.py --port 7861
 ```
 
-## 结果（`results/tables.md`，3 seed 均值 ± 样本标准差）
+## 结果（`results/tables.md`，10 seed 均值 ± 样本标准差）
 
-每 seed 16,773–16,892 名候选、577–687 个窗口内新增持有（基线 3.4%–4.1%）。
+每 seed 16,754–16,892 名候选、577–702 个窗口内新增持有（基线 3.4%–4.2%）。
 
 | 臂 | AUROC | Lift@5% |
 |---|---:|---:|
-| `random` | 0.511 ± 0.012 | 1.14 |
-| `degree_only` | 0.562 ± 0.021 | 1.34 |
-| `self_only` | **0.653 ± 0.010** | 3.33 |
-| `path_only` | 0.566 ± 0.016 | 1.49 |
-| `peer_company_only` | 0.560 ± 0.026 | 1.78 |
-| `peer_industry_only` | 0.594 ± 0.018 | 1.90 |
-| `lookalike_only` | **0.626 ± 0.004** | 2.11 |
-| `peer_only` | 0.598 ± 0.026 | 2.07 |
-| `full` | **0.700 ± 0.008** | **3.36** |
-| `full_relations_shuffled` | 0.689 ± 0.005 | 3.37 |
-| `full_affiliations_shuffled` | 0.667 ± 0.006 | 3.19 |
-| `path_only_relations_shuffled` | 该通道本轮不参与（训练期信号为负） | — |
-| `peer_company_only_affiliations_shuffled` | 该通道本轮不参与（训练期信号为负） | — |
-| `peer_industry_only_affiliations_shuffled` | 0.510 ± 0.013（3 seed 中 2 个参与） | 1.01 |
-| `lookalike_only_random_neighbors` | 0.494 ± 0.007 | 1.00 |
-| `full_lookalike_random_neighbors` | 0.698 ± 0.009 | 3.20 |
+| `random` | 0.506 ± 0.010 | 1.11 |
+| `degree_only` | 0.560 ± 0.012 | 1.24 |
+| `self_only` | **0.644 ± 0.013** | 3.13 |
+| `path_only` | 0.572 ± 0.014 | 1.42 |
+| `peer_company_only` | 0.560 ± 0.018 | 1.72 |
+| `peer_industry_only` | 0.591 ± 0.016 | 2.04 |
+| `lookalike_only` | **0.617 ± 0.012**（10 seed 中 9 个参与） | 2.03 |
+| `peer_only` | 0.596 ± 0.018 | 2.09 |
+| `full` | **0.692 ± 0.012** | **3.23** |
+| `full_relations_shuffled` | 0.680 ± 0.012 | 3.27 |
+| `full_affiliations_shuffled` | 0.660 ± 0.013 | 2.99 |
+| `path_only_relations_shuffled` | 0.547 ± 0.006（10 seed 中 3 个参与） | 1.22 |
+| `peer_company_only_affiliations_shuffled` | 0.498 ± 0.013（10 seed 中 6 个参与） | 0.96 |
+| `peer_industry_only_affiliations_shuffled` | 0.508 ± 0.012（10 seed 中 5 个参与） | 1.07 |
+| `lookalike_only_random_neighbors` | 0.498 ± 0.008 | 0.98 |
+| `full_lookalike_random_neighbors` | 0.690 ± 0.011 | 3.16 |
 
 **读法（正负一起）**：
 
-- 自身特征是最强单通道（0.653）；关系侧通道都高于随机，但两两差值区间在 3 seed 下
-  有多对跨 0（例如 行业−公司 +0.035 [−0.020, +0.089]、路径−公司 −0.006 [−0.040, +0.028]），
-  **不要给通道排顺序**。
-- 全模型 0.700，对自身 +0.047（配对区间 [+0.001, +0.093]）；但 Lift@5% 是 3.36 vs 3.33，
-  逐 seed 互有高低（seed 3 全模型 2.91 < 自身 3.58），名单前段命中数没有稳定变好。
-- **kNN 的增量≈0**：把邻居换成随机人，全模型只从 0.700 掉到 0.698。kNN 单独 0.626 主要来自
+- 自身特征是最强单通道（0.644）；关系侧通道都高于随机，10 seed 的配对区间让
+  "自身 > kNN > 行业 > 公司"站得住（例如 行业−公司 +0.031 [+0.016, +0.046]），
+  但"路径 vs 公司" +0.012 [−0.002, +0.026] 仍跨 0——这一对仍然不要排顺序。
+- 全模型 0.692，对自身 +0.047（配对区间 [+0.040, +0.055]）；但 Lift@5% 是 3.23 vs 3.13，
+  10 个 seed 里 7 个更高、3 个更低，差值的配对区间跨 0——名单前段命中数没有稳定变好。
+- **kNN 的增量≈0**：把邻居换成随机人，全模型只从 0.692 掉到 0.690。kNN 单独 0.617 主要来自
   与自身特征重叠的年龄/收入/资产/家庭阶段。这是本轮最重要的负结果之一。
-- 零对照有**特异性**：关系打乱后路径臂训练期翻负被置零（原始分数 0.566→0.547，接近仅度数
-  0.562）；归属打乱后公司臂置零、行业降到 0.511；kNN 随机邻居 0.494。全模型对零对照
-  不敏感（0.700→0.689/0.667/0.698），因为自身特征贡献最大。
-- 度数基线与随机差不了多少（0.562 vs 0.511），"多几条边"本身不是主要来源。
+- 零对照有**特异性**：关系打乱后路径臂 7/10 个 seed 训练期翻负被置零（原始分数 0.572→0.544，
+  接近仅度数 0.560）；归属打乱后公司降到 0.502、行业降到 0.508；kNN 随机邻居 0.499。全模型
+  对零对照不敏感（0.692→0.680/0.660/0.690），因为自身特征贡献最大。
+- 度数基线与随机差不了多少（0.560 vs 0.506），"多几条边"本身不是主要来源。
 
-子群（`results/subgroups.csv`）：
+子群（`results/subgroups.csv`，10 seed 平均）：
 
-- **无任何亲属关系边**（2,435 人 / 59 正例）：行业 0.588 [0.516, 0.666]、kNN 0.620、
-  全模型 0.683；公司 0.537 [0.465, 0.612] 方向对但区间跨 0.5（**测不出，不能断言无效**）；
-  家庭路径 0.490（这批人只有同住地址弱关系）。
-- **父母给孩子买**（3,761 个家庭 / 227 正例）：自身 0.713、kNN 0.622 [0.589, 0.654]、
-  公司 0.516、行业 0.498、路径 0.495、全模型 0.665。kNN 达到 0.60 验收线；全模型低于自身，
+- **无任何亲属关系边**（2,357 人 / 59 正例）：行业 0.611 [0.537, 0.683]、kNN 0.602、
+  全模型 0.661；公司 0.562 [0.486, 0.636] 方向对但区间跨 0.5（**测不出，不能断言无效**）；
+  家庭路径 0.502（这批人只有同住地址弱关系）。
+- **父母给孩子买**（3,743 个家庭 / 221 正例）：自身 0.700、kNN 0.621 [0.588, 0.654]、
+  公司 0.507、行业 0.498、路径 0.509、全模型 0.656。kNN 达到 0.60 验收线；全模型低于自身，
   因为组合权重是从个体任务迁移的。
 
 完整报告（含参数理由、验收线核对、逐项产物）见 [`report.md`](report.md)。
@@ -152,9 +170,11 @@ python experiments/potential_customer/workbench.py --port 7861
 ## 已知限制
 
 - 合成数据，机制强度是设定值（见上表）；真实数据里需要重新估计，结论只给方向。
-  行业通道 0.594 是"按当前设定只能到这个水平"，不是行业效应的上界。
+  行业通道 0.591 是"按当前设定只能到这个水平"，不是行业效应的上界。
+  `results/effect_grid.md` 的临界效应量是"生成器要多强的行业效应才追平自身特征"，
+  同样不是真实世界的估计。
 - **单机构视角**：四张表同源，跨机构联邦挖掘未实现。
-- 3 个 seed；全样本每 seed 约 600 个正例（AUROC 标准误约 0.011），子群只有 59–227 个正例。
+- 10 个 seed；全样本每 seed 约 577–702 个正例（AUROC 标准误约 0.011），子群只有 59–221 个正例。
   未能检出的效应不能断言不存在。
 - 单目标产品（`INS_CI`）、单切点（2023-12）、12 个月评估窗；跨产品/跨地区的稳定性未验证。
 - 家庭任务的家庭划分依赖 `joint_account` / `co_borrower` / 共同监护关系；没有这些单据的
@@ -167,11 +187,15 @@ python experiments/potential_customer/workbench.py --port 7861
 ```
 synthetic.py      生成银行四表（实现：fkgb.synth.bank）
 engine.py         四通道引擎入口（实现：fkgb.mining.bank）
-run_eval.py       3 seed × 时间切分 + 三套零对照 + 通道体检 + 两张子群表
+run_eval.py       N seed × 时间切分 + 三套零对照 + 通道体检 + 两张子群表
+paired_stats.py   逐 seed AUROC 的配对差值区间（t 区间 + 配对 bootstrap，不重跑实验）
+effect_grid.py    临界效应量网格：扫 industry_effect_sd，插值出"行业 AUROC = 自身 AUROC"交点
 diagnose_ins_med.py  INS_MED 群体通道诊断（12 个月训练窗，与 evaluate() 同口径，可重跑）
 workbench.py      工作台入口（实现：fkgb.workbench.app）
 report.md         详细报告
-results/          results.json / per_seed_metrics.csv / channel_health.csv / subgroups.csv / tables.md
+results/          results.json / per_seed_metrics.csv / channel_health.csv / subgroups.csv /
+                  tables.md / paired_diffs.* / effect_grid.*（含 _seed23 稳定性检查）/
+                  seed_1_3/（旧 3 seed 口径）
 data/demo/bank30k 30,000 人演示四表（生成物，不入库）
 data/demo/bank4k  4,000 人 smoke test 四表（生成物，不入库）
 ```
