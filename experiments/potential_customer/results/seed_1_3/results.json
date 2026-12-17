@@ -1,0 +1,4730 @@
+{
+  "experiment": "potential_customer",
+  "question": "四条通道（自身 / 家庭路径 / 同群采纳·公司 / 同群采纳·行业 / 相似人群）各自能带来多少增量？无亲属关系子群与父母给孩子买任务是否可挖？",
+  "config": {
+    "seeds": [
+      1,
+      2,
+      3
+    ],
+    "n": 30000,
+    "target_product": "INS_CI",
+    "max_hops": 2,
+    "prior_strength": 20.0,
+    "lookalike_k": 50,
+    "time_split": "训练快照 cutoff-12 个月，训练标签为之后 12 个月新增；评估快照 cutoff，标签为之后 12 个月新增",
+    "hop_definition": "1 跳 = 跨过 1 张业务单据（ guardian / joint_account / co_borrower / policyholder_insured / shared_address），不是社交距离",
+    "null_controls": {
+      "relations_shuffled": "同一 rel_type 内随机重连 dst，保留度数/类型/时间",
+      "affiliations_shuffled": "同一 org_type 内随机置换 customer_id，保留组织规模",
+      "lookalike_random_neighbors": "邻居数仍为 K，随机选人（保度）"
+    }
+  },
+  "per_seed": [
+    {
+      "seed": 1,
+      "eval": {
+        "cutoff": "2023-12",
+        "train_cutoff": "2022-12",
+        "horizon_months": 12,
+        "target_product": "INS_CI",
+        "n_eval": 16793,
+        "n_pos": 577,
+        "n_covered_excluded": 359,
+        "base_rate": 0.03436,
+        "arms": {
+          "random": {
+            "n_eval": 16793,
+            "n_pos": 577,
+            "base_rate": 0.03436,
+            "precision_1": 0.053571,
+            "lift_1": 1.5591,
+            "hits_1": 9,
+            "k_1": 168,
+            "precision_5": 0.027381,
+            "lift_5": 0.7969,
+            "hits_5": 23,
+            "k_5": 840,
+            "precision_10": 0.030375,
+            "lift_10": 0.884,
+            "hits_10": 51,
+            "k_10": 1679,
+            "auroc": 0.516298,
+            "ap": 0.035762,
+            "active": true,
+            "note": ""
+          },
+          "degree_only": {
+            "n_eval": 16793,
+            "n_pos": 577,
+            "base_rate": 0.03436,
+            "precision_1": 0.02381,
+            "lift_1": 0.693,
+            "hits_1": 4,
+            "k_1": 168,
+            "precision_5": 0.039286,
+            "lift_5": 1.1434,
+            "hits_5": 33,
+            "k_5": 840,
+            "precision_10": 0.039905,
+            "lift_10": 1.1614,
+            "hits_10": 67,
+            "k_10": 1679,
+            "auroc": 0.550987,
+            "ap": 0.038452,
+            "active": true,
+            "note": ""
+          },
+          "self_only": {
+            "n_eval": 16793,
+            "n_pos": 577,
+            "base_rate": 0.03436,
+            "precision_1": 0.14881,
+            "lift_1": 4.331,
+            "hits_1": 25,
+            "k_1": 168,
+            "precision_5": 0.103571,
+            "lift_5": 3.0143,
+            "hits_5": 87,
+            "k_5": 840,
+            "precision_10": 0.094104,
+            "lift_10": 2.7388,
+            "hits_10": 158,
+            "k_10": 1679,
+            "auroc": 0.644606,
+            "ap": 0.071076,
+            "active": true,
+            "note": ""
+          },
+          "path_only": {
+            "n_eval": 16793,
+            "n_pos": 577,
+            "base_rate": 0.03436,
+            "precision_1": 0.047619,
+            "lift_1": 1.3859,
+            "hits_1": 8,
+            "k_1": 168,
+            "precision_5": 0.05119,
+            "lift_5": 1.4898,
+            "hits_5": 43,
+            "k_5": 840,
+            "precision_10": 0.05003,
+            "lift_10": 1.4561,
+            "hits_10": 84,
+            "k_10": 1679,
+            "auroc": 0.569145,
+            "ap": 0.043169,
+            "active": true,
+            "note": ""
+          },
+          "peer_company_only": {
+            "n_eval": 16793,
+            "n_pos": 577,
+            "base_rate": 0.03436,
+            "precision_1": 0.083333,
+            "lift_1": 2.4253,
+            "hits_1": 14,
+            "k_1": 168,
+            "precision_5": 0.075,
+            "lift_5": 2.1828,
+            "hits_5": 63,
+            "k_5": 840,
+            "precision_10": 0.060155,
+            "lift_10": 1.7507,
+            "hits_10": 101,
+            "k_10": 1679,
+            "auroc": 0.577474,
+            "ap": 0.050748,
+            "active": true,
+            "note": ""
+          },
+          "peer_industry_only": {
+            "n_eval": 16793,
+            "n_pos": 577,
+            "base_rate": 0.03436,
+            "precision_1": 0.130952,
+            "lift_1": 3.8112,
+            "hits_1": 22,
+            "k_1": 168,
+            "precision_5": 0.09881,
+            "lift_5": 2.8758,
+            "hits_5": 83,
+            "k_5": 840,
+            "precision_10": 0.072662,
+            "lift_10": 2.1148,
+            "hits_10": 122,
+            "k_10": 1679,
+            "auroc": 0.587181,
+            "ap": 0.055842,
+            "active": true,
+            "note": ""
+          },
+          "lookalike_only": {
+            "n_eval": 16793,
+            "n_pos": 577,
+            "base_rate": 0.03436,
+            "precision_1": 0.02381,
+            "lift_1": 0.693,
+            "hits_1": 4,
+            "k_1": 168,
+            "precision_5": 0.065476,
+            "lift_5": 1.9056,
+            "hits_5": 55,
+            "k_5": 840,
+            "precision_10": 0.067898,
+            "lift_10": 1.9761,
+            "hits_10": 114,
+            "k_10": 1679,
+            "auroc": 0.621979,
+            "ap": 0.051434,
+            "active": true,
+            "note": ""
+          },
+          "peer_only": {
+            "n_eval": 16793,
+            "n_pos": 577,
+            "base_rate": 0.03436,
+            "precision_1": 0.113095,
+            "lift_1": 3.2915,
+            "hits_1": 19,
+            "k_1": 168,
+            "precision_5": 0.10119,
+            "lift_5": 2.945,
+            "hits_5": 85,
+            "k_5": 840,
+            "precision_10": 0.073853,
+            "lift_10": 2.1494,
+            "hits_10": 124,
+            "k_10": 1679,
+            "auroc": 0.600009,
+            "ap": 0.059319,
+            "active": true,
+            "note": ""
+          },
+          "full": {
+            "n_eval": 16793,
+            "n_pos": 577,
+            "base_rate": 0.03436,
+            "precision_1": 0.142857,
+            "lift_1": 4.1577,
+            "hits_1": 24,
+            "k_1": 168,
+            "precision_5": 0.115476,
+            "lift_5": 3.3608,
+            "hits_5": 97,
+            "k_5": 840,
+            "precision_10": 0.09589,
+            "lift_10": 2.7908,
+            "hits_10": 161,
+            "k_10": 1679,
+            "auroc": 0.704198,
+            "ap": 0.082495,
+            "active": true,
+            "note": ""
+          },
+          "group_only": {
+            "n_eval": 16793,
+            "n_pos": 577,
+            "base_rate": 0.03436,
+            "precision_1": 0.113095,
+            "lift_1": 3.2915,
+            "hits_1": 19,
+            "k_1": 168,
+            "precision_5": 0.10119,
+            "lift_5": 2.945,
+            "hits_5": 85,
+            "k_5": 840,
+            "precision_10": 0.073853,
+            "lift_10": 2.1494,
+            "hits_10": 124,
+            "k_10": 1679,
+            "auroc": 0.600009,
+            "ap": 0.059319,
+            "active": true,
+            "note": ""
+          },
+          "org_only": {
+            "n_eval": 16793,
+            "n_pos": 577,
+            "base_rate": 0.03436,
+            "precision_1": 0.113095,
+            "lift_1": 3.2915,
+            "hits_1": 19,
+            "k_1": 168,
+            "precision_5": 0.10119,
+            "lift_5": 2.945,
+            "hits_5": 85,
+            "k_5": 840,
+            "precision_10": 0.073853,
+            "lift_10": 2.1494,
+            "hits_10": 124,
+            "k_10": 1679,
+            "auroc": 0.600009,
+            "ap": 0.059319,
+            "active": true,
+            "note": ""
+          },
+          "full_relations_shuffled": {
+            "n_eval": 16793,
+            "n_pos": 577,
+            "base_rate": 0.03436,
+            "precision_1": 0.14881,
+            "lift_1": 4.331,
+            "hits_1": 25,
+            "k_1": 168,
+            "precision_5": 0.115476,
+            "lift_5": 3.3608,
+            "hits_5": 97,
+            "k_5": 840,
+            "precision_10": 0.100655,
+            "lift_10": 2.9295,
+            "hits_10": 169,
+            "k_10": 1679,
+            "auroc": 0.691001,
+            "ap": 0.081033,
+            "active": true,
+            "note": ""
+          },
+          "path_only_relations_shuffled": {
+            "n_eval": 16793,
+            "n_pos": 577,
+            "base_rate": 0.03436,
+            "auroc": null,
+            "ap": null,
+            "active": false,
+            "note": "该通道本轮不参与（训练期信号为负，已置零）",
+            "precision_1": null,
+            "lift_1": null,
+            "hits_1": null,
+            "k_1": 168,
+            "precision_5": null,
+            "lift_5": null,
+            "hits_5": null,
+            "k_5": 840,
+            "precision_10": null,
+            "lift_10": null,
+            "hits_10": null,
+            "k_10": 1679
+          },
+          "peer_company_only_relations_shuffled": {
+            "n_eval": 16793,
+            "n_pos": 577,
+            "base_rate": 0.03436,
+            "precision_1": 0.083333,
+            "lift_1": 2.4253,
+            "hits_1": 14,
+            "k_1": 168,
+            "precision_5": 0.075,
+            "lift_5": 2.1828,
+            "hits_5": 63,
+            "k_5": 840,
+            "precision_10": 0.060155,
+            "lift_10": 1.7507,
+            "hits_10": 101,
+            "k_10": 1679,
+            "auroc": 0.577474,
+            "ap": 0.050748,
+            "active": true,
+            "note": ""
+          },
+          "peer_industry_only_relations_shuffled": {
+            "n_eval": 16793,
+            "n_pos": 577,
+            "base_rate": 0.03436,
+            "precision_1": 0.130952,
+            "lift_1": 3.8112,
+            "hits_1": 22,
+            "k_1": 168,
+            "precision_5": 0.09881,
+            "lift_5": 2.8758,
+            "hits_5": 83,
+            "k_5": 840,
+            "precision_10": 0.072662,
+            "lift_10": 2.1148,
+            "hits_10": 122,
+            "k_10": 1679,
+            "auroc": 0.587181,
+            "ap": 0.055842,
+            "active": true,
+            "note": ""
+          },
+          "peer_only_relations_shuffled": {
+            "n_eval": 16793,
+            "n_pos": 577,
+            "base_rate": 0.03436,
+            "precision_1": 0.113095,
+            "lift_1": 3.2915,
+            "hits_1": 19,
+            "k_1": 168,
+            "precision_5": 0.10119,
+            "lift_5": 2.945,
+            "hits_5": 85,
+            "k_5": 840,
+            "precision_10": 0.073258,
+            "lift_10": 2.1321,
+            "hits_10": 123,
+            "k_10": 1679,
+            "auroc": 0.599992,
+            "ap": 0.059276,
+            "active": true,
+            "note": ""
+          },
+          "group_only_relations_shuffled": {
+            "n_eval": 16793,
+            "n_pos": 577,
+            "base_rate": 0.03436,
+            "precision_1": 0.113095,
+            "lift_1": 3.2915,
+            "hits_1": 19,
+            "k_1": 168,
+            "precision_5": 0.10119,
+            "lift_5": 2.945,
+            "hits_5": 85,
+            "k_5": 840,
+            "precision_10": 0.073258,
+            "lift_10": 2.1321,
+            "hits_10": 123,
+            "k_10": 1679,
+            "auroc": 0.599992,
+            "ap": 0.059276,
+            "active": true,
+            "note": ""
+          },
+          "org_only_relations_shuffled": {
+            "n_eval": 16793,
+            "n_pos": 577,
+            "base_rate": 0.03436,
+            "precision_1": 0.113095,
+            "lift_1": 3.2915,
+            "hits_1": 19,
+            "k_1": 168,
+            "precision_5": 0.10119,
+            "lift_5": 2.945,
+            "hits_5": 85,
+            "k_5": 840,
+            "precision_10": 0.073258,
+            "lift_10": 2.1321,
+            "hits_10": 123,
+            "k_10": 1679,
+            "auroc": 0.599992,
+            "ap": 0.059276,
+            "active": true,
+            "note": ""
+          },
+          "lookalike_only_relations_shuffled": {
+            "n_eval": 16793,
+            "n_pos": 577,
+            "base_rate": 0.03436,
+            "precision_1": 0.02381,
+            "lift_1": 0.693,
+            "hits_1": 4,
+            "k_1": 168,
+            "precision_5": 0.065476,
+            "lift_5": 1.9056,
+            "hits_5": 55,
+            "k_5": 840,
+            "precision_10": 0.067898,
+            "lift_10": 1.9761,
+            "hits_10": 114,
+            "k_10": 1679,
+            "auroc": 0.621979,
+            "ap": 0.051434,
+            "active": true,
+            "note": ""
+          },
+          "full_affiliations_shuffled": {
+            "n_eval": 16793,
+            "n_pos": 577,
+            "base_rate": 0.03436,
+            "precision_1": 0.107143,
+            "lift_1": 3.1183,
+            "hits_1": 18,
+            "k_1": 168,
+            "precision_5": 0.103571,
+            "lift_5": 3.0143,
+            "hits_5": 87,
+            "k_5": 840,
+            "precision_10": 0.09053,
+            "lift_10": 2.6348,
+            "hits_10": 152,
+            "k_10": 1679,
+            "auroc": 0.661815,
+            "ap": 0.068763,
+            "active": true,
+            "note": ""
+          },
+          "path_only_affiliations_shuffled": {
+            "n_eval": 16793,
+            "n_pos": 577,
+            "base_rate": 0.03436,
+            "precision_1": 0.047619,
+            "lift_1": 1.3859,
+            "hits_1": 8,
+            "k_1": 168,
+            "precision_5": 0.05119,
+            "lift_5": 1.4898,
+            "hits_5": 43,
+            "k_5": 840,
+            "precision_10": 0.05003,
+            "lift_10": 1.4561,
+            "hits_10": 84,
+            "k_10": 1679,
+            "auroc": 0.569145,
+            "ap": 0.043169,
+            "active": true,
+            "note": ""
+          },
+          "peer_company_only_affiliations_shuffled": {
+            "n_eval": 16793,
+            "n_pos": 577,
+            "base_rate": 0.03436,
+            "auroc": null,
+            "ap": null,
+            "active": false,
+            "note": "该通道本轮不参与（训练期信号为负，已置零）",
+            "precision_1": null,
+            "lift_1": null,
+            "hits_1": null,
+            "k_1": 168,
+            "precision_5": null,
+            "lift_5": null,
+            "hits_5": null,
+            "k_5": 840,
+            "precision_10": null,
+            "lift_10": null,
+            "hits_10": null,
+            "k_10": 1679
+          },
+          "peer_industry_only_affiliations_shuffled": {
+            "n_eval": 16793,
+            "n_pos": 577,
+            "base_rate": 0.03436,
+            "auroc": null,
+            "ap": null,
+            "active": false,
+            "note": "该通道本轮不参与（训练期信号为负，已置零）",
+            "precision_1": null,
+            "lift_1": null,
+            "hits_1": null,
+            "k_1": 168,
+            "precision_5": null,
+            "lift_5": null,
+            "hits_5": null,
+            "k_5": 840,
+            "precision_10": null,
+            "lift_10": null,
+            "hits_10": null,
+            "k_10": 1679
+          },
+          "peer_only_affiliations_shuffled": {
+            "n_eval": 16793,
+            "n_pos": 577,
+            "base_rate": 0.03436,
+            "auroc": null,
+            "ap": null,
+            "active": false,
+            "note": "该通道本轮不参与（训练期信号为负，已置零）",
+            "precision_1": null,
+            "lift_1": null,
+            "hits_1": null,
+            "k_1": 168,
+            "precision_5": null,
+            "lift_5": null,
+            "hits_5": null,
+            "k_5": 840,
+            "precision_10": null,
+            "lift_10": null,
+            "hits_10": null,
+            "k_10": 1679
+          },
+          "group_only_affiliations_shuffled": {
+            "n_eval": 16793,
+            "n_pos": 577,
+            "base_rate": 0.03436,
+            "auroc": null,
+            "ap": null,
+            "active": false,
+            "note": "该通道本轮不参与（训练期信号为负，已置零）",
+            "precision_1": null,
+            "lift_1": null,
+            "hits_1": null,
+            "k_1": 168,
+            "precision_5": null,
+            "lift_5": null,
+            "hits_5": null,
+            "k_5": 840,
+            "precision_10": null,
+            "lift_10": null,
+            "hits_10": null,
+            "k_10": 1679
+          },
+          "org_only_affiliations_shuffled": {
+            "n_eval": 16793,
+            "n_pos": 577,
+            "base_rate": 0.03436,
+            "auroc": null,
+            "ap": null,
+            "active": false,
+            "note": "该通道本轮不参与（训练期信号为负，已置零）",
+            "precision_1": null,
+            "lift_1": null,
+            "hits_1": null,
+            "k_1": 168,
+            "precision_5": null,
+            "lift_5": null,
+            "hits_5": null,
+            "k_5": 840,
+            "precision_10": null,
+            "lift_10": null,
+            "hits_10": null,
+            "k_10": 1679
+          },
+          "lookalike_only_affiliations_shuffled": {
+            "n_eval": 16793,
+            "n_pos": 577,
+            "base_rate": 0.03436,
+            "precision_1": 0.035714,
+            "lift_1": 1.0394,
+            "hits_1": 6,
+            "k_1": 168,
+            "precision_5": 0.061905,
+            "lift_5": 1.8017,
+            "hits_5": 52,
+            "k_5": 840,
+            "precision_10": 0.068493,
+            "lift_10": 1.9934,
+            "hits_10": 115,
+            "k_10": 1679,
+            "auroc": 0.608879,
+            "ap": 0.049965,
+            "active": true,
+            "note": ""
+          },
+          "lookalike_only_random_neighbors": {
+            "n_eval": 16793,
+            "n_pos": 577,
+            "base_rate": 0.03436,
+            "precision_1": 0.029762,
+            "lift_1": 0.8662,
+            "hits_1": 5,
+            "k_1": 168,
+            "precision_5": 0.042857,
+            "lift_5": 1.2473,
+            "hits_5": 36,
+            "k_5": 840,
+            "precision_10": 0.033949,
+            "lift_10": 0.988,
+            "hits_10": 57,
+            "k_10": 1679,
+            "auroc": 0.497958,
+            "ap": 0.035105,
+            "active": true,
+            "note": ""
+          },
+          "full_lookalike_random_neighbors": {
+            "n_eval": 16793,
+            "n_pos": 577,
+            "base_rate": 0.03436,
+            "precision_1": 0.136905,
+            "lift_1": 3.9845,
+            "hits_1": 23,
+            "k_1": 168,
+            "precision_5": 0.111905,
+            "lift_5": 3.2569,
+            "hits_5": 94,
+            "k_5": 840,
+            "precision_10": 0.098868,
+            "lift_10": 2.8775,
+            "hits_10": 166,
+            "k_10": 1679,
+            "auroc": 0.701599,
+            "ap": 0.082753,
+            "active": true,
+            "note": ""
+          }
+        },
+        "channel_health": [
+          {
+            "channel": "self",
+            "label": "自身特征",
+            "auc": 0.644606,
+            "ci_low": 0.618519,
+            "ci_high": 0.669526,
+            "crosses_random": false,
+            "status": "positive",
+            "note": "",
+            "n": 16793,
+            "n_pos": 577,
+            "null_auc": {
+              "relations_shuffled": 0.644606,
+              "affiliations_shuffled": 0.644606
+            }
+          },
+          {
+            "channel": "path",
+            "label": "家庭路径",
+            "auc": 0.569145,
+            "ci_low": 0.546433,
+            "ci_high": 0.595067,
+            "crosses_random": false,
+            "status": "positive",
+            "note": "",
+            "n": 16793,
+            "n_pos": 577,
+            "null_auc": {
+              "relations_shuffled": 0.53713,
+              "affiliations_shuffled": 0.569145
+            }
+          },
+          {
+            "channel": "peer_company",
+            "label": "同群采纳-公司",
+            "auc": 0.577474,
+            "ci_low": 0.553087,
+            "ci_high": 0.601448,
+            "crosses_random": false,
+            "status": "positive",
+            "note": "",
+            "n": 16793,
+            "n_pos": 577,
+            "null_auc": {
+              "relations_shuffled": 0.577474,
+              "affiliations_shuffled": 0.494308
+            }
+          },
+          {
+            "channel": "peer_industry",
+            "label": "同群采纳-行业",
+            "auc": 0.587181,
+            "ci_low": 0.562093,
+            "ci_high": 0.610341,
+            "crosses_random": false,
+            "status": "positive",
+            "note": "",
+            "n": 16793,
+            "n_pos": 577,
+            "null_auc": {
+              "relations_shuffled": 0.587181,
+              "affiliations_shuffled": 0.514049
+            }
+          },
+          {
+            "channel": "lookalike",
+            "label": "相似人群(kNN)",
+            "auc": 0.621979,
+            "ci_low": 0.595042,
+            "ci_high": 0.645322,
+            "crosses_random": false,
+            "status": "positive",
+            "note": "",
+            "n": 16793,
+            "n_pos": 577,
+            "null_auc": {
+              "relations_shuffled": 0.621979,
+              "affiliations_shuffled": 0.608879,
+              "lookalike_random_neighbors": 0.497958
+            }
+          }
+        ],
+        "channels": {
+          "weights": {
+            "self": 1.1739751726654832,
+            "path": 0.1684321526135628,
+            "peer_company": 0.1249157819178744,
+            "peer_industry": 0.3054843922390065,
+            "lookalike": 0.09819703546821192,
+            "group": 0.43040017415688087
+          },
+          "weights_raw": {
+            "self": 1.1739751726654832,
+            "path": 0.1684321526135628,
+            "peer_company": 0.1249157819178744,
+            "peer_industry": 0.3054843922390065,
+            "lookalike": 0.09819703546821192,
+            "group": 0.43040017415688087
+          },
+          "status": {
+            "self": {
+              "weight": 1.1739751726654832,
+              "raw_weight": 1.1739751726654832,
+              "active": true,
+              "note": ""
+            },
+            "path": {
+              "weight": 0.1684321526135628,
+              "raw_weight": 0.1684321526135628,
+              "active": true,
+              "note": ""
+            },
+            "peer_company": {
+              "weight": 0.1249157819178744,
+              "raw_weight": 0.1249157819178744,
+              "active": true,
+              "note": ""
+            },
+            "peer_industry": {
+              "weight": 0.3054843922390065,
+              "raw_weight": 0.3054843922390065,
+              "active": true,
+              "note": ""
+            },
+            "lookalike": {
+              "weight": 0.09819703546821192,
+              "raw_weight": 0.09819703546821192,
+              "active": true,
+              "note": ""
+            },
+            "group": {
+              "weight": 0.43040017415688087,
+              "raw_weight": 0.43040017415688087,
+              "active": true,
+              "note": ""
+            }
+          },
+          "intercept": -3.844214,
+          "base_rate": 0.034009
+        },
+        "subgroups": {
+          "no_kinship": {
+            "n": 2459,
+            "n_pos": 46,
+            "base_rate": 0.0187,
+            "channels": {
+              "self": {
+                "label": "自身特征",
+                "auc": 0.562596,
+                "ci_low": 0.474025,
+                "ci_high": 0.650354,
+                "n_boot": 500
+              },
+              "path": {
+                "label": "家庭路径",
+                "auc": 0.446832,
+                "ci_low": 0.416989,
+                "ci_high": 0.486148,
+                "n_boot": 500
+              },
+              "peer_company": {
+                "label": "同群采纳-公司",
+                "auc": 0.567456,
+                "ci_low": 0.482051,
+                "ci_high": 0.660668,
+                "n_boot": 500
+              },
+              "peer_industry": {
+                "label": "同群采纳-行业",
+                "auc": 0.610723,
+                "ci_low": 0.527164,
+                "ci_high": 0.714395,
+                "n_boot": 500
+              },
+              "lookalike": {
+                "label": "相似人群(kNN)",
+                "auc": 0.578348,
+                "ci_low": 0.488682,
+                "ci_high": 0.660908,
+                "n_boot": 500
+              }
+            },
+            "full": {
+              "auc": 0.660958,
+              "ci_low": 0.58344,
+              "ci_high": 0.749588,
+              "n_boot": 500
+            }
+          },
+          "family_task": {
+            "n": 3703,
+            "n_pos": 199,
+            "base_rate": 0.0537,
+            "channels": {
+              "self": {
+                "label": "自身特征",
+                "auc": 0.723373,
+                "ci_low": 0.689338,
+                "ci_high": 0.756993,
+                "n_boot": 500
+              },
+              "path": {
+                "label": "家庭路径",
+                "auc": 0.467745,
+                "ci_low": 0.427271,
+                "ci_high": 0.50566,
+                "n_boot": 500
+              },
+              "peer_company": {
+                "label": "同群采纳-公司",
+                "auc": 0.542713,
+                "ci_low": 0.501795,
+                "ci_high": 0.58538,
+                "n_boot": 500
+              },
+              "peer_industry": {
+                "label": "同群采纳-行业",
+                "auc": 0.52486,
+                "ci_low": 0.482953,
+                "ci_high": 0.571761,
+                "n_boot": 500
+              },
+              "lookalike": {
+                "label": "相似人群(kNN)",
+                "auc": 0.620479,
+                "ci_low": 0.587846,
+                "ci_high": 0.651276,
+                "n_boot": 500
+              }
+            },
+            "full": {
+              "auc": 0.670074,
+              "ci_low": 0.632128,
+              "ci_high": 0.703046,
+              "n_boot": 500
+            },
+            "decision_makers": [
+              "C00012",
+              "C00017",
+              "C00018",
+              "C00020",
+              "C00021",
+              "C00031",
+              "C00037",
+              "C00038",
+              "C00044",
+              "C00047",
+              "C02676",
+              "C00057",
+              "C00061",
+              "C00071",
+              "C00073",
+              "C00089",
+              "C00095",
+              "C00096",
+              "C00105",
+              "C00762"
+            ],
+            "nulls": {
+              "relations_shuffled": {
+                "full": {
+                  "auc": 0.6726325692388886,
+                  "ci_low": null,
+                  "ci_high": null,
+                  "n_boot": 0
+                },
+                "channels": {
+                  "self": {
+                    "label": "自身特征",
+                    "auc": 0.7233728574378743,
+                    "ci_low": null,
+                    "ci_high": null,
+                    "n_boot": 0
+                  },
+                  "path": {
+                    "label": "家庭路径",
+                    "auc": 0.48348620958674654,
+                    "ci_low": null,
+                    "ci_high": null,
+                    "n_boot": 0
+                  },
+                  "peer_company": {
+                    "label": "同群采纳-公司",
+                    "auc": 0.5427128507835983,
+                    "ci_low": null,
+                    "ci_high": null,
+                    "n_boot": 0
+                  },
+                  "peer_industry": {
+                    "label": "同群采纳-行业",
+                    "auc": 0.5248596005139854,
+                    "ci_low": null,
+                    "ci_high": null,
+                    "n_boot": 0
+                  },
+                  "lookalike": {
+                    "label": "相似人群(kNN)",
+                    "auc": 0.620478964456988,
+                    "ci_low": null,
+                    "ci_high": null,
+                    "n_boot": 0
+                  }
+                }
+              },
+              "affiliations_shuffled": {
+                "full": {
+                  "auc": 0.66829151465088,
+                  "ci_low": null,
+                  "ci_high": null,
+                  "n_boot": 0
+                },
+                "channels": {
+                  "self": {
+                    "label": "自身特征",
+                    "auc": 0.7233728574378743,
+                    "ci_low": null,
+                    "ci_high": null,
+                    "n_boot": 0
+                  },
+                  "path": {
+                    "label": "家庭路径",
+                    "auc": 0.46774468805213293,
+                    "ci_low": null,
+                    "ci_high": null,
+                    "n_boot": 0
+                  },
+                  "peer_company": {
+                    "label": "同群采纳-公司",
+                    "auc": 0.48281074321378575,
+                    "ci_low": null,
+                    "ci_high": null,
+                    "n_boot": 0
+                  },
+                  "peer_industry": {
+                    "label": "同群采纳-行业",
+                    "auc": 0.5121519412129139,
+                    "ci_low": null,
+                    "ci_high": null,
+                    "n_boot": 0
+                  },
+                  "lookalike": {
+                    "label": "相似人群(kNN)",
+                    "auc": 0.6242571304008627,
+                    "ci_low": null,
+                    "ci_high": null,
+                    "n_boot": 0
+                  }
+                }
+              },
+              "lookalike_random_neighbors": {
+                "full": {
+                  "auc": 0.6637052270484844,
+                  "ci_low": null,
+                  "ci_high": null,
+                  "n_boot": 0
+                },
+                "channels": {
+                  "self": {
+                    "label": "自身特征",
+                    "auc": 0.7233728574378743,
+                    "ci_low": null,
+                    "ci_high": null,
+                    "n_boot": 0
+                  },
+                  "path": {
+                    "label": "家庭路径",
+                    "auc": 0.46774468805213293,
+                    "ci_low": null,
+                    "ci_high": null,
+                    "n_boot": 0
+                  },
+                  "peer_company": {
+                    "label": "同群采纳-公司",
+                    "auc": 0.5427128507835983,
+                    "ci_low": null,
+                    "ci_high": null,
+                    "n_boot": 0
+                  },
+                  "peer_industry": {
+                    "label": "同群采纳-行业",
+                    "auc": 0.5248596005139854,
+                    "ci_low": null,
+                    "ci_high": null,
+                    "n_boot": 0
+                  },
+                  "lookalike": {
+                    "label": "相似人群(kNN)",
+                    "auc": 0.5127263027466098,
+                    "ci_low": null,
+                    "ci_high": null,
+                    "n_boot": 0
+                  }
+                }
+              }
+            }
+          }
+        },
+        "family_stage_source": "customer_table",
+        "timing": {
+          "load_train": 4.1,
+          "fit_train": 10.88,
+          "load_eval": 4.51,
+          "apply_eval": 9.36,
+          "null_controls": 55.7,
+          "lookalike_random": 0.08,
+          "channel_health": 18.09,
+          "subgroup_no_kinship": 4.33,
+          "subgroup_family": 6.65
+        },
+        "diagnostics": {
+          "target_product": "INS_CI",
+          "as_of": "2023-12",
+          "n_customers": 30000,
+          "n_eligible": 24470,
+          "n_minors": 5530,
+          "base_holder_rate": 0.2991,
+          "n_target_holders": 7318,
+          "n_covered_insured": 743,
+          "n_candidates": 16793,
+          "coverage": {
+            "relations": 0.9057,
+            "affiliations": 0.7982,
+            "holdings": 0.8439,
+            "eligible_with_relation": 0.9199
+          },
+          "join_issues": {
+            "relations": 0,
+            "affiliations": 0,
+            "holdings": 0
+          },
+          "relation_types": {
+            "guardian": {
+              "edges": 10386,
+              "customers": 16511,
+              "share": 0.2542
+            },
+            "joint_account": {
+              "edges": 6181,
+              "customers": 12362,
+              "share": 0.1513
+            },
+            "co_borrower": {
+              "edges": 2868,
+              "customers": 5276,
+              "share": 0.0702
+            },
+            "policyholder_insured": {
+              "edges": 13352,
+              "customers": 17273,
+              "share": 0.3268
+            },
+            "shared_address": {
+              "edges": 8064,
+              "customers": 14529,
+              "share": 0.1974
+            }
+          },
+          "company_size": {
+            "n_groups": 429,
+            "median": 38,
+            "p90": 85,
+            "max": 234,
+            "n_le_5": 3,
+            "n_ge_30": 268,
+            "employees_in_ge_30": 16526
+          },
+          "industry_size": {
+            "n_groups": 24,
+            "median": 903,
+            "p90": 1130,
+            "max": 2355,
+            "n_le_5": 0,
+            "n_ge_30": 24,
+            "employees_in_ge_30": 23945
+          },
+          "profile_bucket_size": {
+            "n_groups": 212,
+            "median": 83,
+            "p90": 274,
+            "max": 579,
+            "n_le_5": 14,
+            "n_ge_30": 156,
+            "employees_in_ge_30": 23868
+          },
+          "affiliation": {
+            "n_rows": 53516,
+            "company_rows": 19479,
+            "industry_rows": 23945,
+            "multi_company_customers": 0,
+            "n_companies": 429,
+            "n_industries": 24
+          },
+          "products": [
+            {
+              "product_id": "INS_ANN",
+              "role": "insured",
+              "rows": 3752
+            },
+            {
+              "product_id": "INS_ANN",
+              "role": "policyholder",
+              "rows": 6330
+            },
+            {
+              "product_id": "INS_CI",
+              "role": "insured",
+              "rows": 2365
+            },
+            {
+              "product_id": "INS_CI",
+              "role": "policyholder",
+              "rows": 8264
+            },
+            {
+              "product_id": "INS_MED",
+              "role": "insured",
+              "rows": 10042
+            },
+            {
+              "product_id": "INS_MED",
+              "role": "policyholder",
+              "rows": 16457
+            },
+            {
+              "product_id": "WM_FUND",
+              "role": "holder",
+              "rows": 5319
+            },
+            {
+              "product_id": "WM_SAFE",
+              "role": "holder",
+              "rows": 8394
+            }
+          ],
+          "config": {
+            "max_hops": 2,
+            "hop_decay": 0.5,
+            "prior_strength": 20.0,
+            "role_weights": {
+              "joint_account": 1.0,
+              "guardian": 0.9,
+              "policyholder_insured": 0.75,
+              "co_borrower": 0.55,
+              "shared_address": 0.2
+            },
+            "hop_definition": "1 跳 = 跨过 1 张业务单据（监护人/联名账户/共同借款/保单/同住地址）"
+          },
+          "channels": {
+            "weights": {
+              "self": 1.1739751726654832,
+              "path": 0.1684321526135628,
+              "peer_company": 0.1249157819178744,
+              "peer_industry": 0.3054843922390065,
+              "lookalike": 0.09819703546821192,
+              "group": 0.43040017415688087
+            },
+            "weights_raw": {
+              "self": 1.1739751726654832,
+              "path": 0.1684321526135628,
+              "peer_company": 0.1249157819178744,
+              "peer_industry": 0.3054843922390065,
+              "lookalike": 0.09819703546821192,
+              "group": 0.43040017415688087
+            },
+            "status": {
+              "self": {
+                "weight": 1.1739751726654832,
+                "raw_weight": 1.1739751726654832,
+                "active": true,
+                "note": ""
+              },
+              "path": {
+                "weight": 0.1684321526135628,
+                "raw_weight": 0.1684321526135628,
+                "active": true,
+                "note": ""
+              },
+              "peer_company": {
+                "weight": 0.1249157819178744,
+                "raw_weight": 0.1249157819178744,
+                "active": true,
+                "note": ""
+              },
+              "peer_industry": {
+                "weight": 0.3054843922390065,
+                "raw_weight": 0.3054843922390065,
+                "active": true,
+                "note": ""
+              },
+              "lookalike": {
+                "weight": 0.09819703546821192,
+                "raw_weight": 0.09819703546821192,
+                "active": true,
+                "note": ""
+              },
+              "group": {
+                "weight": 0.43040017415688087,
+                "raw_weight": 0.43040017415688087,
+                "active": true,
+                "note": ""
+              }
+            },
+            "intercept": -3.844214,
+            "base_rate": 0.034009,
+            "path_nonzero_rate": 0.5797
+          }
+        },
+        "null_controls": {
+          "relations_shuffled": "同一 rel_type 内随机重连 dst，保度数/类型/时间",
+          "affiliations_shuffled": "同一 org_type 内随机置换 customer_id，保组织规模",
+          "lookalike_random_neighbors": "邻居数仍为 K，随机选人（保度）"
+        }
+      }
+    },
+    {
+      "seed": 2,
+      "eval": {
+        "cutoff": "2023-12",
+        "train_cutoff": "2022-12",
+        "horizon_months": 12,
+        "target_product": "INS_CI",
+        "n_eval": 16892,
+        "n_pos": 679,
+        "n_covered_excluded": 348,
+        "base_rate": 0.040197,
+        "arms": {
+          "random": {
+            "n_eval": 16892,
+            "n_pos": 679,
+            "base_rate": 0.040197,
+            "precision_1": 0.071006,
+            "lift_1": 1.7665,
+            "hits_1": 12,
+            "k_1": 169,
+            "precision_5": 0.053254,
+            "lift_5": 1.3249,
+            "hits_5": 45,
+            "k_5": 845,
+            "precision_10": 0.044997,
+            "lift_10": 1.1194,
+            "hits_10": 76,
+            "k_10": 1689,
+            "auroc": 0.520354,
+            "ap": 0.04405,
+            "active": true,
+            "note": ""
+          },
+          "degree_only": {
+            "n_eval": 16892,
+            "n_pos": 679,
+            "base_rate": 0.040197,
+            "precision_1": 0.08284,
+            "lift_1": 2.0609,
+            "hits_1": 14,
+            "k_1": 169,
+            "precision_5": 0.059172,
+            "lift_5": 1.4721,
+            "hits_5": 50,
+            "k_5": 845,
+            "precision_10": 0.059799,
+            "lift_10": 1.4877,
+            "hits_10": 101,
+            "k_10": 1689,
+            "auroc": 0.585643,
+            "ap": 0.053611,
+            "active": true,
+            "note": ""
+          },
+          "self_only": {
+            "n_eval": 16892,
+            "n_pos": 679,
+            "base_rate": 0.040197,
+            "precision_1": 0.201183,
+            "lift_1": 5.005,
+            "hits_1": 34,
+            "k_1": 169,
+            "precision_5": 0.136095,
+            "lift_5": 3.3857,
+            "hits_5": 115,
+            "k_5": 845,
+            "precision_10": 0.115453,
+            "lift_10": 2.8722,
+            "hits_10": 195,
+            "k_10": 1689,
+            "auroc": 0.649033,
+            "ap": 0.095244,
+            "active": true,
+            "note": ""
+          },
+          "path_only": {
+            "n_eval": 16892,
+            "n_pos": 679,
+            "base_rate": 0.040197,
+            "precision_1": 0.08284,
+            "lift_1": 2.0609,
+            "hits_1": 14,
+            "k_1": 169,
+            "precision_5": 0.071006,
+            "lift_5": 1.7665,
+            "hits_5": 60,
+            "k_5": 845,
+            "precision_10": 0.065127,
+            "lift_10": 1.6202,
+            "hits_10": 110,
+            "k_10": 1689,
+            "auroc": 0.579828,
+            "ap": 0.055905,
+            "active": true,
+            "note": ""
+          },
+          "peer_company_only": {
+            "n_eval": 16892,
+            "n_pos": 679,
+            "base_rate": 0.040197,
+            "precision_1": 0.04142,
+            "lift_1": 1.0304,
+            "hits_1": 7,
+            "k_1": 169,
+            "precision_5": 0.074556,
+            "lift_5": 1.8548,
+            "hits_5": 63,
+            "k_5": 845,
+            "precision_10": 0.06868,
+            "lift_10": 1.7086,
+            "hits_10": 116,
+            "k_10": 1689,
+            "auroc": 0.572272,
+            "ap": 0.053149,
+            "active": true,
+            "note": ""
+          },
+          "peer_industry_only": {
+            "n_eval": 16892,
+            "n_pos": 679,
+            "base_rate": 0.040197,
+            "precision_1": 0.059172,
+            "lift_1": 1.4721,
+            "hits_1": 10,
+            "k_1": 169,
+            "precision_5": 0.066272,
+            "lift_5": 1.6487,
+            "hits_5": 56,
+            "k_5": 845,
+            "precision_10": 0.063943,
+            "lift_10": 1.5908,
+            "hits_10": 108,
+            "k_10": 1689,
+            "auroc": 0.614092,
+            "ap": 0.057042,
+            "active": true,
+            "note": ""
+          },
+          "lookalike_only": {
+            "n_eval": 16892,
+            "n_pos": 679,
+            "base_rate": 0.040197,
+            "precision_1": 0.023669,
+            "lift_1": 0.5888,
+            "hits_1": 4,
+            "k_1": 169,
+            "precision_5": 0.089941,
+            "lift_5": 2.2375,
+            "hits_5": 76,
+            "k_5": 845,
+            "precision_10": 0.09177,
+            "lift_10": 2.283,
+            "hits_10": 155,
+            "k_10": 1689,
+            "auroc": 0.629524,
+            "ap": 0.064387,
+            "active": true,
+            "note": ""
+          },
+          "peer_only": {
+            "n_eval": 16892,
+            "n_pos": 679,
+            "base_rate": 0.040197,
+            "precision_1": 0.076923,
+            "lift_1": 1.9137,
+            "hits_1": 13,
+            "k_1": 169,
+            "precision_5": 0.069822,
+            "lift_5": 1.737,
+            "hits_5": 59,
+            "k_5": 845,
+            "precision_10": 0.07164,
+            "lift_10": 1.7822,
+            "hits_10": 121,
+            "k_10": 1689,
+            "auroc": 0.62222,
+            "ap": 0.061258,
+            "active": true,
+            "note": ""
+          },
+          "full": {
+            "n_eval": 16892,
+            "n_pos": 679,
+            "base_rate": 0.040197,
+            "precision_1": 0.183432,
+            "lift_1": 4.5634,
+            "hits_1": 31,
+            "k_1": 169,
+            "precision_5": 0.152663,
+            "lift_5": 3.7979,
+            "hits_5": 129,
+            "k_5": 845,
+            "precision_10": 0.109532,
+            "lift_10": 2.7249,
+            "hits_10": 185,
+            "k_10": 1689,
+            "auroc": 0.705279,
+            "ap": 0.106521,
+            "active": true,
+            "note": ""
+          },
+          "group_only": {
+            "n_eval": 16892,
+            "n_pos": 679,
+            "base_rate": 0.040197,
+            "precision_1": 0.076923,
+            "lift_1": 1.9137,
+            "hits_1": 13,
+            "k_1": 169,
+            "precision_5": 0.069822,
+            "lift_5": 1.737,
+            "hits_5": 59,
+            "k_5": 845,
+            "precision_10": 0.07164,
+            "lift_10": 1.7822,
+            "hits_10": 121,
+            "k_10": 1689,
+            "auroc": 0.62222,
+            "ap": 0.061258,
+            "active": true,
+            "note": ""
+          },
+          "org_only": {
+            "n_eval": 16892,
+            "n_pos": 679,
+            "base_rate": 0.040197,
+            "precision_1": 0.076923,
+            "lift_1": 1.9137,
+            "hits_1": 13,
+            "k_1": 169,
+            "precision_5": 0.069822,
+            "lift_5": 1.737,
+            "hits_5": 59,
+            "k_5": 845,
+            "precision_10": 0.07164,
+            "lift_10": 1.7822,
+            "hits_10": 121,
+            "k_10": 1689,
+            "auroc": 0.62222,
+            "ap": 0.061258,
+            "active": true,
+            "note": ""
+          },
+          "full_relations_shuffled": {
+            "n_eval": 16892,
+            "n_pos": 679,
+            "base_rate": 0.040197,
+            "precision_1": 0.207101,
+            "lift_1": 5.1522,
+            "hits_1": 35,
+            "k_1": 169,
+            "precision_5": 0.145562,
+            "lift_5": 3.6213,
+            "hits_5": 123,
+            "k_5": 845,
+            "precision_10": 0.108348,
+            "lift_10": 2.6955,
+            "hits_10": 183,
+            "k_10": 1689,
+            "auroc": 0.692383,
+            "ap": 0.102273,
+            "active": true,
+            "note": ""
+          },
+          "path_only_relations_shuffled": {
+            "n_eval": 16892,
+            "n_pos": 679,
+            "base_rate": 0.040197,
+            "auroc": null,
+            "ap": null,
+            "active": false,
+            "note": "该通道本轮不参与（训练期信号为负，已置零）",
+            "precision_1": null,
+            "lift_1": null,
+            "hits_1": null,
+            "k_1": 169,
+            "precision_5": null,
+            "lift_5": null,
+            "hits_5": null,
+            "k_5": 845,
+            "precision_10": null,
+            "lift_10": null,
+            "hits_10": null,
+            "k_10": 1689
+          },
+          "peer_company_only_relations_shuffled": {
+            "n_eval": 16892,
+            "n_pos": 679,
+            "base_rate": 0.040197,
+            "precision_1": 0.04142,
+            "lift_1": 1.0304,
+            "hits_1": 7,
+            "k_1": 169,
+            "precision_5": 0.074556,
+            "lift_5": 1.8548,
+            "hits_5": 63,
+            "k_5": 845,
+            "precision_10": 0.06868,
+            "lift_10": 1.7086,
+            "hits_10": 116,
+            "k_10": 1689,
+            "auroc": 0.572272,
+            "ap": 0.053149,
+            "active": true,
+            "note": ""
+          },
+          "peer_industry_only_relations_shuffled": {
+            "n_eval": 16892,
+            "n_pos": 679,
+            "base_rate": 0.040197,
+            "precision_1": 0.059172,
+            "lift_1": 1.4721,
+            "hits_1": 10,
+            "k_1": 169,
+            "precision_5": 0.066272,
+            "lift_5": 1.6487,
+            "hits_5": 56,
+            "k_5": 845,
+            "precision_10": 0.063943,
+            "lift_10": 1.5908,
+            "hits_10": 108,
+            "k_10": 1689,
+            "auroc": 0.614092,
+            "ap": 0.057042,
+            "active": true,
+            "note": ""
+          },
+          "peer_only_relations_shuffled": {
+            "n_eval": 16892,
+            "n_pos": 679,
+            "base_rate": 0.040197,
+            "precision_1": 0.076923,
+            "lift_1": 1.9137,
+            "hits_1": 13,
+            "k_1": 169,
+            "precision_5": 0.069822,
+            "lift_5": 1.737,
+            "hits_5": 59,
+            "k_5": 845,
+            "precision_10": 0.07164,
+            "lift_10": 1.7822,
+            "hits_10": 121,
+            "k_10": 1689,
+            "auroc": 0.622225,
+            "ap": 0.06126,
+            "active": true,
+            "note": ""
+          },
+          "group_only_relations_shuffled": {
+            "n_eval": 16892,
+            "n_pos": 679,
+            "base_rate": 0.040197,
+            "precision_1": 0.076923,
+            "lift_1": 1.9137,
+            "hits_1": 13,
+            "k_1": 169,
+            "precision_5": 0.069822,
+            "lift_5": 1.737,
+            "hits_5": 59,
+            "k_5": 845,
+            "precision_10": 0.07164,
+            "lift_10": 1.7822,
+            "hits_10": 121,
+            "k_10": 1689,
+            "auroc": 0.622225,
+            "ap": 0.06126,
+            "active": true,
+            "note": ""
+          },
+          "org_only_relations_shuffled": {
+            "n_eval": 16892,
+            "n_pos": 679,
+            "base_rate": 0.040197,
+            "precision_1": 0.076923,
+            "lift_1": 1.9137,
+            "hits_1": 13,
+            "k_1": 169,
+            "precision_5": 0.069822,
+            "lift_5": 1.737,
+            "hits_5": 59,
+            "k_5": 845,
+            "precision_10": 0.07164,
+            "lift_10": 1.7822,
+            "hits_10": 121,
+            "k_10": 1689,
+            "auroc": 0.622225,
+            "ap": 0.06126,
+            "active": true,
+            "note": ""
+          },
+          "lookalike_only_relations_shuffled": {
+            "n_eval": 16892,
+            "n_pos": 679,
+            "base_rate": 0.040197,
+            "precision_1": 0.023669,
+            "lift_1": 0.5888,
+            "hits_1": 4,
+            "k_1": 169,
+            "precision_5": 0.089941,
+            "lift_5": 2.2375,
+            "hits_5": 76,
+            "k_5": 845,
+            "precision_10": 0.09177,
+            "lift_10": 2.283,
+            "hits_10": 155,
+            "k_10": 1689,
+            "auroc": 0.629524,
+            "ap": 0.064387,
+            "active": true,
+            "note": ""
+          },
+          "full_affiliations_shuffled": {
+            "n_eval": 16892,
+            "n_pos": 679,
+            "base_rate": 0.040197,
+            "precision_1": 0.207101,
+            "lift_1": 5.1522,
+            "hits_1": 35,
+            "k_1": 169,
+            "precision_5": 0.140828,
+            "lift_5": 3.5035,
+            "hits_5": 119,
+            "k_5": 845,
+            "precision_10": 0.113085,
+            "lift_10": 2.8133,
+            "hits_10": 191,
+            "k_10": 1689,
+            "auroc": 0.666568,
+            "ap": 0.097606,
+            "active": true,
+            "note": ""
+          },
+          "path_only_affiliations_shuffled": {
+            "n_eval": 16892,
+            "n_pos": 679,
+            "base_rate": 0.040197,
+            "precision_1": 0.08284,
+            "lift_1": 2.0609,
+            "hits_1": 14,
+            "k_1": 169,
+            "precision_5": 0.071006,
+            "lift_5": 1.7665,
+            "hits_5": 60,
+            "k_5": 845,
+            "precision_10": 0.065127,
+            "lift_10": 1.6202,
+            "hits_10": 110,
+            "k_10": 1689,
+            "auroc": 0.579828,
+            "ap": 0.055905,
+            "active": true,
+            "note": ""
+          },
+          "peer_company_only_affiliations_shuffled": {
+            "n_eval": 16892,
+            "n_pos": 679,
+            "base_rate": 0.040197,
+            "auroc": null,
+            "ap": null,
+            "active": false,
+            "note": "该通道本轮不参与（训练期信号为负，已置零）",
+            "precision_1": null,
+            "lift_1": null,
+            "hits_1": null,
+            "k_1": 169,
+            "precision_5": null,
+            "lift_5": null,
+            "hits_5": null,
+            "k_5": 845,
+            "precision_10": null,
+            "lift_10": null,
+            "hits_10": null,
+            "k_10": 1689
+          },
+          "peer_industry_only_affiliations_shuffled": {
+            "n_eval": 16892,
+            "n_pos": 679,
+            "base_rate": 0.040197,
+            "precision_1": 0.017751,
+            "lift_1": 0.4416,
+            "hits_1": 3,
+            "k_1": 169,
+            "precision_5": 0.033136,
+            "lift_5": 0.8244,
+            "hits_5": 28,
+            "k_5": 845,
+            "precision_10": 0.042037,
+            "lift_10": 1.0458,
+            "hits_10": 71,
+            "k_10": 1689,
+            "auroc": 0.500578,
+            "ap": 0.039878,
+            "active": true,
+            "note": ""
+          },
+          "peer_only_affiliations_shuffled": {
+            "n_eval": 16892,
+            "n_pos": 679,
+            "base_rate": 0.040197,
+            "precision_1": 0.017751,
+            "lift_1": 0.4416,
+            "hits_1": 3,
+            "k_1": 169,
+            "precision_5": 0.033136,
+            "lift_5": 0.8244,
+            "hits_5": 28,
+            "k_5": 845,
+            "precision_10": 0.042037,
+            "lift_10": 1.0458,
+            "hits_10": 71,
+            "k_10": 1689,
+            "auroc": 0.500578,
+            "ap": 0.039878,
+            "active": true,
+            "note": ""
+          },
+          "group_only_affiliations_shuffled": {
+            "n_eval": 16892,
+            "n_pos": 679,
+            "base_rate": 0.040197,
+            "precision_1": 0.017751,
+            "lift_1": 0.4416,
+            "hits_1": 3,
+            "k_1": 169,
+            "precision_5": 0.033136,
+            "lift_5": 0.8244,
+            "hits_5": 28,
+            "k_5": 845,
+            "precision_10": 0.042037,
+            "lift_10": 1.0458,
+            "hits_10": 71,
+            "k_10": 1689,
+            "auroc": 0.500578,
+            "ap": 0.039878,
+            "active": true,
+            "note": ""
+          },
+          "org_only_affiliations_shuffled": {
+            "n_eval": 16892,
+            "n_pos": 679,
+            "base_rate": 0.040197,
+            "precision_1": 0.017751,
+            "lift_1": 0.4416,
+            "hits_1": 3,
+            "k_1": 169,
+            "precision_5": 0.033136,
+            "lift_5": 0.8244,
+            "hits_5": 28,
+            "k_5": 845,
+            "precision_10": 0.042037,
+            "lift_10": 1.0458,
+            "hits_10": 71,
+            "k_10": 1689,
+            "auroc": 0.500578,
+            "ap": 0.039878,
+            "active": true,
+            "note": ""
+          },
+          "lookalike_only_affiliations_shuffled": {
+            "n_eval": 16892,
+            "n_pos": 679,
+            "base_rate": 0.040197,
+            "precision_1": 0.029586,
+            "lift_1": 0.736,
+            "hits_1": 5,
+            "k_1": 169,
+            "precision_5": 0.088757,
+            "lift_5": 2.2081,
+            "hits_5": 75,
+            "k_5": 845,
+            "precision_10": 0.084665,
+            "lift_10": 2.1063,
+            "hits_10": 143,
+            "k_10": 1689,
+            "auroc": 0.623654,
+            "ap": 0.063423,
+            "active": true,
+            "note": ""
+          },
+          "lookalike_only_random_neighbors": {
+            "n_eval": 16892,
+            "n_pos": 679,
+            "base_rate": 0.040197,
+            "precision_1": 0.065089,
+            "lift_1": 1.6193,
+            "hits_1": 11,
+            "k_1": 169,
+            "precision_5": 0.043787,
+            "lift_5": 1.0893,
+            "hits_5": 37,
+            "k_5": 845,
+            "precision_10": 0.040261,
+            "lift_10": 1.0016,
+            "hits_10": 68,
+            "k_10": 1689,
+            "auroc": 0.485491,
+            "ap": 0.04018,
+            "active": true,
+            "note": ""
+          },
+          "full_lookalike_random_neighbors": {
+            "n_eval": 16892,
+            "n_pos": 679,
+            "base_rate": 0.040197,
+            "precision_1": 0.213018,
+            "lift_1": 5.2994,
+            "hits_1": 36,
+            "k_1": 169,
+            "precision_5": 0.145562,
+            "lift_5": 3.6213,
+            "hits_5": 123,
+            "k_5": 845,
+            "precision_10": 0.104204,
+            "lift_10": 2.5924,
+            "hits_10": 176,
+            "k_10": 1689,
+            "auroc": 0.703768,
+            "ap": 0.106552,
+            "active": true,
+            "note": ""
+          }
+        },
+        "channel_health": [
+          {
+            "channel": "self",
+            "label": "自身特征",
+            "auc": 0.649033,
+            "ci_low": 0.626286,
+            "ci_high": 0.671404,
+            "crosses_random": false,
+            "status": "positive",
+            "note": "",
+            "n": 16892,
+            "n_pos": 679,
+            "null_auc": {
+              "relations_shuffled": 0.649033,
+              "affiliations_shuffled": 0.649033
+            }
+          },
+          {
+            "channel": "path",
+            "label": "家庭路径",
+            "auc": 0.579828,
+            "ci_low": 0.557396,
+            "ci_high": 0.602908,
+            "crosses_random": false,
+            "status": "positive",
+            "note": "",
+            "n": 16892,
+            "n_pos": 679,
+            "null_auc": {
+              "relations_shuffled": 0.566754,
+              "affiliations_shuffled": 0.579828
+            }
+          },
+          {
+            "channel": "peer_company",
+            "label": "同群采纳-公司",
+            "auc": 0.572272,
+            "ci_low": 0.549756,
+            "ci_high": 0.593779,
+            "crosses_random": false,
+            "status": "positive",
+            "note": "",
+            "n": 16892,
+            "n_pos": 679,
+            "null_auc": {
+              "relations_shuffled": 0.572272,
+              "affiliations_shuffled": 0.527492
+            }
+          },
+          {
+            "channel": "peer_industry",
+            "label": "同群采纳-行业",
+            "auc": 0.614092,
+            "ci_low": 0.593789,
+            "ci_high": 0.633988,
+            "crosses_random": false,
+            "status": "positive",
+            "note": "",
+            "n": 16892,
+            "n_pos": 679,
+            "null_auc": {
+              "relations_shuffled": 0.614092,
+              "affiliations_shuffled": 0.500578
+            }
+          },
+          {
+            "channel": "lookalike",
+            "label": "相似人群(kNN)",
+            "auc": 0.629524,
+            "ci_low": 0.607671,
+            "ci_high": 0.651773,
+            "crosses_random": false,
+            "status": "positive",
+            "note": "",
+            "n": 16892,
+            "n_pos": 679,
+            "null_auc": {
+              "relations_shuffled": 0.629524,
+              "affiliations_shuffled": 0.623654,
+              "lookalike_random_neighbors": 0.485491
+            }
+          }
+        ],
+        "channels": {
+          "weights": {
+            "self": 1.0799101076187188,
+            "path": 0.16782899804212673,
+            "peer_company": 0.08034031794661027,
+            "peer_industry": 0.2707165657723792,
+            "lookalike": 0.05372198087679525,
+            "group": 0.35105688371898947
+          },
+          "weights_raw": {
+            "self": 1.0799101076187188,
+            "path": 0.16782899804212673,
+            "peer_company": 0.08034031794661027,
+            "peer_industry": 0.2707165657723792,
+            "lookalike": 0.05372198087679525,
+            "group": 0.35105688371898947
+          },
+          "status": {
+            "self": {
+              "weight": 1.0799101076187188,
+              "raw_weight": 1.0799101076187188,
+              "active": true,
+              "note": ""
+            },
+            "path": {
+              "weight": 0.16782899804212673,
+              "raw_weight": 0.16782899804212673,
+              "active": true,
+              "note": ""
+            },
+            "peer_company": {
+              "weight": 0.08034031794661027,
+              "raw_weight": 0.08034031794661027,
+              "active": true,
+              "note": ""
+            },
+            "peer_industry": {
+              "weight": 0.2707165657723792,
+              "raw_weight": 0.2707165657723792,
+              "active": true,
+              "note": ""
+            },
+            "lookalike": {
+              "weight": 0.05372198087679525,
+              "raw_weight": 0.05372198087679525,
+              "active": true,
+              "note": ""
+            },
+            "group": {
+              "weight": 0.35105688371898947,
+              "raw_weight": 0.35105688371898947,
+              "active": true,
+              "note": ""
+            }
+          },
+          "intercept": -3.876572,
+          "base_rate": 0.031706
+        },
+        "subgroups": {
+          "no_kinship": {
+            "n": 2446,
+            "n_pos": 64,
+            "base_rate": 0.0262,
+            "channels": {
+              "self": {
+                "label": "自身特征",
+                "auc": 0.625046,
+                "ci_low": 0.562655,
+                "ci_high": 0.690626,
+                "n_boot": 500
+              },
+              "path": {
+                "label": "家庭路径",
+                "auc": 0.519298,
+                "ci_low": 0.472537,
+                "ci_high": 0.57132,
+                "n_boot": 500
+              },
+              "peer_company": {
+                "label": "同群采纳-公司",
+                "auc": 0.510709,
+                "ci_low": 0.441069,
+                "ci_high": 0.574261,
+                "n_boot": 500
+              },
+              "peer_industry": {
+                "label": "同群采纳-行业",
+                "auc": 0.642878,
+                "ci_low": 0.576119,
+                "ci_high": 0.706261,
+                "n_boot": 500
+              },
+              "lookalike": {
+                "label": "相似人群(kNN)",
+                "auc": 0.643984,
+                "ci_low": 0.576989,
+                "ci_high": 0.70427,
+                "n_boot": 500
+              }
+            },
+            "full": {
+              "auc": 0.687736,
+              "ci_low": 0.626417,
+              "ci_high": 0.74905,
+              "n_boot": 500
+            }
+          },
+          "family_task": {
+            "n": 3767,
+            "n_pos": 225,
+            "base_rate": 0.0597,
+            "channels": {
+              "self": {
+                "label": "自身特征",
+                "auc": 0.726795,
+                "ci_low": 0.684458,
+                "ci_high": 0.757759,
+                "n_boot": 500
+              },
+              "path": {
+                "label": "家庭路径",
+                "auc": 0.519207,
+                "ci_low": 0.480273,
+                "ci_high": 0.55629,
+                "n_boot": 500
+              },
+              "peer_company": {
+                "label": "同群采纳-公司",
+                "auc": 0.536852,
+                "ci_low": 0.499983,
+                "ci_high": 0.575458,
+                "n_boot": 500
+              },
+              "peer_industry": {
+                "label": "同群采纳-行业",
+                "auc": 0.499994,
+                "ci_low": 0.460851,
+                "ci_high": 0.536417,
+                "n_boot": 500
+              },
+              "lookalike": {
+                "label": "相似人群(kNN)",
+                "auc": 0.635702,
+                "ci_low": 0.602298,
+                "ci_high": 0.668876,
+                "n_boot": 500
+              }
+            },
+            "full": {
+              "auc": 0.676973,
+              "ci_low": 0.634727,
+              "ci_high": 0.713145,
+              "n_boot": 500
+            },
+            "decision_makers": [
+              "C00028",
+              "C00042",
+              "C00044",
+              "C00050",
+              "C00054",
+              "C00065",
+              "C00072",
+              "C00089",
+              "C00091",
+              "C00093",
+              "C06366",
+              "C00099",
+              "C00102",
+              "C00111",
+              "C00120",
+              "C00121",
+              "C00125",
+              "C00126",
+              "C00129",
+              "C00151"
+            ],
+            "nulls": {
+              "relations_shuffled": {
+                "full": {
+                  "auc": 0.6813739883305101,
+                  "ci_low": null,
+                  "ci_high": null,
+                  "n_boot": 0
+                },
+                "channels": {
+                  "self": {
+                    "label": "自身特征",
+                    "auc": 0.7267946546207416,
+                    "ci_low": null,
+                    "ci_high": null,
+                    "n_boot": 0
+                  },
+                  "path": {
+                    "label": "家庭路径",
+                    "auc": 0.5575010979358807,
+                    "ci_low": null,
+                    "ci_high": null,
+                    "n_boot": 0
+                  },
+                  "peer_company": {
+                    "label": "同群采纳-公司",
+                    "auc": 0.5368523746784616,
+                    "ci_low": null,
+                    "ci_high": null,
+                    "n_boot": 0
+                  },
+                  "peer_industry": {
+                    "label": "同群采纳-行业",
+                    "auc": 0.49999372608068265,
+                    "ci_low": null,
+                    "ci_high": null,
+                    "n_boot": 0
+                  },
+                  "lookalike": {
+                    "label": "相似人群(kNN)",
+                    "auc": 0.6357023652675826,
+                    "ci_low": null,
+                    "ci_high": null,
+                    "n_boot": 0
+                  }
+                }
+              },
+              "affiliations_shuffled": {
+                "full": {
+                  "auc": 0.6872426124600038,
+                  "ci_low": null,
+                  "ci_high": null,
+                  "n_boot": 0
+                },
+                "channels": {
+                  "self": {
+                    "label": "自身特征",
+                    "auc": 0.7267946546207416,
+                    "ci_low": null,
+                    "ci_high": null,
+                    "n_boot": 0
+                  },
+                  "path": {
+                    "label": "家庭路径",
+                    "auc": 0.519206976598281,
+                    "ci_low": null,
+                    "ci_high": null,
+                    "n_boot": 0
+                  },
+                  "peer_company": {
+                    "label": "同群采纳-公司",
+                    "auc": 0.5107553798858147,
+                    "ci_low": null,
+                    "ci_high": null,
+                    "n_boot": 0
+                  },
+                  "peer_industry": {
+                    "label": "同群采纳-行业",
+                    "auc": 0.4778875713658322,
+                    "ci_low": null,
+                    "ci_high": null,
+                    "n_boot": 0
+                  },
+                  "lookalike": {
+                    "label": "相似人群(kNN)",
+                    "auc": 0.6366704310182572,
+                    "ci_low": null,
+                    "ci_high": null,
+                    "n_boot": 0
+                  }
+                }
+              },
+              "lookalike_random_neighbors": {
+                "full": {
+                  "auc": 0.6684748102139406,
+                  "ci_low": null,
+                  "ci_high": null,
+                  "n_boot": 0
+                },
+                "channels": {
+                  "self": {
+                    "label": "自身特征",
+                    "auc": 0.7267946546207416,
+                    "ci_low": null,
+                    "ci_high": null,
+                    "n_boot": 0
+                  },
+                  "path": {
+                    "label": "家庭路径",
+                    "auc": 0.519206976598281,
+                    "ci_low": null,
+                    "ci_high": null,
+                    "n_boot": 0
+                  },
+                  "peer_company": {
+                    "label": "同群采纳-公司",
+                    "auc": 0.5368523746784616,
+                    "ci_low": null,
+                    "ci_high": null,
+                    "n_boot": 0
+                  },
+                  "peer_industry": {
+                    "label": "同群采纳-行业",
+                    "auc": 0.49999372608068265,
+                    "ci_low": null,
+                    "ci_high": null,
+                    "n_boot": 0
+                  },
+                  "lookalike": {
+                    "label": "相似人群(kNN)",
+                    "auc": 0.4673367212497647,
+                    "ci_low": null,
+                    "ci_high": null,
+                    "n_boot": 0
+                  }
+                }
+              }
+            }
+          }
+        },
+        "family_stage_source": "customer_table",
+        "timing": {
+          "load_train": 4.04,
+          "fit_train": 9.4,
+          "load_eval": 4.49,
+          "apply_eval": 9.22,
+          "null_controls": 58.37,
+          "lookalike_random": 0.08,
+          "channel_health": 18.5,
+          "subgroup_no_kinship": 4.25,
+          "subgroup_family": 6.34
+        },
+        "diagnostics": {
+          "target_product": "INS_CI",
+          "as_of": "2023-12",
+          "n_customers": 30000,
+          "n_eligible": 24472,
+          "n_minors": 5528,
+          "base_holder_rate": 0.2955,
+          "n_target_holders": 7232,
+          "n_covered_insured": 714,
+          "n_candidates": 16892,
+          "coverage": {
+            "relations": 0.9029,
+            "affiliations": 0.7971,
+            "holdings": 0.8397,
+            "eligible_with_relation": 0.9195
+          },
+          "join_issues": {
+            "relations": 0,
+            "affiliations": 0,
+            "holdings": 0
+          },
+          "relation_types": {
+            "guardian": {
+              "edges": 10335,
+              "customers": 16574,
+              "share": 0.2543
+            },
+            "joint_account": {
+              "edges": 6154,
+              "customers": 12308,
+              "share": 0.1514
+            },
+            "co_borrower": {
+              "edges": 2818,
+              "customers": 5195,
+              "share": 0.0693
+            },
+            "policyholder_insured": {
+              "edges": 13245,
+              "customers": 17151,
+              "share": 0.3259
+            },
+            "shared_address": {
+              "edges": 8091,
+              "customers": 14500,
+              "share": 0.1991
+            }
+          },
+          "company_size": {
+            "n_groups": 429,
+            "median": 35,
+            "p90": 87,
+            "max": 201,
+            "n_le_5": 1,
+            "n_ge_30": 265,
+            "employees_in_ge_30": 16399
+          },
+          "industry_size": {
+            "n_groups": 24,
+            "median": 916,
+            "p90": 1099,
+            "max": 2207,
+            "n_le_5": 0,
+            "n_ge_30": 24,
+            "employees_in_ge_30": 23912
+          },
+          "profile_bucket_size": {
+            "n_groups": 217,
+            "median": 85,
+            "p90": 282,
+            "max": 584,
+            "n_le_5": 26,
+            "n_ge_30": 155,
+            "employees_in_ge_30": 23912
+          },
+          "affiliation": {
+            "n_rows": 53473,
+            "company_rows": 19426,
+            "industry_rows": 23912,
+            "multi_company_customers": 0,
+            "n_companies": 429,
+            "n_industries": 24
+          },
+          "products": [
+            {
+              "product_id": "INS_ANN",
+              "role": "insured",
+              "rows": 3824
+            },
+            {
+              "product_id": "INS_ANN",
+              "role": "policyholder",
+              "rows": 6342
+            },
+            {
+              "product_id": "INS_CI",
+              "role": "insured",
+              "rows": 2358
+            },
+            {
+              "product_id": "INS_CI",
+              "role": "policyholder",
+              "rows": 8272
+            },
+            {
+              "product_id": "INS_MED",
+              "role": "insured",
+              "rows": 9961
+            },
+            {
+              "product_id": "INS_MED",
+              "role": "policyholder",
+              "rows": 16460
+            },
+            {
+              "product_id": "WM_FUND",
+              "role": "holder",
+              "rows": 5286
+            },
+            {
+              "product_id": "WM_SAFE",
+              "role": "holder",
+              "rows": 8241
+            }
+          ],
+          "config": {
+            "max_hops": 2,
+            "hop_decay": 0.5,
+            "prior_strength": 20.0,
+            "role_weights": {
+              "joint_account": 1.0,
+              "guardian": 0.9,
+              "policyholder_insured": 0.75,
+              "co_borrower": 0.55,
+              "shared_address": 0.2
+            },
+            "hop_definition": "1 跳 = 跨过 1 张业务单据（监护人/联名账户/共同借款/保单/同住地址）"
+          },
+          "channels": {
+            "weights": {
+              "self": 1.0799101076187188,
+              "path": 0.16782899804212673,
+              "peer_company": 0.08034031794661027,
+              "peer_industry": 0.2707165657723792,
+              "lookalike": 0.05372198087679525,
+              "group": 0.35105688371898947
+            },
+            "weights_raw": {
+              "self": 1.0799101076187188,
+              "path": 0.16782899804212673,
+              "peer_company": 0.08034031794661027,
+              "peer_industry": 0.2707165657723792,
+              "lookalike": 0.05372198087679525,
+              "group": 0.35105688371898947
+            },
+            "status": {
+              "self": {
+                "weight": 1.0799101076187188,
+                "raw_weight": 1.0799101076187188,
+                "active": true,
+                "note": ""
+              },
+              "path": {
+                "weight": 0.16782899804212673,
+                "raw_weight": 0.16782899804212673,
+                "active": true,
+                "note": ""
+              },
+              "peer_company": {
+                "weight": 0.08034031794661027,
+                "raw_weight": 0.08034031794661027,
+                "active": true,
+                "note": ""
+              },
+              "peer_industry": {
+                "weight": 0.2707165657723792,
+                "raw_weight": 0.2707165657723792,
+                "active": true,
+                "note": ""
+              },
+              "lookalike": {
+                "weight": 0.05372198087679525,
+                "raw_weight": 0.05372198087679525,
+                "active": true,
+                "note": ""
+              },
+              "group": {
+                "weight": 0.35105688371898947,
+                "raw_weight": 0.35105688371898947,
+                "active": true,
+                "note": ""
+              }
+            },
+            "intercept": -3.876572,
+            "base_rate": 0.031706,
+            "path_nonzero_rate": 0.5771
+          }
+        },
+        "null_controls": {
+          "relations_shuffled": "同一 rel_type 内随机重连 dst，保度数/类型/时间",
+          "affiliations_shuffled": "同一 org_type 内随机置换 customer_id，保组织规模",
+          "lookalike_random_neighbors": "邻居数仍为 K，随机选人（保度）"
+        }
+      }
+    },
+    {
+      "seed": 3,
+      "eval": {
+        "cutoff": "2023-12",
+        "train_cutoff": "2022-12",
+        "horizon_months": 12,
+        "target_product": "INS_CI",
+        "n_eval": 16773,
+        "n_pos": 687,
+        "n_covered_excluded": 368,
+        "base_rate": 0.040959,
+        "arms": {
+          "random": {
+            "n_eval": 16773,
+            "n_pos": 687,
+            "base_rate": 0.040959,
+            "precision_1": 0.035714,
+            "lift_1": 0.872,
+            "hits_1": 6,
+            "k_1": 168,
+            "precision_5": 0.053635,
+            "lift_5": 1.3095,
+            "hits_5": 45,
+            "k_5": 839,
+            "precision_10": 0.045319,
+            "lift_10": 1.1065,
+            "hits_10": 76,
+            "k_10": 1677,
+            "auroc": 0.497273,
+            "ap": 0.0436,
+            "active": true,
+            "note": ""
+          },
+          "degree_only": {
+            "n_eval": 16773,
+            "n_pos": 687,
+            "base_rate": 0.040959,
+            "precision_1": 0.053571,
+            "lift_1": 1.3079,
+            "hits_1": 9,
+            "k_1": 168,
+            "precision_5": 0.057211,
+            "lift_5": 1.3968,
+            "hits_5": 48,
+            "k_5": 839,
+            "precision_10": 0.053071,
+            "lift_10": 1.2957,
+            "hits_10": 89,
+            "k_10": 1677,
+            "auroc": 0.548716,
+            "ap": 0.046809,
+            "active": true,
+            "note": ""
+          },
+          "self_only": {
+            "n_eval": 16773,
+            "n_pos": 687,
+            "base_rate": 0.040959,
+            "precision_1": 0.184524,
+            "lift_1": 4.5051,
+            "hits_1": 31,
+            "k_1": 168,
+            "precision_5": 0.146603,
+            "lift_5": 3.5793,
+            "hits_5": 123,
+            "k_5": 839,
+            "precision_10": 0.106738,
+            "lift_10": 2.606,
+            "hits_10": 179,
+            "k_10": 1677,
+            "auroc": 0.664064,
+            "ap": 0.089748,
+            "active": true,
+            "note": ""
+          },
+          "path_only": {
+            "n_eval": 16773,
+            "n_pos": 687,
+            "base_rate": 0.040959,
+            "precision_1": 0.053571,
+            "lift_1": 1.3079,
+            "hits_1": 9,
+            "k_1": 168,
+            "precision_5": 0.05006,
+            "lift_5": 1.2222,
+            "hits_5": 42,
+            "k_5": 839,
+            "precision_10": 0.053667,
+            "lift_10": 1.3103,
+            "hits_10": 90,
+            "k_10": 1677,
+            "auroc": 0.548109,
+            "ap": 0.048094,
+            "active": true,
+            "note": ""
+          },
+          "peer_company_only": {
+            "n_eval": 16773,
+            "n_pos": 687,
+            "base_rate": 0.040959,
+            "precision_1": 0.077381,
+            "lift_1": 1.8892,
+            "hits_1": 13,
+            "k_1": 168,
+            "precision_5": 0.053635,
+            "lift_5": 1.3095,
+            "hits_5": 45,
+            "k_5": 839,
+            "precision_10": 0.045915,
+            "lift_10": 1.121,
+            "hits_10": 77,
+            "k_10": 1677,
+            "auroc": 0.529321,
+            "ap": 0.047457,
+            "active": true,
+            "note": ""
+          },
+          "peer_industry_only": {
+            "n_eval": 16773,
+            "n_pos": 687,
+            "base_rate": 0.040959,
+            "precision_1": 0.047619,
+            "lift_1": 1.1626,
+            "hits_1": 8,
+            "k_1": 168,
+            "precision_5": 0.047676,
+            "lift_5": 1.164,
+            "hits_5": 40,
+            "k_5": 839,
+            "precision_10": 0.052475,
+            "lift_10": 1.2812,
+            "hits_10": 88,
+            "k_10": 1677,
+            "auroc": 0.581173,
+            "ap": 0.051443,
+            "active": true,
+            "note": ""
+          },
+          "lookalike_only": {
+            "n_eval": 16773,
+            "n_pos": 687,
+            "base_rate": 0.040959,
+            "precision_1": 0.047619,
+            "lift_1": 1.1626,
+            "hits_1": 8,
+            "k_1": 168,
+            "precision_5": 0.089392,
+            "lift_5": 2.1825,
+            "hits_5": 75,
+            "k_5": 839,
+            "precision_10": 0.083482,
+            "lift_10": 2.0382,
+            "hits_10": 140,
+            "k_10": 1677,
+            "auroc": 0.626554,
+            "ap": 0.062439,
+            "active": true,
+            "note": ""
+          },
+          "peer_only": {
+            "n_eval": 16773,
+            "n_pos": 687,
+            "base_rate": 0.040959,
+            "precision_1": 0.065476,
+            "lift_1": 1.5986,
+            "hits_1": 11,
+            "k_1": 168,
+            "precision_5": 0.061979,
+            "lift_5": 1.5132,
+            "hits_5": 52,
+            "k_5": 839,
+            "precision_10": 0.067979,
+            "lift_10": 1.6597,
+            "hits_10": 114,
+            "k_10": 1677,
+            "auroc": 0.571333,
+            "ap": 0.053789,
+            "active": true,
+            "note": ""
+          },
+          "full": {
+            "n_eval": 16773,
+            "n_pos": 687,
+            "base_rate": 0.040959,
+            "precision_1": 0.160714,
+            "lift_1": 3.9238,
+            "hits_1": 27,
+            "k_1": 168,
+            "precision_5": 0.11919,
+            "lift_5": 2.91,
+            "hits_5": 100,
+            "k_5": 839,
+            "precision_10": 0.106142,
+            "lift_10": 2.5914,
+            "hits_10": 178,
+            "k_10": 1677,
+            "auroc": 0.690096,
+            "ap": 0.089263,
+            "active": true,
+            "note": ""
+          },
+          "group_only": {
+            "n_eval": 16773,
+            "n_pos": 687,
+            "base_rate": 0.040959,
+            "precision_1": 0.065476,
+            "lift_1": 1.5986,
+            "hits_1": 11,
+            "k_1": 168,
+            "precision_5": 0.061979,
+            "lift_5": 1.5132,
+            "hits_5": 52,
+            "k_5": 839,
+            "precision_10": 0.067979,
+            "lift_10": 1.6597,
+            "hits_10": 114,
+            "k_10": 1677,
+            "auroc": 0.571333,
+            "ap": 0.053789,
+            "active": true,
+            "note": ""
+          },
+          "org_only": {
+            "n_eval": 16773,
+            "n_pos": 687,
+            "base_rate": 0.040959,
+            "precision_1": 0.065476,
+            "lift_1": 1.5986,
+            "hits_1": 11,
+            "k_1": 168,
+            "precision_5": 0.061979,
+            "lift_5": 1.5132,
+            "hits_5": 52,
+            "k_5": 839,
+            "precision_10": 0.067979,
+            "lift_10": 1.6597,
+            "hits_10": 114,
+            "k_10": 1677,
+            "auroc": 0.571333,
+            "ap": 0.053789,
+            "active": true,
+            "note": ""
+          },
+          "full_relations_shuffled": {
+            "n_eval": 16773,
+            "n_pos": 687,
+            "base_rate": 0.040959,
+            "precision_1": 0.166667,
+            "lift_1": 4.0691,
+            "hits_1": 28,
+            "k_1": 168,
+            "precision_5": 0.128725,
+            "lift_5": 3.1428,
+            "hits_5": 108,
+            "k_5": 839,
+            "precision_10": 0.106142,
+            "lift_10": 2.5914,
+            "hits_10": 178,
+            "k_10": 1677,
+            "auroc": 0.68308,
+            "ap": 0.089599,
+            "active": true,
+            "note": ""
+          },
+          "path_only_relations_shuffled": {
+            "n_eval": 16773,
+            "n_pos": 687,
+            "base_rate": 0.040959,
+            "auroc": null,
+            "ap": null,
+            "active": false,
+            "note": "该通道本轮不参与（训练期信号为负，已置零）",
+            "precision_1": null,
+            "lift_1": null,
+            "hits_1": null,
+            "k_1": 168,
+            "precision_5": null,
+            "lift_5": null,
+            "hits_5": null,
+            "k_5": 839,
+            "precision_10": null,
+            "lift_10": null,
+            "hits_10": null,
+            "k_10": 1677
+          },
+          "peer_company_only_relations_shuffled": {
+            "n_eval": 16773,
+            "n_pos": 687,
+            "base_rate": 0.040959,
+            "precision_1": 0.077381,
+            "lift_1": 1.8892,
+            "hits_1": 13,
+            "k_1": 168,
+            "precision_5": 0.053635,
+            "lift_5": 1.3095,
+            "hits_5": 45,
+            "k_5": 839,
+            "precision_10": 0.045915,
+            "lift_10": 1.121,
+            "hits_10": 77,
+            "k_10": 1677,
+            "auroc": 0.529321,
+            "ap": 0.047457,
+            "active": true,
+            "note": ""
+          },
+          "peer_industry_only_relations_shuffled": {
+            "n_eval": 16773,
+            "n_pos": 687,
+            "base_rate": 0.040959,
+            "precision_1": 0.047619,
+            "lift_1": 1.1626,
+            "hits_1": 8,
+            "k_1": 168,
+            "precision_5": 0.047676,
+            "lift_5": 1.164,
+            "hits_5": 40,
+            "k_5": 839,
+            "precision_10": 0.052475,
+            "lift_10": 1.2812,
+            "hits_10": 88,
+            "k_10": 1677,
+            "auroc": 0.581173,
+            "ap": 0.051443,
+            "active": true,
+            "note": ""
+          },
+          "peer_only_relations_shuffled": {
+            "n_eval": 16773,
+            "n_pos": 687,
+            "base_rate": 0.040959,
+            "precision_1": 0.065476,
+            "lift_1": 1.5986,
+            "hits_1": 11,
+            "k_1": 168,
+            "precision_5": 0.061979,
+            "lift_5": 1.5132,
+            "hits_5": 52,
+            "k_5": 839,
+            "precision_10": 0.067979,
+            "lift_10": 1.6597,
+            "hits_10": 114,
+            "k_10": 1677,
+            "auroc": 0.571342,
+            "ap": 0.05379,
+            "active": true,
+            "note": ""
+          },
+          "group_only_relations_shuffled": {
+            "n_eval": 16773,
+            "n_pos": 687,
+            "base_rate": 0.040959,
+            "precision_1": 0.065476,
+            "lift_1": 1.5986,
+            "hits_1": 11,
+            "k_1": 168,
+            "precision_5": 0.061979,
+            "lift_5": 1.5132,
+            "hits_5": 52,
+            "k_5": 839,
+            "precision_10": 0.067979,
+            "lift_10": 1.6597,
+            "hits_10": 114,
+            "k_10": 1677,
+            "auroc": 0.571342,
+            "ap": 0.05379,
+            "active": true,
+            "note": ""
+          },
+          "org_only_relations_shuffled": {
+            "n_eval": 16773,
+            "n_pos": 687,
+            "base_rate": 0.040959,
+            "precision_1": 0.065476,
+            "lift_1": 1.5986,
+            "hits_1": 11,
+            "k_1": 168,
+            "precision_5": 0.061979,
+            "lift_5": 1.5132,
+            "hits_5": 52,
+            "k_5": 839,
+            "precision_10": 0.067979,
+            "lift_10": 1.6597,
+            "hits_10": 114,
+            "k_10": 1677,
+            "auroc": 0.571342,
+            "ap": 0.05379,
+            "active": true,
+            "note": ""
+          },
+          "lookalike_only_relations_shuffled": {
+            "n_eval": 16773,
+            "n_pos": 687,
+            "base_rate": 0.040959,
+            "precision_1": 0.047619,
+            "lift_1": 1.1626,
+            "hits_1": 8,
+            "k_1": 168,
+            "precision_5": 0.089392,
+            "lift_5": 2.1825,
+            "hits_5": 75,
+            "k_5": 839,
+            "precision_10": 0.083482,
+            "lift_10": 2.0382,
+            "hits_10": 140,
+            "k_10": 1677,
+            "auroc": 0.626554,
+            "ap": 0.062439,
+            "active": true,
+            "note": ""
+          },
+          "full_affiliations_shuffled": {
+            "n_eval": 16773,
+            "n_pos": 687,
+            "base_rate": 0.040959,
+            "precision_1": 0.184524,
+            "lift_1": 4.5051,
+            "hits_1": 31,
+            "k_1": 168,
+            "precision_5": 0.125149,
+            "lift_5": 3.0555,
+            "hits_5": 105,
+            "k_5": 839,
+            "precision_10": 0.105546,
+            "lift_10": 2.5769,
+            "hits_10": 177,
+            "k_10": 1677,
+            "auroc": 0.673234,
+            "ap": 0.088867,
+            "active": true,
+            "note": ""
+          },
+          "path_only_affiliations_shuffled": {
+            "n_eval": 16773,
+            "n_pos": 687,
+            "base_rate": 0.040959,
+            "precision_1": 0.053571,
+            "lift_1": 1.3079,
+            "hits_1": 9,
+            "k_1": 168,
+            "precision_5": 0.05006,
+            "lift_5": 1.2222,
+            "hits_5": 42,
+            "k_5": 839,
+            "precision_10": 0.053667,
+            "lift_10": 1.3103,
+            "hits_10": 90,
+            "k_10": 1677,
+            "auroc": 0.548109,
+            "ap": 0.048094,
+            "active": true,
+            "note": ""
+          },
+          "peer_company_only_affiliations_shuffled": {
+            "n_eval": 16773,
+            "n_pos": 687,
+            "base_rate": 0.040959,
+            "auroc": null,
+            "ap": null,
+            "active": false,
+            "note": "该通道本轮不参与（训练期信号为负，已置零）",
+            "precision_1": null,
+            "lift_1": null,
+            "hits_1": null,
+            "k_1": 168,
+            "precision_5": null,
+            "lift_5": null,
+            "hits_5": null,
+            "k_5": 839,
+            "precision_10": null,
+            "lift_10": null,
+            "hits_10": null,
+            "k_10": 1677
+          },
+          "peer_industry_only_affiliations_shuffled": {
+            "n_eval": 16773,
+            "n_pos": 687,
+            "base_rate": 0.040959,
+            "precision_1": 0.059524,
+            "lift_1": 1.4533,
+            "hits_1": 10,
+            "k_1": 168,
+            "precision_5": 0.048868,
+            "lift_5": 1.1931,
+            "hits_5": 41,
+            "k_5": 839,
+            "precision_10": 0.049493,
+            "lift_10": 1.2084,
+            "hits_10": 83,
+            "k_10": 1677,
+            "auroc": 0.518689,
+            "ap": 0.043913,
+            "active": true,
+            "note": ""
+          },
+          "peer_only_affiliations_shuffled": {
+            "n_eval": 16773,
+            "n_pos": 687,
+            "base_rate": 0.040959,
+            "precision_1": 0.059524,
+            "lift_1": 1.4533,
+            "hits_1": 10,
+            "k_1": 168,
+            "precision_5": 0.048868,
+            "lift_5": 1.1931,
+            "hits_5": 41,
+            "k_5": 839,
+            "precision_10": 0.049493,
+            "lift_10": 1.2084,
+            "hits_10": 83,
+            "k_10": 1677,
+            "auroc": 0.518689,
+            "ap": 0.043913,
+            "active": true,
+            "note": ""
+          },
+          "group_only_affiliations_shuffled": {
+            "n_eval": 16773,
+            "n_pos": 687,
+            "base_rate": 0.040959,
+            "precision_1": 0.059524,
+            "lift_1": 1.4533,
+            "hits_1": 10,
+            "k_1": 168,
+            "precision_5": 0.048868,
+            "lift_5": 1.1931,
+            "hits_5": 41,
+            "k_5": 839,
+            "precision_10": 0.049493,
+            "lift_10": 1.2084,
+            "hits_10": 83,
+            "k_10": 1677,
+            "auroc": 0.518689,
+            "ap": 0.043913,
+            "active": true,
+            "note": ""
+          },
+          "org_only_affiliations_shuffled": {
+            "n_eval": 16773,
+            "n_pos": 687,
+            "base_rate": 0.040959,
+            "precision_1": 0.059524,
+            "lift_1": 1.4533,
+            "hits_1": 10,
+            "k_1": 168,
+            "precision_5": 0.048868,
+            "lift_5": 1.1931,
+            "hits_5": 41,
+            "k_5": 839,
+            "precision_10": 0.049493,
+            "lift_10": 1.2084,
+            "hits_10": 83,
+            "k_10": 1677,
+            "auroc": 0.518689,
+            "ap": 0.043913,
+            "active": true,
+            "note": ""
+          },
+          "lookalike_only_affiliations_shuffled": {
+            "n_eval": 16773,
+            "n_pos": 687,
+            "base_rate": 0.040959,
+            "precision_1": 0.041667,
+            "lift_1": 1.0173,
+            "hits_1": 7,
+            "k_1": 168,
+            "precision_5": 0.085816,
+            "lift_5": 2.0952,
+            "hits_5": 72,
+            "k_5": 839,
+            "precision_10": 0.081694,
+            "lift_10": 1.9945,
+            "hits_10": 137,
+            "k_10": 1677,
+            "auroc": 0.623808,
+            "ap": 0.062263,
+            "active": true,
+            "note": ""
+          },
+          "lookalike_only_random_neighbors": {
+            "n_eval": 16773,
+            "n_pos": 687,
+            "base_rate": 0.040959,
+            "precision_1": 0.005952,
+            "lift_1": 0.1453,
+            "hits_1": 1,
+            "k_1": 168,
+            "precision_5": 0.027414,
+            "lift_5": 0.6693,
+            "hits_5": 23,
+            "k_5": 839,
+            "precision_10": 0.031604,
+            "lift_10": 0.7716,
+            "hits_10": 53,
+            "k_10": 1677,
+            "auroc": 0.497443,
+            "ap": 0.039654,
+            "active": true,
+            "note": ""
+          },
+          "full_lookalike_random_neighbors": {
+            "n_eval": 16773,
+            "n_pos": 687,
+            "base_rate": 0.040959,
+            "precision_1": 0.166667,
+            "lift_1": 4.0691,
+            "hits_1": 28,
+            "k_1": 168,
+            "precision_5": 0.112038,
+            "lift_5": 2.7354,
+            "hits_5": 94,
+            "k_5": 839,
+            "precision_10": 0.104353,
+            "lift_10": 2.5478,
+            "hits_10": 175,
+            "k_10": 1677,
+            "auroc": 0.687264,
+            "ap": 0.085805,
+            "active": true,
+            "note": ""
+          }
+        },
+        "channel_health": [
+          {
+            "channel": "self",
+            "label": "自身特征",
+            "auc": 0.664064,
+            "ci_low": 0.642106,
+            "ci_high": 0.683764,
+            "crosses_random": false,
+            "status": "positive",
+            "note": "",
+            "n": 16773,
+            "n_pos": 687,
+            "null_auc": {
+              "relations_shuffled": 0.664064,
+              "affiliations_shuffled": 0.664064
+            }
+          },
+          {
+            "channel": "path",
+            "label": "家庭路径",
+            "auc": 0.548109,
+            "ci_low": 0.526968,
+            "ci_high": 0.571168,
+            "crosses_random": false,
+            "status": "positive",
+            "note": "",
+            "n": 16773,
+            "n_pos": 687,
+            "null_auc": {
+              "relations_shuffled": 0.537913,
+              "affiliations_shuffled": 0.548109
+            }
+          },
+          {
+            "channel": "peer_company",
+            "label": "同群采纳-公司",
+            "auc": 0.529321,
+            "ci_low": 0.506048,
+            "ci_high": 0.551496,
+            "crosses_random": false,
+            "status": "positive",
+            "note": "",
+            "n": 16773,
+            "n_pos": 687,
+            "null_auc": {
+              "relations_shuffled": 0.529321,
+              "affiliations_shuffled": 0.512435
+            }
+          },
+          {
+            "channel": "peer_industry",
+            "label": "同群采纳-行业",
+            "auc": 0.581173,
+            "ci_low": 0.559269,
+            "ci_high": 0.603104,
+            "crosses_random": false,
+            "status": "positive",
+            "note": "",
+            "n": 16773,
+            "n_pos": 687,
+            "null_auc": {
+              "relations_shuffled": 0.581173,
+              "affiliations_shuffled": 0.518689
+            }
+          },
+          {
+            "channel": "lookalike",
+            "label": "相似人群(kNN)",
+            "auc": 0.626554,
+            "ci_low": 0.605699,
+            "ci_high": 0.646845,
+            "crosses_random": false,
+            "status": "positive",
+            "note": "",
+            "n": 16773,
+            "n_pos": 687,
+            "null_auc": {
+              "relations_shuffled": 0.626554,
+              "affiliations_shuffled": 0.623808,
+              "lookalike_random_neighbors": 0.497443
+            }
+          }
+        ],
+        "channels": {
+          "weights": {
+            "self": 1.0678547394833495,
+            "path": 0.13800514978513276,
+            "peer_company": 0.11310860392528929,
+            "peer_industry": 0.16889862555533816,
+            "lookalike": 0.10697599157325385,
+            "group": 0.28200722948062745
+          },
+          "weights_raw": {
+            "self": 1.0678547394833495,
+            "path": 0.13800514978513276,
+            "peer_company": 0.11310860392528929,
+            "peer_industry": 0.16889862555533816,
+            "lookalike": 0.10697599157325385,
+            "group": 0.28200722948062745
+          },
+          "status": {
+            "self": {
+              "weight": 1.0678547394833495,
+              "raw_weight": 1.0678547394833495,
+              "active": true,
+              "note": ""
+            },
+            "path": {
+              "weight": 0.13800514978513276,
+              "raw_weight": 0.13800514978513276,
+              "active": true,
+              "note": ""
+            },
+            "peer_company": {
+              "weight": 0.11310860392528929,
+              "raw_weight": 0.11310860392528929,
+              "active": true,
+              "note": ""
+            },
+            "peer_industry": {
+              "weight": 0.16889862555533816,
+              "raw_weight": 0.16889862555533816,
+              "active": true,
+              "note": ""
+            },
+            "lookalike": {
+              "weight": 0.10697599157325385,
+              "raw_weight": 0.10697599157325385,
+              "active": true,
+              "note": ""
+            },
+            "group": {
+              "weight": 0.28200722948062745,
+              "raw_weight": 0.28200722948062745,
+              "active": true,
+              "note": ""
+            }
+          },
+          "intercept": -3.802366,
+          "base_rate": 0.032541
+        },
+        "subgroups": {
+          "no_kinship": {
+            "n": 2401,
+            "n_pos": 67,
+            "base_rate": 0.0279,
+            "channels": {
+              "self": {
+                "label": "自身特征",
+                "auc": 0.697931,
+                "ci_low": 0.630668,
+                "ci_high": 0.764999,
+                "n_boot": 500
+              },
+              "path": {
+                "label": "家庭路径",
+                "auc": 0.503722,
+                "ci_low": 0.459125,
+                "ci_high": 0.556083,
+                "n_boot": 500
+              },
+              "peer_company": {
+                "label": "同群采纳-公司",
+                "auc": 0.533071,
+                "ci_low": 0.472296,
+                "ci_high": 0.601188,
+                "n_boot": 500
+              },
+              "peer_industry": {
+                "label": "同群采纳-行业",
+                "auc": 0.510484,
+                "ci_low": 0.446208,
+                "ci_high": 0.578539,
+                "n_boot": 500
+              },
+              "lookalike": {
+                "label": "相似人群(kNN)",
+                "auc": 0.636199,
+                "ci_low": 0.571503,
+                "ci_high": 0.701306,
+                "n_boot": 500
+              }
+            },
+            "full": {
+              "auc": 0.7007,
+              "ci_low": 0.630616,
+              "ci_high": 0.770887,
+              "n_boot": 500
+            }
+          },
+          "family_task": {
+            "n": 3814,
+            "n_pos": 258,
+            "base_rate": 0.0676,
+            "channels": {
+              "self": {
+                "label": "自身特征",
+                "auc": 0.690115,
+                "ci_low": 0.655089,
+                "ci_high": 0.721997,
+                "n_boot": 500
+              },
+              "path": {
+                "label": "家庭路径",
+                "auc": 0.49883,
+                "ci_low": 0.463294,
+                "ci_high": 0.53515,
+                "n_boot": 500
+              },
+              "peer_company": {
+                "label": "同群采纳-公司",
+                "auc": 0.467741,
+                "ci_low": 0.431159,
+                "ci_high": 0.504744,
+                "n_boot": 500
+              },
+              "peer_industry": {
+                "label": "同群采纳-行业",
+                "auc": 0.468816,
+                "ci_low": 0.43236,
+                "ci_high": 0.506405,
+                "n_boot": 500
+              },
+              "lookalike": {
+                "label": "相似人群(kNN)",
+                "auc": 0.610286,
+                "ci_low": 0.57695,
+                "ci_high": 0.640933,
+                "n_boot": 500
+              }
+            },
+            "full": {
+              "auc": 0.64725,
+              "ci_low": 0.614683,
+              "ci_high": 0.682933,
+              "n_boot": 500
+            },
+            "decision_makers": [
+              "C00001",
+              "C00007",
+              "C00012",
+              "C00021",
+              "C00039",
+              "C00055",
+              "C00056",
+              "C00062",
+              "C00077",
+              "C00078",
+              "C00082",
+              "C00092",
+              "C00118",
+              "C00119",
+              "C00126",
+              "C00129",
+              "C29232",
+              "C00143",
+              "C00146",
+              "C00151"
+            ],
+            "nulls": {
+              "relations_shuffled": {
+                "full": {
+                  "auc": 0.6402869699427107,
+                  "ci_low": null,
+                  "ci_high": null,
+                  "n_boot": 0
+                },
+                "channels": {
+                  "self": {
+                    "label": "自身特征",
+                    "auc": 0.6901154070857421,
+                    "ci_low": null,
+                    "ci_high": null,
+                    "n_boot": 0
+                  },
+                  "path": {
+                    "label": "家庭路径",
+                    "auc": 0.48433262702627294,
+                    "ci_low": null,
+                    "ci_high": null,
+                    "n_boot": 0
+                  },
+                  "peer_company": {
+                    "label": "同群采纳-公司",
+                    "auc": 0.46774095098577795,
+                    "ci_low": null,
+                    "ci_high": null,
+                    "n_boot": 0
+                  },
+                  "peer_industry": {
+                    "label": "同群采纳-行业",
+                    "auc": 0.4688156712969018,
+                    "ci_low": null,
+                    "ci_high": null,
+                    "n_boot": 0
+                  },
+                  "lookalike": {
+                    "label": "相似人群(kNN)",
+                    "auc": 0.610286359553893,
+                    "ci_low": null,
+                    "ci_high": null,
+                    "n_boot": 0
+                  }
+                }
+              },
+              "affiliations_shuffled": {
+                "full": {
+                  "auc": 0.6719421700194452,
+                  "ci_low": null,
+                  "ci_high": null,
+                  "n_boot": 0
+                },
+                "channels": {
+                  "self": {
+                    "label": "自身特征",
+                    "auc": 0.6901154070857421,
+                    "ci_low": null,
+                    "ci_high": null,
+                    "n_boot": 0
+                  },
+                  "path": {
+                    "label": "家庭路径",
+                    "auc": 0.49882990643611413,
+                    "ci_low": null,
+                    "ci_high": null,
+                    "n_boot": 0
+                  },
+                  "peer_company": {
+                    "label": "同群采纳-公司",
+                    "auc": 0.49385469258203196,
+                    "ci_low": null,
+                    "ci_high": null,
+                    "n_boot": 0
+                  },
+                  "peer_industry": {
+                    "label": "同群采纳-行业",
+                    "auc": 0.5109744639478205,
+                    "ci_low": null,
+                    "ci_high": null,
+                    "n_boot": 0
+                  },
+                  "lookalike": {
+                    "label": "相似人群(kNN)",
+                    "auc": 0.6059269844176455,
+                    "ci_low": null,
+                    "ci_high": null,
+                    "n_boot": 0
+                  }
+                }
+              },
+              "lookalike_random_neighbors": {
+                "full": {
+                  "auc": 0.6334440753045403,
+                  "ci_low": null,
+                  "ci_high": null,
+                  "n_boot": 0
+                },
+                "channels": {
+                  "self": {
+                    "label": "自身特征",
+                    "auc": 0.6901154070857421,
+                    "ci_low": null,
+                    "ci_high": null,
+                    "n_boot": 0
+                  },
+                  "path": {
+                    "label": "家庭路径",
+                    "auc": 0.49882990643611413,
+                    "ci_low": null,
+                    "ci_high": null,
+                    "n_boot": 0
+                  },
+                  "peer_company": {
+                    "label": "同群采纳-公司",
+                    "auc": 0.46774095098577795,
+                    "ci_low": null,
+                    "ci_high": null,
+                    "n_boot": 0
+                  },
+                  "peer_industry": {
+                    "label": "同群采纳-行业",
+                    "auc": 0.4688156712969018,
+                    "ci_low": null,
+                    "ci_high": null,
+                    "n_boot": 0
+                  },
+                  "lookalike": {
+                    "label": "相似人群(kNN)",
+                    "auc": 0.4944683513398035,
+                    "ci_low": null,
+                    "ci_high": null,
+                    "n_boot": 0
+                  }
+                }
+              }
+            }
+          }
+        },
+        "family_stage_source": "customer_table",
+        "timing": {
+          "load_train": 4.12,
+          "fit_train": 9.41,
+          "load_eval": 4.6,
+          "apply_eval": 9.24,
+          "null_controls": 56.48,
+          "lookalike_random": 0.09,
+          "channel_health": 17.93,
+          "subgroup_no_kinship": 4.14,
+          "subgroup_family": 6.42
+        },
+        "diagnostics": {
+          "target_product": "INS_CI",
+          "as_of": "2023-12",
+          "n_customers": 30000,
+          "n_eligible": 24344,
+          "n_minors": 5656,
+          "base_holder_rate": 0.2959,
+          "n_target_holders": 7203,
+          "n_covered_insured": 796,
+          "n_candidates": 16773,
+          "coverage": {
+            "relations": 0.9062,
+            "affiliations": 0.7932,
+            "holdings": 0.843,
+            "eligible_with_relation": 0.9231
+          },
+          "join_issues": {
+            "relations": 0,
+            "affiliations": 0,
+            "holdings": 0
+          },
+          "relation_types": {
+            "guardian": {
+              "edges": 10412,
+              "customers": 16669,
+              "share": 0.2532
+            },
+            "joint_account": {
+              "edges": 6189,
+              "customers": 12378,
+              "share": 0.1505
+            },
+            "co_borrower": {
+              "edges": 2937,
+              "customers": 5415,
+              "share": 0.0714
+            },
+            "policyholder_insured": {
+              "edges": 13416,
+              "customers": 17318,
+              "share": 0.3262
+            },
+            "shared_address": {
+              "edges": 8173,
+              "customers": 14715,
+              "share": 0.1987
+            }
+          },
+          "company_size": {
+            "n_groups": 429,
+            "median": 34,
+            "p90": 87,
+            "max": 384,
+            "n_le_5": 11,
+            "n_ge_30": 257,
+            "employees_in_ge_30": 16225
+          },
+          "industry_size": {
+            "n_groups": 24,
+            "median": 911,
+            "p90": 1079,
+            "max": 2189,
+            "n_le_5": 0,
+            "n_ge_30": 24,
+            "employees_in_ge_30": 23797
+          },
+          "profile_bucket_size": {
+            "n_groups": 213,
+            "median": 86,
+            "p90": 262,
+            "max": 575,
+            "n_le_5": 23,
+            "n_ge_30": 151,
+            "employees_in_ge_30": 23700
+          },
+          "affiliation": {
+            "n_rows": 52894,
+            "company_rows": 19274,
+            "industry_rows": 23797,
+            "multi_company_customers": 0,
+            "n_companies": 429,
+            "n_industries": 24
+          },
+          "products": [
+            {
+              "product_id": "INS_ANN",
+              "role": "insured",
+              "rows": 3813
+            },
+            {
+              "product_id": "INS_ANN",
+              "role": "policyholder",
+              "rows": 6264
+            },
+            {
+              "product_id": "INS_CI",
+              "role": "insured",
+              "rows": 2441
+            },
+            {
+              "product_id": "INS_CI",
+              "role": "policyholder",
+              "rows": 8254
+            },
+            {
+              "product_id": "INS_MED",
+              "role": "insured",
+              "rows": 10117
+            },
+            {
+              "product_id": "INS_MED",
+              "role": "policyholder",
+              "rows": 16544
+            },
+            {
+              "product_id": "WM_FUND",
+              "role": "holder",
+              "rows": 5311
+            },
+            {
+              "product_id": "WM_SAFE",
+              "role": "holder",
+              "rows": 8174
+            }
+          ],
+          "config": {
+            "max_hops": 2,
+            "hop_decay": 0.5,
+            "prior_strength": 20.0,
+            "role_weights": {
+              "joint_account": 1.0,
+              "guardian": 0.9,
+              "policyholder_insured": 0.75,
+              "co_borrower": 0.55,
+              "shared_address": 0.2
+            },
+            "hop_definition": "1 跳 = 跨过 1 张业务单据（监护人/联名账户/共同借款/保单/同住地址）"
+          },
+          "channels": {
+            "weights": {
+              "self": 1.0678547394833495,
+              "path": 0.13800514978513276,
+              "peer_company": 0.11310860392528929,
+              "peer_industry": 0.16889862555533816,
+              "lookalike": 0.10697599157325385,
+              "group": 0.28200722948062745
+            },
+            "weights_raw": {
+              "self": 1.0678547394833495,
+              "path": 0.13800514978513276,
+              "peer_company": 0.11310860392528929,
+              "peer_industry": 0.16889862555533816,
+              "lookalike": 0.10697599157325385,
+              "group": 0.28200722948062745
+            },
+            "status": {
+              "self": {
+                "weight": 1.0678547394833495,
+                "raw_weight": 1.0678547394833495,
+                "active": true,
+                "note": ""
+              },
+              "path": {
+                "weight": 0.13800514978513276,
+                "raw_weight": 0.13800514978513276,
+                "active": true,
+                "note": ""
+              },
+              "peer_company": {
+                "weight": 0.11310860392528929,
+                "raw_weight": 0.11310860392528929,
+                "active": true,
+                "note": ""
+              },
+              "peer_industry": {
+                "weight": 0.16889862555533816,
+                "raw_weight": 0.16889862555533816,
+                "active": true,
+                "note": ""
+              },
+              "lookalike": {
+                "weight": 0.10697599157325385,
+                "raw_weight": 0.10697599157325385,
+                "active": true,
+                "note": ""
+              },
+              "group": {
+                "weight": 0.28200722948062745,
+                "raw_weight": 0.28200722948062745,
+                "active": true,
+                "note": ""
+              }
+            },
+            "intercept": -3.802366,
+            "base_rate": 0.032541,
+            "path_nonzero_rate": 0.578
+          }
+        },
+        "null_controls": {
+          "relations_shuffled": "同一 rel_type 内随机重连 dst，保度数/类型/时间",
+          "affiliations_shuffled": "同一 org_type 内随机置换 customer_id，保组织规模",
+          "lookalike_random_neighbors": "邻居数仍为 K，随机选人（保度）"
+        }
+      }
+    }
+  ],
+  "aggregate": [
+    {
+      "arm": "random",
+      "label": "随机分数",
+      "auroc_mean": 0.5113083333333334,
+      "auroc_sd": 0.012322975303608015,
+      "ap_mean": 0.04113733333333333,
+      "ap_sd": 0.004660609545256212,
+      "lift_1_mean": 1.3991999999999998,
+      "lift_1_sd": 0.46819714864573875,
+      "lift_5_mean": 1.1437666666666668,
+      "lift_5_sd": 0.3004940154700811,
+      "lift_10_mean": 1.0366333333333333,
+      "lift_10_sd": 0.1323416160296274,
+      "n_seeds_active": 3,
+      "n_seeds": 3,
+      "note": ""
+    },
+    {
+      "arm": "degree_only",
+      "label": "仅关系度数",
+      "auroc_mean": 0.561782,
+      "auroc_sd": 0.020695406519322126,
+      "ap_mean": 0.04629066666666667,
+      "ap_sd": 0.0075927809354236825,
+      "lift_1_mean": 1.3539333333333332,
+      "lift_1_sd": 0.685110869373223,
+      "lift_5_mean": 1.3374333333333333,
+      "lift_5_sd": 0.1722040166004653,
+      "lift_10_mean": 1.3149333333333333,
+      "lift_10_sd": 0.1639980589316024,
+      "n_seeds_active": 3,
+      "n_seeds": 3,
+      "note": ""
+    },
+    {
+      "arm": "self_only",
+      "label": "仅自身特征",
+      "auroc_mean": 0.6525676666666667,
+      "auroc_sd": 0.01019920792676241,
+      "ap_mean": 0.08535599999999999,
+      "ap_sd": 0.012668476782944346,
+      "lift_1_mean": 4.613700000000001,
+      "lift_1_sd": 0.3498777929506242,
+      "lift_5_mean": 3.3264333333333336,
+      "lift_5_sd": 0.2871248044550197,
+      "lift_10_mean": 2.7389999999999994,
+      "lift_10_sd": 0.13310011269717242,
+      "n_seeds_active": 3,
+      "n_seeds": 3,
+      "note": ""
+    },
+    {
+      "arm": "path_only",
+      "label": "仅家庭路径",
+      "auroc_mean": 0.565694,
+      "auroc_sd": 0.016138642786802146,
+      "ap_mean": 0.049055999999999995,
+      "ap_sd": 0.006422266500231833,
+      "lift_1_mean": 1.5849,
+      "lift_1_sd": 0.4140688348572011,
+      "lift_5_mean": 1.4928333333333335,
+      "lift_5_sd": 0.2721626780683445,
+      "lift_10_mean": 1.4622,
+      "lift_10_sd": 0.15504002708978096,
+      "n_seeds_active": 3,
+      "n_seeds": 3,
+      "note": ""
+    },
+    {
+      "arm": "peer_company_only",
+      "label": "仅同群采纳·公司",
+      "auroc_mean": 0.559689,
+      "auroc_sd": 0.02642776511549926,
+      "ap_mean": 0.05045133333333333,
+      "ap_sd": 0.002857573154502495,
+      "lift_1_mean": 1.7816333333333334,
+      "lift_1_sd": 0.70364369060863,
+      "lift_5_mean": 1.7823666666666664,
+      "lift_5_sd": 0.4411328182456314,
+      "lift_10_mean": 1.5267666666666664,
+      "lift_10_sd": 0.35203415080547695,
+      "n_seeds_active": 3,
+      "n_seeds": 3,
+      "note": ""
+    },
+    {
+      "arm": "peer_industry_only",
+      "label": "仅同群采纳·行业",
+      "auroc_mean": 0.5941486666666668,
+      "auroc_sd": 0.017530728003518063,
+      "ap_mean": 0.05477566666666667,
+      "ap_sd": 0.0029478806511345286,
+      "lift_1_mean": 2.148633333333333,
+      "lift_1_sd": 1.4481172270687663,
+      "lift_5_mean": 1.8961666666666666,
+      "lift_5_sd": 0.8823234233167186,
+      "lift_10_mean": 1.6622666666666666,
+      "lift_10_sd": 0.4213702093567286,
+      "n_seeds_active": 3,
+      "n_seeds": 3,
+      "note": ""
+    },
+    {
+      "arm": "lookalike_only",
+      "label": "仅相似人群 kNN",
+      "auroc_mean": 0.626019,
+      "auroc_sd": 0.0038008453007193203,
+      "ap_mean": 0.05942,
+      "ap_sd": 0.006984326953973446,
+      "lift_1_mean": 0.8148,
+      "lift_1_sd": 0.3056763648043467,
+      "lift_5_mean": 2.1085333333333334,
+      "lift_5_sd": 0.1778839603037141,
+      "lift_10_mean": 2.0991,
+      "lift_10_sd": 0.16226062368917482,
+      "n_seeds_active": 3,
+      "n_seeds": 3,
+      "note": ""
+    },
+    {
+      "arm": "peer_only",
+      "label": "同群采纳（公司+行业，合并臂）",
+      "auroc_mean": 0.597854,
+      "auroc_sd": 0.025511854323039717,
+      "ap_mean": 0.058122,
+      "ap_sd": 0.003875706000201771,
+      "lift_1_mean": 2.267933333333333,
+      "lift_1_sd": 0.900326909146524,
+      "lift_5_mean": 2.065066666666667,
+      "lift_5_sd": 0.7702166015695411,
+      "lift_10_mean": 1.8637666666666668,
+      "lift_10_sd": 0.25483595376895574,
+      "n_seeds_active": 3,
+      "n_seeds": 3,
+      "note": ""
+    },
+    {
+      "arm": "full",
+      "label": "全模型（自身+路径+同群+相似人群）",
+      "auroc_mean": 0.6998576666666666,
+      "auroc_sd": 0.008471112225282629,
+      "ap_mean": 0.09275966666666667,
+      "ap_sd": 0.012388792408194328,
+      "lift_1_mean": 4.214966666666666,
+      "lift_1_sd": 0.32362268667899846,
+      "lift_5_mean": 3.3562333333333334,
+      "lift_5_sd": 0.4439676151853119,
+      "lift_10_mean": 2.7023666666666664,
+      "lift_10_sd": 0.1015918467857205,
+      "n_seeds_active": 3,
+      "n_seeds": 3,
+      "note": ""
+    },
+    {
+      "arm": "full_relations_shuffled",
+      "label": "全模型 · 关系打乱",
+      "auroc_mean": 0.6888213333333333,
+      "auroc_sd": 0.005019926526686726,
+      "ap_mean": 0.09096833333333333,
+      "ap_sd": 0.010686005115726524,
+      "lift_1_mean": 4.517433333333333,
+      "lift_1_sd": 0.5651056921792004,
+      "lift_5_mean": 3.374966666666667,
+      "lift_5_sd": 0.2395643615676869,
+      "lift_10_mean": 2.7388,
+      "lift_10_sd": 0.17315908870169067,
+      "n_seeds_active": 3,
+      "n_seeds": 3,
+      "note": ""
+    },
+    {
+      "arm": "full_affiliations_shuffled",
+      "label": "全模型 · 归属打乱",
+      "auroc_mean": 0.6672056666666667,
+      "auroc_sd": 0.005736144553036741,
+      "ap_mean": 0.08507866666666668,
+      "ap_sd": 0.014789971748902472,
+      "lift_1_mean": 4.258533333333333,
+      "lift_1_sd": 1.039126384677693,
+      "lift_5_mean": 3.1911,
+      "lift_5_sd": 0.27132946762193,
+      "lift_10_mean": 2.6750000000000003,
+      "lift_10_sd": 0.12322041227004549,
+      "n_seeds_active": 3,
+      "n_seeds": 3,
+      "note": ""
+    },
+    {
+      "arm": "path_only_relations_shuffled",
+      "label": "家庭路径 · 关系打乱",
+      "auroc_mean": NaN,
+      "auroc_sd": NaN,
+      "ap_mean": NaN,
+      "ap_sd": NaN,
+      "lift_1_mean": NaN,
+      "lift_1_sd": NaN,
+      "lift_5_mean": NaN,
+      "lift_5_sd": NaN,
+      "lift_10_mean": NaN,
+      "lift_10_sd": NaN,
+      "n_seeds_active": 0,
+      "n_seeds": 3,
+      "note": "该通道本轮不参与（训练期信号为负，已置零）"
+    },
+    {
+      "arm": "path_only_affiliations_shuffled",
+      "label": "家庭路径 · 归属打乱",
+      "auroc_mean": 0.565694,
+      "auroc_sd": 0.016138642786802146,
+      "ap_mean": 0.049055999999999995,
+      "ap_sd": 0.006422266500231833,
+      "lift_1_mean": 1.5849,
+      "lift_1_sd": 0.4140688348572011,
+      "lift_5_mean": 1.4928333333333335,
+      "lift_5_sd": 0.2721626780683445,
+      "lift_10_mean": 1.4622,
+      "lift_10_sd": 0.15504002708978096,
+      "n_seeds_active": 3,
+      "n_seeds": 3,
+      "note": ""
+    },
+    {
+      "arm": "peer_company_only_relations_shuffled",
+      "label": "同群·公司 · 关系打乱",
+      "auroc_mean": 0.559689,
+      "auroc_sd": 0.02642776511549926,
+      "ap_mean": 0.05045133333333333,
+      "ap_sd": 0.002857573154502495,
+      "lift_1_mean": 1.7816333333333334,
+      "lift_1_sd": 0.70364369060863,
+      "lift_5_mean": 1.7823666666666664,
+      "lift_5_sd": 0.4411328182456314,
+      "lift_10_mean": 1.5267666666666664,
+      "lift_10_sd": 0.35203415080547695,
+      "n_seeds_active": 3,
+      "n_seeds": 3,
+      "note": ""
+    },
+    {
+      "arm": "peer_company_only_affiliations_shuffled",
+      "label": "同群·公司 · 归属打乱",
+      "auroc_mean": NaN,
+      "auroc_sd": NaN,
+      "ap_mean": NaN,
+      "ap_sd": NaN,
+      "lift_1_mean": NaN,
+      "lift_1_sd": NaN,
+      "lift_5_mean": NaN,
+      "lift_5_sd": NaN,
+      "lift_10_mean": NaN,
+      "lift_10_sd": NaN,
+      "n_seeds_active": 0,
+      "n_seeds": 3,
+      "note": "该通道本轮不参与（训练期信号为负，已置零）"
+    },
+    {
+      "arm": "peer_industry_only_relations_shuffled",
+      "label": "同群·行业 · 关系打乱",
+      "auroc_mean": 0.5941486666666668,
+      "auroc_sd": 0.017530728003518063,
+      "ap_mean": 0.05477566666666667,
+      "ap_sd": 0.0029478806511345286,
+      "lift_1_mean": 2.148633333333333,
+      "lift_1_sd": 1.4481172270687663,
+      "lift_5_mean": 1.8961666666666666,
+      "lift_5_sd": 0.8823234233167186,
+      "lift_10_mean": 1.6622666666666666,
+      "lift_10_sd": 0.4213702093567286,
+      "n_seeds_active": 3,
+      "n_seeds": 3,
+      "note": ""
+    },
+    {
+      "arm": "peer_industry_only_affiliations_shuffled",
+      "label": "同群·行业 · 归属打乱",
+      "auroc_mean": 0.5096335,
+      "auroc_sd": 0.012806410914069553,
+      "ap_mean": 0.0418955,
+      "ap_sd": 0.002853175862087722,
+      "lift_1_mean": 0.94745,
+      "lift_1_sd": 0.7153799305264302,
+      "lift_5_mean": 1.00875,
+      "lift_5_sd": 0.2607102702234801,
+      "lift_10_mean": 1.1271,
+      "lift_10_sd": 0.11497556262093253,
+      "n_seeds_active": 2,
+      "n_seeds": 3,
+      "note": ""
+    },
+    {
+      "arm": "peer_only_relations_shuffled",
+      "label": "同群合并 · 关系打乱",
+      "auroc_mean": 0.5978530000000001,
+      "auroc_sd": 0.02550884969966306,
+      "ap_mean": 0.05810866666666667,
+      "ap_sd": 0.0038693959907630743,
+      "lift_1_mean": 2.267933333333333,
+      "lift_1_sd": 0.900326909146524,
+      "lift_5_mean": 2.065066666666667,
+      "lift_5_sd": 0.7702166015695411,
+      "lift_10_mean": 1.8579999999999999,
+      "lift_10_sd": 0.24515234039266273,
+      "n_seeds_active": 3,
+      "n_seeds": 3,
+      "note": ""
+    },
+    {
+      "arm": "peer_only_affiliations_shuffled",
+      "label": "同群合并 · 归属打乱",
+      "auroc_mean": 0.5096335,
+      "auroc_sd": 0.012806410914069553,
+      "ap_mean": 0.0418955,
+      "ap_sd": 0.002853175862087722,
+      "lift_1_mean": 0.94745,
+      "lift_1_sd": 0.7153799305264302,
+      "lift_5_mean": 1.00875,
+      "lift_5_sd": 0.2607102702234801,
+      "lift_10_mean": 1.1271,
+      "lift_10_sd": 0.11497556262093253,
+      "n_seeds_active": 2,
+      "n_seeds": 3,
+      "note": ""
+    },
+    {
+      "arm": "lookalike_only_relations_shuffled",
+      "label": "相似人群 · 关系打乱",
+      "auroc_mean": 0.626019,
+      "auroc_sd": 0.0038008453007193203,
+      "ap_mean": 0.05942,
+      "ap_sd": 0.006984326953973446,
+      "lift_1_mean": 0.8148,
+      "lift_1_sd": 0.3056763648043467,
+      "lift_5_mean": 2.1085333333333334,
+      "lift_5_sd": 0.1778839603037141,
+      "lift_10_mean": 2.0991,
+      "lift_10_sd": 0.16226062368917482,
+      "n_seeds_active": 3,
+      "n_seeds": 3,
+      "note": ""
+    },
+    {
+      "arm": "lookalike_only_affiliations_shuffled",
+      "label": "相似人群 · 归属打乱",
+      "auroc_mean": 0.6187803333333334,
+      "auroc_sd": 0.008575151913134495,
+      "ap_mean": 0.058550333333333336,
+      "ap_sd": 0.007457704830129259,
+      "lift_1_mean": 0.9309,
+      "lift_1_sd": 0.16914966745459484,
+      "lift_5_mean": 2.035,
+      "lift_5_sd": 0.20978148154687054,
+      "lift_10_mean": 2.0314,
+      "lift_10_sd": 0.06486763445663796,
+      "n_seeds_active": 3,
+      "n_seeds": 3,
+      "note": ""
+    },
+    {
+      "arm": "lookalike_only_random_neighbors",
+      "label": "相似人群 · 随机邻居（保度）",
+      "auroc_mean": 0.4936306666666667,
+      "auroc_sd": 0.007053859676328516,
+      "ap_mean": 0.03831299999999999,
+      "ap_sd": 0.0027906302155606376,
+      "lift_1_mean": 0.8769333333333335,
+      "lift_1_sd": 0.7370586159413194,
+      "lift_5_mean": 1.0019666666666665,
+      "lift_5_sd": 0.29873287956522854,
+      "lift_10_mean": 0.9204,
+      "lift_10_sd": 0.12904386850989863,
+      "n_seeds_active": 3,
+      "n_seeds": 3,
+      "note": ""
+    },
+    {
+      "arm": "full_lookalike_random_neighbors",
+      "label": "全模型 · 相似人群换成随机邻居",
+      "auroc_mean": 0.6975436666666667,
+      "auroc_sd": 0.008968266294737966,
+      "ap_mean": 0.09170333333333335,
+      "ap_sd": 0.012949550275331312,
+      "lift_1_mean": 4.4510000000000005,
+      "lift_1_sd": 0.7359525867880351,
+      "lift_5_mean": 3.2045333333333335,
+      "lift_5_sd": 0.44526554249496275,
+      "lift_10_mean": 2.6725666666666665,
+      "lift_10_sd": 0.17887298100421234,
+      "n_seeds_active": 3,
+      "n_seeds": 3,
+      "note": ""
+    }
+  ],
+  "channel_health": [
+    {
+      "seed": 1,
+      "channel": "self",
+      "label": "自身特征",
+      "n": 16793,
+      "n_pos": 577,
+      "auc": 0.644606,
+      "ci_low": 0.618519,
+      "ci_high": 0.669526,
+      "null_relations_shuffled": 0.644606,
+      "null_affiliations_shuffled": 0.644606,
+      "null_lookalike_random_neighbors": NaN
+    },
+    {
+      "seed": 1,
+      "channel": "path",
+      "label": "家庭路径",
+      "n": 16793,
+      "n_pos": 577,
+      "auc": 0.569145,
+      "ci_low": 0.546433,
+      "ci_high": 0.595067,
+      "null_relations_shuffled": 0.53713,
+      "null_affiliations_shuffled": 0.569145,
+      "null_lookalike_random_neighbors": NaN
+    },
+    {
+      "seed": 1,
+      "channel": "peer_company",
+      "label": "同群采纳-公司",
+      "n": 16793,
+      "n_pos": 577,
+      "auc": 0.577474,
+      "ci_low": 0.553087,
+      "ci_high": 0.601448,
+      "null_relations_shuffled": 0.577474,
+      "null_affiliations_shuffled": 0.494308,
+      "null_lookalike_random_neighbors": NaN
+    },
+    {
+      "seed": 1,
+      "channel": "peer_industry",
+      "label": "同群采纳-行业",
+      "n": 16793,
+      "n_pos": 577,
+      "auc": 0.587181,
+      "ci_low": 0.562093,
+      "ci_high": 0.610341,
+      "null_relations_shuffled": 0.587181,
+      "null_affiliations_shuffled": 0.514049,
+      "null_lookalike_random_neighbors": NaN
+    },
+    {
+      "seed": 1,
+      "channel": "lookalike",
+      "label": "相似人群(kNN)",
+      "n": 16793,
+      "n_pos": 577,
+      "auc": 0.621979,
+      "ci_low": 0.595042,
+      "ci_high": 0.645322,
+      "null_relations_shuffled": 0.621979,
+      "null_affiliations_shuffled": 0.608879,
+      "null_lookalike_random_neighbors": 0.497958
+    },
+    {
+      "seed": 2,
+      "channel": "self",
+      "label": "自身特征",
+      "n": 16892,
+      "n_pos": 679,
+      "auc": 0.649033,
+      "ci_low": 0.626286,
+      "ci_high": 0.671404,
+      "null_relations_shuffled": 0.649033,
+      "null_affiliations_shuffled": 0.649033,
+      "null_lookalike_random_neighbors": NaN
+    },
+    {
+      "seed": 2,
+      "channel": "path",
+      "label": "家庭路径",
+      "n": 16892,
+      "n_pos": 679,
+      "auc": 0.579828,
+      "ci_low": 0.557396,
+      "ci_high": 0.602908,
+      "null_relations_shuffled": 0.566754,
+      "null_affiliations_shuffled": 0.579828,
+      "null_lookalike_random_neighbors": NaN
+    },
+    {
+      "seed": 2,
+      "channel": "peer_company",
+      "label": "同群采纳-公司",
+      "n": 16892,
+      "n_pos": 679,
+      "auc": 0.572272,
+      "ci_low": 0.549756,
+      "ci_high": 0.593779,
+      "null_relations_shuffled": 0.572272,
+      "null_affiliations_shuffled": 0.527492,
+      "null_lookalike_random_neighbors": NaN
+    },
+    {
+      "seed": 2,
+      "channel": "peer_industry",
+      "label": "同群采纳-行业",
+      "n": 16892,
+      "n_pos": 679,
+      "auc": 0.614092,
+      "ci_low": 0.593789,
+      "ci_high": 0.633988,
+      "null_relations_shuffled": 0.614092,
+      "null_affiliations_shuffled": 0.500578,
+      "null_lookalike_random_neighbors": NaN
+    },
+    {
+      "seed": 2,
+      "channel": "lookalike",
+      "label": "相似人群(kNN)",
+      "n": 16892,
+      "n_pos": 679,
+      "auc": 0.629524,
+      "ci_low": 0.607671,
+      "ci_high": 0.651773,
+      "null_relations_shuffled": 0.629524,
+      "null_affiliations_shuffled": 0.623654,
+      "null_lookalike_random_neighbors": 0.485491
+    },
+    {
+      "seed": 3,
+      "channel": "self",
+      "label": "自身特征",
+      "n": 16773,
+      "n_pos": 687,
+      "auc": 0.664064,
+      "ci_low": 0.642106,
+      "ci_high": 0.683764,
+      "null_relations_shuffled": 0.664064,
+      "null_affiliations_shuffled": 0.664064,
+      "null_lookalike_random_neighbors": NaN
+    },
+    {
+      "seed": 3,
+      "channel": "path",
+      "label": "家庭路径",
+      "n": 16773,
+      "n_pos": 687,
+      "auc": 0.548109,
+      "ci_low": 0.526968,
+      "ci_high": 0.571168,
+      "null_relations_shuffled": 0.537913,
+      "null_affiliations_shuffled": 0.548109,
+      "null_lookalike_random_neighbors": NaN
+    },
+    {
+      "seed": 3,
+      "channel": "peer_company",
+      "label": "同群采纳-公司",
+      "n": 16773,
+      "n_pos": 687,
+      "auc": 0.529321,
+      "ci_low": 0.506048,
+      "ci_high": 0.551496,
+      "null_relations_shuffled": 0.529321,
+      "null_affiliations_shuffled": 0.512435,
+      "null_lookalike_random_neighbors": NaN
+    },
+    {
+      "seed": 3,
+      "channel": "peer_industry",
+      "label": "同群采纳-行业",
+      "n": 16773,
+      "n_pos": 687,
+      "auc": 0.581173,
+      "ci_low": 0.559269,
+      "ci_high": 0.603104,
+      "null_relations_shuffled": 0.581173,
+      "null_affiliations_shuffled": 0.518689,
+      "null_lookalike_random_neighbors": NaN
+    },
+    {
+      "seed": 3,
+      "channel": "lookalike",
+      "label": "相似人群(kNN)",
+      "n": 16773,
+      "n_pos": 687,
+      "auc": 0.626554,
+      "ci_low": 0.605699,
+      "ci_high": 0.646845,
+      "null_relations_shuffled": 0.626554,
+      "null_affiliations_shuffled": 0.623808,
+      "null_lookalike_random_neighbors": 0.497443
+    }
+  ],
+  "subgroups": [
+    {
+      "subgroup": "无任何亲属关系边",
+      "channel": "self",
+      "label": "自身特征",
+      "unit": "customer",
+      "n_mean": 2435,
+      "n_pos_mean": 59,
+      "base_rate": 0.0243,
+      "auc_mean": 0.6285243333333334,
+      "auc_sd": 0.0677345160042746,
+      "ci_low_mean": 0.5557826666666666,
+      "ci_high_mean": 0.701993,
+      "n_seeds": 3
+    },
+    {
+      "subgroup": "无任何亲属关系边",
+      "channel": "path",
+      "label": "家庭路径",
+      "unit": "customer",
+      "n_mean": 2435,
+      "n_pos_mean": 59,
+      "base_rate": 0.0243,
+      "auc_mean": 0.48995066666666665,
+      "auc_sd": 0.038145347099395155,
+      "ci_low_mean": 0.44955033333333333,
+      "ci_high_mean": 0.5378503333333334,
+      "n_seeds": 3
+    },
+    {
+      "subgroup": "无任何亲属关系边",
+      "channel": "peer_company",
+      "label": "同群采纳-公司",
+      "unit": "customer",
+      "n_mean": 2435,
+      "n_pos_mean": 59,
+      "base_rate": 0.0243,
+      "auc_mean": 0.5370786666666666,
+      "auc_sd": 0.028584988128969605,
+      "ci_low_mean": 0.46513866666666664,
+      "ci_high_mean": 0.6120390000000001,
+      "n_seeds": 3
+    },
+    {
+      "subgroup": "无任何亲属关系边",
+      "channel": "peer_industry",
+      "label": "同群采纳-行业",
+      "unit": "customer",
+      "n_mean": 2435,
+      "n_pos_mean": 59,
+      "base_rate": 0.0243,
+      "auc_mean": 0.5880283333333334,
+      "auc_sd": 0.06905308632011553,
+      "ci_low_mean": 0.516497,
+      "ci_high_mean": 0.6663983333333334,
+      "n_seeds": 3
+    },
+    {
+      "subgroup": "无任何亲属关系边",
+      "channel": "lookalike",
+      "label": "相似人群(kNN)",
+      "unit": "customer",
+      "n_mean": 2435,
+      "n_pos_mean": 59,
+      "base_rate": 0.0243,
+      "auc_mean": 0.6195103333333333,
+      "auc_sd": 0.035859515059929827,
+      "ci_low_mean": 0.5457246666666666,
+      "ci_high_mean": 0.688828,
+      "n_seeds": 3
+    },
+    {
+      "subgroup": "无任何亲属关系边",
+      "channel": "full",
+      "label": "全模型",
+      "unit": "customer",
+      "n_mean": 2435,
+      "n_pos_mean": 59,
+      "base_rate": 0.0243,
+      "auc_mean": 0.6831313333333333,
+      "auc_sd": 0.020267186714818912,
+      "ci_low_mean": 0.6134909999999999,
+      "ci_high_mean": 0.7565083333333334,
+      "n_seeds": 3
+    },
+    {
+      "subgroup": "父母给孩子买",
+      "channel": "self",
+      "label": "自身特征",
+      "unit": "family",
+      "n_mean": 3761,
+      "n_pos_mean": 227,
+      "base_rate": 0.0603,
+      "auc_mean": 0.7134276666666667,
+      "auc_sd": 0.02026173342370619,
+      "ci_low_mean": 0.676295,
+      "ci_high_mean": 0.745583,
+      "n_seeds": 3
+    },
+    {
+      "subgroup": "父母给孩子买",
+      "channel": "path",
+      "label": "家庭路径",
+      "unit": "family",
+      "n_mean": 3761,
+      "n_pos_mean": 227,
+      "base_rate": 0.0603,
+      "auc_mean": 0.4952606666666666,
+      "auc_sd": 0.025916007916601123,
+      "ci_low_mean": 0.456946,
+      "ci_high_mean": 0.5323666666666667,
+      "n_seeds": 3
+    },
+    {
+      "subgroup": "父母给孩子买",
+      "channel": "peer_company",
+      "label": "同群采纳-公司",
+      "unit": "family",
+      "n_mean": 3761,
+      "n_pos_mean": 227,
+      "base_rate": 0.0603,
+      "auc_mean": 0.5157686666666667,
+      "auc_sd": 0.04169628765649686,
+      "ci_low_mean": 0.4776456666666667,
+      "ci_high_mean": 0.5551940000000001,
+      "n_seeds": 3
+    },
+    {
+      "subgroup": "父母给孩子买",
+      "channel": "peer_industry",
+      "label": "同群采纳-行业",
+      "unit": "family",
+      "n_mean": 3761,
+      "n_pos_mean": 227,
+      "base_rate": 0.0603,
+      "auc_mean": 0.49788999999999994,
+      "auc_sd": 0.02808117867896573,
+      "ci_low_mean": 0.45872133333333337,
+      "ci_high_mean": 0.5381943333333333,
+      "n_seeds": 3
+    },
+    {
+      "subgroup": "父母给孩子买",
+      "channel": "lookalike",
+      "label": "相似人群(kNN)",
+      "unit": "family",
+      "n_mean": 3761,
+      "n_pos_mean": 227,
+      "base_rate": 0.0603,
+      "auc_mean": 0.6221556666666667,
+      "auc_sd": 0.012790686937507822,
+      "ci_low_mean": 0.5890313333333334,
+      "ci_high_mean": 0.653695,
+      "n_seeds": 3
+    },
+    {
+      "subgroup": "父母给孩子买",
+      "channel": "full",
+      "label": "全模型",
+      "unit": "family",
+      "n_mean": 3761,
+      "n_pos_mean": 227,
+      "base_rate": 0.0603,
+      "auc_mean": 0.6647656666666667,
+      "auc_sd": 0.015556284399988763,
+      "ci_low_mean": 0.6271793333333333,
+      "ci_high_mean": 0.6997079999999999,
+      "n_seeds": 3
+    }
+  ],
+  "timing": {
+    "load_train": 4.086666666666667,
+    "fit_train": 9.896666666666667,
+    "load_eval": 4.533333333333333,
+    "apply_eval": 9.273333333333333,
+    "null_controls": 56.849999999999994,
+    "channel_health": 18.173333333333336,
+    "subgroup_no_kinship": 4.239999999999999,
+    "subgroup_family": 6.47
+  },
+  "dataset": {
+    "n_customers": 30000,
+    "n_minors": 6019,
+    "n_relations": 46391,
+    "n_affiliations": 53516,
+    "n_holdings": 60923,
+    "coverage": {
+      "relations": 0.9383,
+      "affiliations": 0.7982,
+      "holdings": 0.8439
+    },
+    "rel_type_counts": {
+      "guardian": 11582,
+      "joint_account": 6915,
+      "co_borrower": 2868,
+      "policyholder_insured": 15415,
+      "shared_address": 9611
+    },
+    "n_holders_at_cutoff": 7318,
+    "target_holders_at_cutoff": 0.3052,
+    "n_ever_target": 6715,
+    "n_orgs": 429,
+    "n_industries": 24,
+    "n_policies": 31051,
+    "missing_in_customers": 0,
+    "industry_size": {
+      "min": 850,
+      "max": 2355,
+      "median": 903,
+      "n_below_800": 0
+    },
+    "industry_adoption_rates": [
+      {
+        "industry": "金融",
+        "n": 2355,
+        "adoption_rate": 0.2301
+      },
+      {
+        "industry": "信息技术",
+        "n": 1403,
+        "adoption_rate": 0.3236
+      },
+      {
+        "industry": "制造",
+        "n": 1189,
+        "adoption_rate": 0.2279
+      },
+      {
+        "industry": "房地产",
+        "n": 995,
+        "adoption_rate": 0.2422
+      },
+      {
+        "industry": "商贸零售",
+        "n": 979,
+        "adoption_rate": 0.2533
+      },
+      {
+        "industry": "专业服务",
+        "n": 938,
+        "adoption_rate": 0.2814
+      },
+      {
+        "industry": "能源",
+        "n": 935,
+        "adoption_rate": 0.2332
+      },
+      {
+        "industry": "交通物流",
+        "n": 931,
+        "adoption_rate": 0.2814
+      },
+      {
+        "industry": "电子",
+        "n": 921,
+        "adoption_rate": 0.2465
+      },
+      {
+        "industry": "纺织服装",
+        "n": 917,
+        "adoption_rate": 0.2508
+      },
+      {
+        "industry": "化工",
+        "n": 904,
+        "adoption_rate": 0.4458
+      },
+      {
+        "industry": "汽车",
+        "n": 904,
+        "adoption_rate": 0.2732
+      },
+      {
+        "industry": "通信",
+        "n": 903,
+        "adoption_rate": 0.2049
+      },
+      {
+        "industry": "电力水务",
+        "n": 902,
+        "adoption_rate": 0.3426
+      },
+      {
+        "industry": "教育",
+        "n": 901,
+        "adoption_rate": 0.2464
+      },
+      {
+        "industry": "环保",
+        "n": 890,
+        "adoption_rate": 0.236
+      },
+      {
+        "industry": "食品饮料",
+        "n": 886,
+        "adoption_rate": 0.2551
+      },
+      {
+        "industry": "旅游酒店",
+        "n": 885,
+        "adoption_rate": 0.2655
+      },
+      {
+        "industry": "建筑",
+        "n": 883,
+        "adoption_rate": 0.2616
+      },
+      {
+        "industry": "医疗健康",
+        "n": 880,
+        "adoption_rate": 0.2898
+      },
+      {
+        "industry": "文化传媒",
+        "n": 870,
+        "adoption_rate": 0.2264
+      },
+      {
+        "industry": "农林牧渔",
+        "n": 866,
+        "adoption_rate": 0.3326
+      },
+      {
+        "industry": "医药",
+        "n": 858,
+        "adoption_rate": 0.6096
+      },
+      {
+        "industry": "公共服务",
+        "n": 850,
+        "adoption_rate": 0.2247
+      }
+    ],
+    "industry_adoption_range": {
+      "min": 0.2049,
+      "max": 0.6096
+    },
+    "company_adoption_range": {
+      "n_companies_ge20": 341,
+      "min": 0.0,
+      "max": 0.6863
+    },
+    "organization": {
+      "n_companies": 429,
+      "n_company_staff": 19479,
+      "cross_industry_employees": 3002,
+      "cross_industry_share_actual": 0.1541
+    },
+    "family_stage": {
+      "n_adults_with_minor_child": 7788,
+      "n_households": 13763,
+      "n_child_target_policies": 1549,
+      "n_child_target_policies_eval": 203,
+      "share_families_bought": 0.3299
+    },
+    "n_adults_no_kin": 2464,
+    "n_candidates_no_kin_at_cutoff": 2029,
+    "n_companies": 429
+  },
+  "mechanism": {
+    "family": {
+      "household_insurance_sd": 1.0,
+      "household_wealth_sd": 0.8,
+      "parent_to_child_weight": 0.55,
+      "spouse_insures_rate": 0.12,
+      "adult_child_insures_parent_rate": 0.22,
+      "childhood_policy_rate": 0.55,
+      "childhood_intercept": 0.2,
+      "childhood_effect": 1.6,
+      "child_target_share": 0.33,
+      "child_target_income_coef": 0.5,
+      "child_target_aum_coef": 0.3,
+      "child_target_tier1_coef": 0.2,
+      "child_target_hh_ins_coef": 0.35,
+      "child_target_style_coef": 0.55
+    },
+    "organization": {
+      "company_effect_sd": 0.65,
+      "industry_effect_sd": 1.0,
+      "company_coef": 1.25,
+      "industry_coef": 1.1,
+      "cross_industry_share": 0.15,
+      "peer_company_coef": 2.0,
+      "peer_industry_coef": 1.5,
+      "peer_window_months": 12,
+      "n_companies": 429,
+      "job_change_rate": 0.2
+    },
+    "profile": {
+      "city_effect_sd": 0.3,
+      "occupation_effect_sd": 0.3,
+      "profile_coef": 0.6,
+      "income_coef": 0.55,
+      "age_coef": 0.22,
+      "couple_age_gap_sd": 3.0
+    },
+    "target": {
+      "product": "INS_CI",
+      "horizon_months": 48,
+      "cutoff_month": 36,
+      "base_rate": 0.28,
+      "kappa": 0.55
+    }
+  }
+}

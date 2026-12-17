@@ -244,7 +244,7 @@ def main():
     def _f(v, nd):
         return "—" if v is None or (isinstance(v, float) and np.isnan(v)) else f"{v:.{nd}f}"
 
-    lines = ["## 主表：时间切分 AUROC（3 个 seed）", "",
+    lines = [f"## 主表：时间切分 AUROC（{len(seeds)} 个 seed）", "",
              "| arm | 说明 | AUROC | AP | Lift@1% | Lift@5% | Lift@10% |",
              "| --- | --- | --- | --- | --- | --- | --- |"]
     for a in agg:
