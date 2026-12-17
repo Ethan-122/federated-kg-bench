@@ -45,6 +45,10 @@
   该通道本轮不参与打分（自身特征通道不受此约束）。
 * **通道体检**：回测时对每条通道单独算单变量 AUC 与 95% 置信区间，并附零对照
   （关系打乱 / 归属打乱 / kNN 随机邻居）。
+* **组内评测**：同群通道在同一组织内部是常数（候选池里没人持有目标产品，leave-one-out
+  每次减 0），因此它的组内 AUROC 恒为 0.5；``group_auc_table`` 把这一点显式测出来，
+  避免把"组间差异"误读成"组内能排序"。同时输出提前量（命中者购买月份分布）与
+  按自身分数分层的 kNN 增量。
 
 家庭任务
 --------
@@ -1392,6 +1396,24 @@ def score_candidates(inputs: BankInputs, model, cfg: BankConfig):
         row["self_only_rank"] = rank
     for row in rows:
         row["delta_rank"] = int(row["self_only_rank"] - row["rank"])
+    # 组内名次：同一家公司 / 同一个行业内部的排名。
+    # 与"切面内名次"不同，它不随人群切面变化，回答的是"我分管的这家公司里谁该先打"；
+    # 同群通道本身在组内是常数，所以这个名次里的差异全部来自自身 / 路径 / 相似人群。
+    for kind in ("company", "industry"):
+        buckets = {}
+        for row in rows:
+            i = inputs.index[row["customer_id"]]
+            orgs = sorted({org for t, org in inputs.aff_active[i] if t == kind})
+            gid = orgs[0] if orgs else ""
+            row[f"primary_{kind}"] = gid
+            row[f"{kind}_rank"] = None
+            row[f"n_{kind}_candidates"] = 0
+            if gid:
+                buckets.setdefault(gid, []).append(row)
+        for gid, members in buckets.items():
+            for rank, row in enumerate(members, start=1):
+                row[f"{kind}_rank"] = rank
+                row[f"n_{kind}_candidates"] = len(members)
     return rows
 
 
@@ -1910,6 +1932,7 @@ def evidence_calibration(inputs: BankInputs, y, cand, model, raw=None):
         n_fired = int(fired.sum())
         hits = int(yy[fired].sum())
         hit_rate = (hits / n_fired) if n_fired else None
+        low, high = _wilson_interval(hits, n_fired) if n_fired else (None, None)
         out.append({
             "channel": key,
             "label": label,
@@ -1917,6 +1940,10 @@ def evidence_calibration(inputs: BankInputs, y, cand, model, raw=None):
             "n_fired": n_fired,
             "hits": hits,
             "hit_rate": round(hit_rate, 6) if hit_rate is not None else None,
+            # Wilson 95% 区间：n 差别很大（2,862 与 11,595）时，倍数不能直接横比，
+            # 要先看区间是否重叠
+            "ci_low": round(low, 6) if low is not None else None,
+            "ci_high": round(high, 6) if high is not None else None,
             "base_rate": round(base, 6),
             "lift": (round(hit_rate / base, 4)
                      if hit_rate is not None and base > 0 else None),
@@ -1951,6 +1978,202 @@ def cohort_breakdown(inputs: BankInputs, y, cand, model, raw=None):
         calib = evidence_calibration(inputs, y, cand & masks[key], model, raw=raw)
         out.append({"key": key, "label": label, "description": desc, **calib})
     return out
+
+
+# ---------------------------------------------------------------------------
+# 组内评测：同群通道在"同一家公司/同一个行业内部"能不能排出先后
+# ---------------------------------------------------------------------------
+def _wilson_interval(k, n, z=1.96):
+    """二项比例的 Wilson 区间（小样本比正态近似稳，n 不同也能横向比）。"""
+    n = int(n)
+    k = int(k)
+    if n <= 0:
+        return None, None
+    p = k / n
+    denom = 1.0 + z * z / n
+    centre = (p + z * z / (2 * n)) / denom
+    half = (z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n))) / denom
+    return max(0.0, centre - half), min(1.0, centre + half)
+
+
+def within_group_auc(y, score, groups):
+    """只在同一个组织内部比较正负例的 AUROC（跨组不配对），并列记 0.5。
+
+    这是"客户经理手上是一份公司/行业名单，要在这批人里挑下一个"的直接指标：
+    全局 AUROC 测的是"行业 A 的人比行业 B 的人更爱买"，组内 AUROC 才测
+    "同组里能不能分出谁更可能买"。按每组正负例对数（n_pos × n_neg）加权汇总。
+
+    同群通道在组内是常数（见 :func:`compute_peer_channel` 的 leave-one-out），
+    因此它的组内 AUROC 恒为 0.5；全模型因为自身/路径/kNN 有组内差异，会给出
+    真正可用的组内排序能力。
+    """
+    y = np.asarray(y, dtype=np.int64)
+    score = np.asarray(score, dtype=np.float64)
+    groups = np.asarray(groups, dtype=object)
+    num = 0.0
+    den = 0
+    used = 0
+    total_groups = 0
+    for g in np.unique(groups):
+        if str(g) == "":
+            continue
+        total_groups += 1
+        mask = groups == g
+        yy = y[mask]
+        if yy.size < 2 or yy.min() == yy.max():
+            continue
+        n_pos = int(yy.sum())
+        n_neg = int(yy.size - n_pos)
+        auc = float(roc_auc_score(yy, score[mask]))
+        num += auc * n_pos * n_neg
+        den += n_pos * n_neg
+        used += 1
+    return {
+        "auc": round(num / den, 6) if den else None,
+        "pairs": int(den),
+        "n_groups": int(total_groups),
+        "n_groups_scored": int(used),
+    }
+
+
+def primary_group_keys(inputs: BankInputs, kind, idx):
+    """候选人在该 org_type 下的主归属（多重归属时取排序后第一个）。
+
+    返回 ``(keys, n_unassigned)``；没有该类型归属的人 key 为空串，不参与组内比较。
+    """
+    keys = []
+    n_unassigned = 0
+    for i in idx:
+        orgs = sorted({k[1] for k in inputs.memberships[i] if k[0] == kind})
+        if orgs:
+            keys.append(orgs[0])
+        else:
+            keys.append("")
+            n_unassigned += 1
+    return np.asarray(keys, dtype=object), int(n_unassigned)
+
+
+ORG_KIND_LABELS = {"company": "同公司", "industry": "同行业"}
+
+
+def group_auc_table(inputs: BankInputs, y, cand, model, raw=None,
+                    kinds=("company", "industry")):
+    """按公司 / 行业分组的组内 AUROC：每条通道 + 全模型。
+
+    这里不改任何通道定义，只补一个"同组内部排序"的评测口径；它回答的是
+    "把范围缩到一家公司/一个行业之后，这份名单还能不能分出先后"。
+    """
+    raw = _raw_channel_scores(model) if raw is None else raw
+    idxs = np.nonzero(cand)[0]
+    yy = np.asarray(y, dtype=np.int64)[idxs]
+    out = []
+    for kind in kinds:
+        keys, n_unassigned = primary_group_keys(inputs, kind, idxs)
+        rec = {"kind": kind, "label": ORG_KIND_LABELS[kind],
+               "n_candidates": int(idxs.size), "n_unassigned": n_unassigned,
+               "n_groups": int(len({k for k in keys if k})), "channels": {}}
+        for key, _ in CHANNEL_LABELS:
+            rec["channels"][key] = within_group_auc(yy, raw[key][idxs], keys)
+        rec["full"] = within_group_auc(yy, model["score"][idxs], keys)
+        out.append(rec)
+    return out
+
+
+def _future_adopt_month(frames, target_product, cutoff_abs, horizon):
+    """评估窗口内新买目标产品的绝对月份；没买记 -1（供"提前量"用）。"""
+    hold = frames["holdings"]
+    ids = frames["customers"]["customer_id"].map(_s).tolist()
+    idx = {cid: i for i, cid in enumerate(ids)}
+    month = np.full(len(ids), -1, dtype=np.int64)
+    for _, row in hold.iterrows():
+        prod = _s(row.get("product_id") if "product_id" in row else row.get("product"))
+        role = _s(row.get("role")) or "holder"
+        if prod != str(target_product) or role != "policyholder":
+            continue
+        cid = _s(row.get("customer_id"))
+        m = parse_month(row.get("start_date"))
+        if cid in idx and m is not None and cutoff_abs < m <= cutoff_abs + horizon:
+            j = idx[cid]
+            if month[j] < 0 or m < month[j]:
+                month[j] = m
+    return month
+
+
+LEAD_TIME_BUCKETS = ((1, 3), (4, 6), (7, 9), (10, 12))
+
+
+def lead_time_breakdown(y, adopt_month, scores, cutoff_abs, pcts=(5, 10)):
+    """名单的"提前量"：命中的是马上要买的人，还是第 11 个月才买的人。
+
+    - ``hits_by_bucket``：top-k 名单里命中的客户，按"距切点第几个月购买"分段的命中数；
+    - ``capture_by_bucket``：分段召回 —— 该段的所有正例里有多少被 top-k 覆盖；
+    - ``share_lead_ge6``：命中者中购买发生在第 6 个月及以后的占比（提前量 ≥6 个月）。
+    """
+    y = np.asarray(y, dtype=np.int64)
+    scores = np.asarray(scores, dtype=np.float64)
+    adopt = np.asarray(adopt_month, dtype=np.int64)
+    n = int(y.size)
+    months = np.where(adopt >= 0, adopt - int(cutoff_abs), -1)
+    out = []
+    order = np.argsort(-scores, kind="stable")
+    for pct in pcts:
+        k = max(1, int(round(n * pct / 100.0)))
+        top = order[:k]
+        hit = top[y[top] == 1]
+        hit_m = months[hit]
+        hits_by = []
+        capture_by = []
+        for lo, hi in LEAD_TIME_BUCKETS:
+            in_bucket = (months >= lo) & (months <= hi) & (y == 1)
+            n_pos_bucket = int(in_bucket.sum())
+            n_hit = int(((hit_m >= lo) & (hit_m <= hi)).sum())
+            hits_by.append({"bucket": f"{lo}-{hi}", "hits": n_hit})
+            capture_by.append({
+                "bucket": f"{lo}-{hi}", "n_pos": n_pos_bucket, "hits": n_hit,
+                "capture": round(n_hit / n_pos_bucket, 6) if n_pos_bucket else None,
+            })
+        out.append({
+            "pct": int(pct), "k": int(k), "hits": int(hit.size),
+            "hits_by_bucket": hits_by, "capture_by_bucket": capture_by,
+            "share_lead_ge6": round(float((hit_m >= 6).mean()), 6) if hit.size else None,
+        })
+    return out
+
+
+def stratified_auc(y, raw, full, self_score, lookalike_random=None, n_bins=5):
+    """按自身通道分数分位分层：kNN 的增量是在"自身弱"的人身上，还是平均为零。
+
+    全样本平均会稀释 kNN 的价值——自身特征完整的人本来就排得好，kNN 加不了分。
+    这里把候选池按 ``self_score`` 等频分成 ``n_bins`` 层，逐层算各通道与全模型的
+    AUC，并给出"全模型 − 自身"与"kNN − 随机邻居"的层内差值。
+    """
+    y = np.asarray(y, dtype=np.int64)
+    full = np.asarray(full, dtype=np.float64)
+    self_score = np.asarray(self_score, dtype=np.float64)
+    order = np.argsort(self_score, kind="stable")
+    bins = []
+    for b in range(int(n_bins)):
+        lo = int(round(b * order.size / n_bins))
+        hi = int(round((b + 1) * order.size / n_bins))
+        part = order[lo:hi]
+        if part.size == 0:
+            continue
+        yy = y[part]
+        rec = {"bin": b + 1, "n": int(part.size), "n_pos": int(yy.sum()),
+               "self_low": round(float(self_score[part].min()), 6),
+               "self_high": round(float(self_score[part].max()), 6),
+               "auc": {}, "full_minus_self": None, "knn_minus_random": None}
+        for key, _ in CHANNEL_LABELS:
+            rec["auc"][key] = _safe_auc(yy, np.asarray(raw[key])[part])
+        rec["auc"]["full"] = _safe_auc(yy, full[part])
+        if rec["auc"]["self"] is not None and rec["auc"]["full"] is not None:
+            rec["full_minus_self"] = round(rec["auc"]["full"] - rec["auc"]["self"], 6)
+        if lookalike_random is not None and rec["auc"]["lookalike"] is not None:
+            rand = _safe_auc(yy, np.asarray(lookalike_random)[part])
+            if rand is not None:
+                rec["knn_minus_random"] = round(rec["auc"]["lookalike"] - rand, 6)
+        bins.append(rec)
+    return {"by": "self_llr", "n_bins": int(n_bins), "bins": bins}
 
 
 def _family_components(inputs: BankInputs):
@@ -2254,6 +2477,25 @@ def evaluate(cfg: BankConfig, seed=42, null_controls=True, frames=None):
     cohorts = cohort_breakdown(inputs, y_future, cand, model, raw=raw)
     timing["evidence_calibration"] = round(time.perf_counter() - t0, 2)
 
+    # 组内评测：把范围缩到一家公司/一个行业后，各通道还能不能排出先后
+    t0 = time.perf_counter()
+    within = group_auc_table(inputs, y_future, cand, model, raw=raw)
+    raw_cand = {key: np.asarray(val)[idxs] for key, val in raw.items()}
+    stratified = stratified_auc(y, raw_cand, model["score"][idxs],
+                                raw_cand["self"], lookalike_random=lk_rand[idxs])
+    timing["within_group"] = round(time.perf_counter() - t0, 2)
+
+    # 提前量：命中的是马上要买的人，还是第 11 个月才买的人
+    t0 = time.perf_counter()
+    adopt_months = _future_adopt_month(frames, cfg.target_product, cutoff_abs, horizon)[cand]
+    lead = {
+        "window": f"{month_label_abs(cutoff_abs)} 之后 1–{horizon} 个月",
+        "full": lead_time_breakdown(y, adopt_months, model["score"][idxs], cutoff_abs),
+        "self_only": lead_time_breakdown(
+            y, adopt_months, model["weights"]["self"] * model["z"][idxs, 0], cutoff_abs),
+    }
+    timing["lead_time"] = round(time.perf_counter() - t0, 2)
+
     # 金额折算卡的数据：top-k 名单的累计命中数（全模型 vs 只看自身特征）
     uplift = {
         "n_eval": int(idxs.size),
@@ -2286,6 +2528,9 @@ def evaluate(cfg: BankConfig, seed=42, null_controls=True, frames=None):
         },
         "evidence_calibration": calibration,
         "cohorts": cohorts,
+        "within_group": within,
+        "stratified": stratified,
+        "lead_time": lead,
         "uplift_curve": uplift,
         "family_stage_source": inputs.family_stage_source,
         "timing": timing,

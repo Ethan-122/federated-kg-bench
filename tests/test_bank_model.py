@@ -229,6 +229,8 @@ def test_evaluation_time_split_and_null_controls(tmp_path):
         if c["n_fired"]:
             assert 0.0 <= c["hit_rate"] <= 1.0
             assert c["hits"] <= c["n_fired"]
+            # Wilson 95% 区间必须包住点估计，且落在 [0, 1] 内
+            assert 0.0 <= c["ci_low"] <= c["hit_rate"] <= c["ci_high"] <= 1.0
         else:
             assert c["hit_rate"] is None and c["note"]
     # 人群切面：每个切面都有自己的候选数与基线
@@ -236,6 +238,31 @@ def test_evaluation_time_split_and_null_controls(tmp_path):
     assert set(cohorts) == set(engine.COHORT_KEYS)
     assert cohorts["all"]["n"] == res["n_eval"]
     assert cohorts["no_kinship"]["n"] <= cohorts["all"]["n"]
+    # 组内评测：同群通道在组内是常数 → 组内 AUROC 恒为 0.5；全模型仍有组内排序
+    within = {rec["kind"]: rec for rec in res["within_group"]}
+    assert set(within) == {"company", "industry"}
+    for kind, rec in within.items():
+        assert set(rec["channels"]) == {"self", "path", "peer_company",
+                                        "peer_industry", "lookalike"}
+        assert rec["n_candidates"] == res["n_eval"]
+        assert rec["full"]["auc"] is not None
+        for key in ("peer_company", "peer_industry"):
+            got = rec["channels"][key]["auc"]
+            if key == f"peer_{kind}":
+                # 自己那条同群通道在组内是常数 → 组内 AUROC 必须正好 0.5（并列按 0.5 计）
+                assert got is None or abs(got - 0.5) < 1e-9, (kind, key, got)
+    # 按自身分数分层：五层人数加起来等于候选数，且每层都有"全模型 − 自身"的差值
+    strat = res["stratified"]
+    assert strat["n_bins"] == 5 and len(strat["bins"]) == 5
+    assert sum(b["n"] for b in strat["bins"]) == res["n_eval"]
+    assert all("full" in b["auc"] and "lookalike" in b["auc"] for b in strat["bins"])
+    # 提前量：命中者的购买月份分段加起来等于命中数
+    lead = res["lead_time"]
+    assert [row["pct"] for row in lead["full"]] == [5, 10]
+    for row in lead["full"]:
+        assert sum(b["hits"] for b in row["hits_by_bucket"]) == row["hits"]
+        for cap in row["capture_by_bucket"]:
+            assert cap["capture"] is None or 0.0 <= cap["capture"] <= 1.0
     # 金额折算卡：top-k 累计命中数单调递增，且不超过总正例
     curve = res["uplift_curve"]
     assert len(curve["full"]["pcts"]) == len(curve["full"]["hits"]) == 50
@@ -839,3 +866,51 @@ def test_workbench_cohort_view_and_export(tmp_path):
     assert res2["calibration"]["cutoff"] == bt["cutoff"]
     assert res2["calibration"]["uplift_curve"]["n_eval"] == bt["n_eval"]
     assert res2["calibration"]["cohort"]["key"] == "no_kinship"
+
+
+def test_within_group_auc_rewards_only_within_group_order():
+    """组内 AUROC：组内同分必须是 0.5，组内可分才高于 0.5；没有归属的人不参与。"""
+    y = np.asarray(([1] * 10 + [0] * 10) * 2, dtype=np.int64)
+    groups = np.asarray(["A"] * 20 + ["B"] * 20, dtype=object)
+    # 组内常数、组间不同：能跨组排序（全局 AUC 高），但组内毫无分辨力
+    constant = np.asarray([0.30] * 20 + [-0.20] * 20, dtype=np.float64)
+    res = engine.within_group_auc(y, constant, groups)
+    assert res["auc"] == 0.5
+    assert res["pairs"] == 200 and res["n_groups"] == 2 and res["n_groups_scored"] == 2
+    # 组内正例全排在前面 → 1.0
+    separated = np.asarray(([1.0] * 10 + [0.0] * 10) * 2, dtype=np.float64)
+    assert engine.within_group_auc(y, separated, groups)["auc"] == 1.0
+    # 没有归属（空串）不进入组内比较
+    none_group = engine.within_group_auc(y, constant, np.asarray([""] * 40, dtype=object))
+    assert none_group["auc"] is None and none_group["pairs"] == 0
+
+
+def test_org_rank_is_inside_primary_company():
+    """组内名次：同一家公司内部按全模型分排 1..n，和切面名次相互独立。"""
+    people = [_customer(f"A{i:02d}", 1985) for i in range(1, 31)]
+    people += [_customer(f"B{i:02d}", 1985) for i in range(1, 11)]
+    affs = [{"customer_id": r["customer_id"], "org_type": "company",
+             "org_id": "ORG_A", "start_date": "2018-01", "end_date": ""}
+            for r in people if r["customer_id"].startswith("A")]
+    affs += [{"customer_id": r["customer_id"], "org_type": "company",
+              "org_id": "ORG_B", "start_date": "2018-01", "end_date": ""}
+             for r in people if r["customer_id"].startswith("B")]
+    holds = [{"customer_id": f"A{i:02d}", "product_id": "INS_CI", "role": "policyholder",
+              "amount": 1000, "start_date": "2022-01", "policy_id": f"P{i}"}
+             for i in range(1, 16)]
+    inputs = engine.load_bank_inputs(_cfg(), _frames(people, [], affs, holds))
+    model = engine.fit_model(inputs, _cfg())
+    ranked = engine.score_candidates(inputs, model, _cfg())
+
+    a_rows = [r for r in ranked if r["primary_company"] == "ORG_A"]
+    b_rows = [r for r in ranked if r["primary_company"] == "ORG_B"]
+    assert len(a_rows) == 15 and len(b_rows) == 10
+    for rows in (a_rows, b_rows):
+        assert sorted(r["company_rank"] for r in rows) == list(range(1, len(rows) + 1))
+        assert all(r["n_company_candidates"] == len(rows) for r in rows)
+        # 组内名次必须与组内分数顺序一致
+        by_rank = sorted(rows, key=lambda r: r["company_rank"])
+        assert [r["score"] for r in by_rank] == sorted(
+            [r["score"] for r in by_rank], reverse=True)
+        # 没有行业归属的人行业名次为空
+        assert all(r["industry_rank"] is None and r["primary_industry"] == "" for r in rows)
