@@ -34,6 +34,7 @@ import argparse
 import io
 import json
 import os
+import shutil
 import tempfile
 import threading
 import time
@@ -105,6 +106,13 @@ _SESSIONS = {}
 _LOCK = threading.Lock()
 _ROOT = None
 
+# 会话清理：内存里的 _SESSIONS 只增不减会把公网实例拖爆。
+# 按最后访问时间做 TTL，另外给一个软上限；有排队/运行中任务的会话不清理，
+# 避免把正在看进度、正在跑回测的页面删掉。
+SESSION_TTL_SECONDS = int(os.environ.get("FKGB_SESSION_TTL", 2 * 60 * 60))
+MAX_SESSIONS = int(os.environ.get("FKGB_MAX_SESSIONS", 12))
+SESSION_SWEEP_SECONDS = int(os.environ.get("FKGB_SESSION_SWEEP", 60))
+
 
 def _root():
     global _ROOT
@@ -122,6 +130,9 @@ class Session:
         self.names = {}
         self.demo = demo
         self.cache = {}
+        # 打分拟合只做一次：回测结束时预热会先占住这把锁，随后点打分直接命中缓存
+        self.run_lock = threading.Lock()
+        self.last_seen = time.time()
         # 长任务（打分 / 回测）：同一会话里按参数去重，结果留在 job 里给前端轮询
         self.jobs = {}
         self.jobs_lock = threading.Lock()
@@ -159,6 +170,53 @@ class Session:
             }
         return {"session": self.id, "demo": self.demo, "slots": out,
                 "missing": self.missing()}
+
+
+def _session_active(sess):
+    """会话里还有排队 / 运行中的任务时不清理，避免删掉正在看进度的页面。"""
+    with sess.jobs_lock:
+        return any(j["state"] in ("queued", "running") for j in sess.jobs.values())
+
+
+def purge_sessions(now=None, ttl=None, max_sessions=None):
+    """清掉空闲过久的会话，并把总数压到上限以内；只清没有在跑任务的会话。
+
+    返回被清理的 session id 列表，方便测试和日志。
+    """
+    now = time.time() if now is None else float(now)
+    ttl = SESSION_TTL_SECONDS if ttl is None else int(ttl)
+    cap = MAX_SESSIONS if max_sessions is None else int(max_sessions)
+    removed = []
+    to_delete = []
+    with _LOCK:
+        for sid, sess in list(_SESSIONS.items()):
+            if _session_active(sess):
+                continue
+            if now - sess.last_seen > ttl:
+                _SESSIONS.pop(sid, None)
+                removed.append(sid)
+                to_delete.append(sess)
+        if len(_SESSIONS) > cap:
+            idle = sorted(((sid, s) for sid, s in _SESSIONS.items()
+                           if not _session_active(s)),
+                          key=lambda kv: kv[1].last_seen)
+            for sid, sess in idle[:len(_SESSIONS) - cap]:
+                _SESSIONS.pop(sid, None)
+                removed.append(sid)
+                to_delete.append(sess)
+    # 目录删除放在锁外：大目录 rmtree 不该阻塞会话表
+    for sess in to_delete:
+        shutil.rmtree(sess.dir, ignore_errors=True)
+    return removed
+
+
+def _session_janitor():
+    while True:
+        time.sleep(SESSION_SWEEP_SECONDS)
+        try:
+            purge_sessions()
+        except Exception:  # noqa: BLE001
+            pass
 
 
 def normalize_slot(slot, df):
@@ -504,15 +562,16 @@ def _calibration_from_cache(session, target_product, max_hops, cohort):
     }
 
 
-def run_session(session, target_product, max_hops=2, limit=200, cohort="all", org=None):
-    """打分并生成名单；同一目标产品 / 跳数复用已拟合的快照，切面只做过滤与重排。
+def _prepare_run(session, target_product, max_hops):
+    """拟合打分快照（输入 / 权重 / 排名 / 已覆盖），只做一次并写进 cache。
 
-    ``org`` 是组织下钻：给它一个公司号或行业名，名单只留该组织的人并重新排名
-    （``cohort`` 仍然生效，两者取交集）。
+    回测结束时也会调用它做预热；``run_lock`` 保证预热与用户点「打分」不会各拟合一遍。
     """
     key = _run_key(target_product, max_hops)
-    run = session.cache.get(key)
-    if run is None:
+    with session.run_lock:
+        run = session.cache.get(key)
+        if run is not None:
+            return run
         cfg = _cfg(session, target_product, max_hops)
         inputs = engine.load_bank_inputs(cfg, session.frames)
         model = engine.fit_model(inputs, cfg)
@@ -524,6 +583,16 @@ def run_session(session, target_product, max_hops=2, limit=200, cohort="all", or
                "covered": covered, "diag": diag,
                "cohort_masks": engine.cohort_masks(inputs)}
         session.cache[key] = run
+        return run
+
+
+def run_session(session, target_product, max_hops=2, limit=200, cohort="all", org=None):
+    """打分并生成名单；同一目标产品 / 跳数复用已拟合的快照，切面只做过滤与重排。
+
+    ``org`` 是组织下钻：给它一个公司号或行业名，名单只留该组织的人并重新排名
+    （``cohort`` 仍然生效，两者取交集）。
+    """
+    run = _prepare_run(session, target_product, max_hops)
 
     view, top = _cohort_view(run, cohort, limit, org=org)
     explanations = engine.build_explanations(
@@ -669,7 +738,19 @@ def backtest_session(session, target_product, max_hops=2, null_controls=True):
     result = engine.evaluate(cfg, seed=42, null_controls=null_controls,
                              frames=session.frames)
     result["products"] = _available_products(session)
+    result["max_hops"] = int(max_hops)
     session.cache[cache_key] = result
+    # 顺手把打分用的拟合也跑掉：随后点「打分并生成名单」直接命中 _prepare_run 的缓存。
+    # 预热失败不影响回测结果，只记录原因，首次打分仍会自己拟合。
+    t0 = time.perf_counter()
+    try:
+        _prepare_run(session, target_product, max_hops)
+        result["prewarm_seconds"] = round(time.perf_counter() - t0, 1)
+        result["prewarm_ok"] = True
+    except Exception as exc:  # noqa: BLE001
+        result["prewarm_seconds"] = round(time.perf_counter() - t0, 1)
+        result["prewarm_ok"] = False
+        result["prewarm_error"] = str(exc)
     return result
 
 
@@ -686,11 +767,11 @@ def _customer_rows(session):
 
 
 def _expected_seconds(session, kind):
-    """按客户表规模给量级估计（30k：打分约 70 秒、回测约 7 分钟）。"""
+    """按客户表规模给量级估计（30k：打分约 70 秒、回测约 8 分钟含预热）。"""
     rows = max(_customer_rows(session), 1)
     if kind == "run":
         return max(10, int(round(70 * rows / 30000)))
-    return max(60, int(round(420 * rows / 30000)))
+    return max(70, int(round(490 * rows / 30000)))
 
 
 def _job_view(job):
@@ -924,6 +1005,8 @@ class Handler(BaseHTTPRequestHandler):
         sid = sid or self.headers.get("X-Session")
         with _LOCK:
             sess = _SESSIONS.get(sid)
+            if sess is not None:
+                sess.last_seen = time.time()
         if sess is None:
             raise ValueError("会话不存在或已过期，请刷新页面")
         return sess
@@ -988,10 +1071,13 @@ class Handler(BaseHTTPRequestHandler):
                 sid = self.headers.get("X-Session")
                 with _LOCK:
                     sess = _SESSIONS.get(sid)
+                    if sess is not None:
+                        sess.last_seen = time.time()
                 if sess is None:
                     sess = Session()
                     with _LOCK:
                         _SESSIONS[sess.id] = sess
+                    purge_sessions()
                 self._json(sess.summary())
                 return
             if path == "/api/demo":
@@ -1037,10 +1123,13 @@ class Handler(BaseHTTPRequestHandler):
                 hops = int(payload.get("max_hops") or 2)
                 limit = int(payload.get("limit") or 200)
                 if path == "/api/run/job":
+                    # 回测已预热过：这次打分只做过滤/解释/导出，几秒级
+                    expected = (10 if _run_key(target, hops) in sess.cache
+                                else _expected_seconds(sess, "run"))
                     view = _job_start(
                         sess, "run", ("run", target, hops, limit, cohort, org),
                         lambda: run_session(sess, target, hops, limit, cohort, org=org),
-                        _expected_seconds(sess, "run"))
+                        expected)
                     self._json(view)
                     return
                 self._json(run_session(sess, target, hops, limit, cohort, org=org))
@@ -1093,6 +1182,8 @@ def _read_demo_meta(demo_dir):
 
 def serve(host="127.0.0.1", port=7861, open_browser=True):
     server = ThreadingHTTPServer((host, port), Handler)
+    threading.Thread(target=_session_janitor, daemon=True,
+                     name="fkgb-session-janitor").start()
     url = f"http://{host}:{port}/"
     print(f"工作台已启动：{url}（Ctrl+C 退出）")
     if open_browser:

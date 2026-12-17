@@ -94,3 +94,69 @@ def test_run_job_dedup_and_result():
     assert view["result"] == {"rows": 3}
     assert calls == [1], "同参数重复提交不应重复计算"
     assert view["expected_seconds"] == 5
+
+
+def test_prepare_run_fits_only_once(monkeypatch):
+    """回测预热与用户点打分走同一把锁、同一份缓存，只拟合一次。"""
+    sess = app.Session()
+    calls = []
+    monkeypatch.setattr(app, "_cfg", lambda *a, **k: object())
+    monkeypatch.setattr(app.engine, "load_bank_inputs", lambda *a, **k: object())
+    monkeypatch.setattr(app.engine, "fit_model",
+                        lambda *a, **k: calls.append("fit") or {})
+    monkeypatch.setattr(app.engine, "score_candidates", lambda *a, **k: [])
+    monkeypatch.setattr(app.engine, "covered_candidates", lambda *a, **k: [])
+    monkeypatch.setattr(app.engine, "diagnostics",
+                        lambda *a, **k: {"as_of": "2024-01"})
+    monkeypatch.setattr(app.engine, "cohort_masks", lambda *a, **k: {})
+
+    first = app._prepare_run(sess, "INS_CI", 2)
+    second = app._prepare_run(sess, "INS_CI", 2)
+    assert first is second
+    assert calls == ["fit"]
+
+
+def test_backtest_prewarms_scoring_cache(monkeypatch):
+    sess = app.Session()
+    monkeypatch.setattr(app, "_cfg", lambda *a, **k: object())
+    monkeypatch.setattr(app, "_available_products", lambda *a, **k: [])
+    monkeypatch.setattr(app.engine, "evaluate",
+                        lambda *a, **k: {"arms": {}, "target_product": "INS_CI"})
+    prepared = []
+    monkeypatch.setattr(app, "_prepare_run",
+                        lambda s, t, h: prepared.append((t, h)) or {})
+
+    out = app.backtest_session(sess, "INS_CI", 2, null_controls=True)
+    assert prepared == [("INS_CI", 2)]
+    assert out["prewarm_ok"] is True
+    assert out["prewarm_seconds"] >= 0
+    assert out["max_hops"] == 2
+
+
+def test_purge_sessions_respects_ttl_cap_and_running_jobs(monkeypatch):
+    now = time.time()
+    sessions = {}
+    monkeypatch.setattr(app, "_SESSIONS", sessions)
+
+    fresh = app.Session()
+    idle = app.Session()
+    busy = app.Session()
+    idle.last_seen = now - 10_000
+    busy.last_seen = now - 10_000
+    busy.jobs["j1"] = {"state": "running"}
+    for s in (fresh, idle, busy):
+        sessions[s.id] = s
+
+    removed = app.purge_sessions(now=now, ttl=3_600, max_sessions=10)
+    assert removed == [idle.id]
+    assert fresh.id in sessions
+    assert busy.id in sessions, "有运行中任务的会话不能被清理"
+
+    more = [app.Session() for _ in range(4)]
+    for i, s in enumerate(more):
+        s.last_seen = now - 100 + i
+        sessions[s.id] = s
+    removed = app.purge_sessions(now=now, ttl=3_600, max_sessions=3)
+    assert len(sessions) == 3
+    assert busy.id in sessions, "清理到上限时仍要跳过运行中会话"
+    assert len(removed) >= 1
