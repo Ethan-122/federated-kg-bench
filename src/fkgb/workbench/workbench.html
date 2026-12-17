@@ -207,7 +207,43 @@ table.calib-t td.num{font-variant-numeric:tabular-nums}
     </div>
   </div>
 
-  <div class="card">
+  <div class="card" id="backtestCard">
+    <h2>回测 <span class="tag">时间切分 + 零对照 + 证据校准</span>
+      <span class="spacer"></span>
+      <button class="btn ghost small hidden" id="gotoRankBtn">↑ 回到名单看校准列</button>
+      <label class="status"><input type="checkbox" id="nullToggle" checked> 跑零对照</label>
+      <button class="btn" id="backtestBtn" disabled>运行回测</button>
+    </h2>
+    <div class="note">
+      训练快照取评估切点前 12 个月，训练标签是这段窗口内的<b>新增持有</b>；评估只看之后 12 个月的新增持有。
+      候选池已剔除<b>以被保人身份已覆盖</b>的人。零对照分别打乱关系终点（保留度数/类型/时间）、组织归属
+      （保留组织规模），并把相似人群换成"保度随机邻居"，用来看证据是否真的来自业务内容。
+      30,000 人档勾选零对照实测约 6–7 分钟，4,000 人档约 1 分钟；点一次即可，页面会显示已用 / 预计时间，
+      不需要重复点击。
+    </div>
+    <div id="backtestStatus" class="status" style="margin-top:10px"></div>
+    <div class="tablewrap hidden" id="backtestWrap" style="margin-top:10px">
+      <table class="rank">
+        <thead><tr><th>方案</th><th>AUROC</th><th>AP</th><th>Lift@1%</th><th>Lift@5%</th><th>Lift@10%</th></tr></thead>
+        <tbody id="backtestBody"></tbody>
+      </table>
+    </div>
+    <div class="hidden" id="healthWrap" style="margin-top:16px">
+      <div class="muted" style="font-size:12px;margin-bottom:6px">
+        通道体检：每条通道单独对标签的单变量 AUROC（候选池内 bootstrap 95% 置信区间，取未加权原始分数）
+      </div>
+      <table class="dist" id="healthTable"></table>
+    </div>
+    <div class="hidden" id="cohortCalWrap" style="margin-top:16px">
+      <div class="muted" style="font-size:12px;margin-bottom:6px">
+        按人群切面的回测口径：每类证据"出现时"的命中率（n = 出现该类正向证据的候选人数），
+        与名单页的校准列同源
+      </div>
+      <table class="calib-t" id="cohortCalTable"></table>
+    </div>
+  </div>
+
+  <div class="card" id="rankCard">
     <h2>名单 <span class="tag">反事实 · 人群切面 · 证据校准</span>
       <span class="spacer"></span>
       <span class="status" id="runStatus"></span>
@@ -218,6 +254,7 @@ table.calib-t td.num{font-variant-numeric:tabular-nums}
     <div class="status cohort-desc" id="cohortDesc"></div>
     <div class="row" style="margin-top:10px;align-items:center">
       <label class="status">组织下钻
+        <input id="orgFilter" type="search" placeholder="按编号 / 行业筛选" style="width:170px;border:1px solid #cfd8e3;border-radius:6px;padding:6px 9px;font-size:12.5px">
         <select id="orgSelect" style="max-width:320px"><option value="">不限定（全部候选）</option></select>
       </label>
       <span class="status" id="orgStatus"></span>
@@ -226,8 +263,9 @@ table.calib-t td.num{font-variant-numeric:tabular-nums}
     <div class="row" id="summaryChips" style="margin-top:10px"></div>
     <div class="callout" id="counterfactual">切换人群切面后，这里显示"前 N 名里有多少人是加了关系通道才进来的"。</div>
     <div class="calib" id="calibrationWrap">
-      <div class="hd">证据校准：每类证据在回测窗口（12 个月新增持有）里"出现时"的命中率与样本量 · 数据取自「回测」卡片的结果</div>
-      <div id="calibrationBody" class="muted">未回测，无校准。先运行一次回测。</div>
+      <div class="hd">证据校准：每类证据在回测窗口（12 个月新增持有）里"出现时"的命中率、样本量与 95% 区间。
+        切到人群切面时按该切面口径显示（回测候选池与上方名单候选不是同一口径，基线只用来判断证据强弱）；数据取自上方「回测」卡片。</div>
+      <div id="calibrationBody" class="muted">未回测，无校准。请到上方「回测」卡片运行一次（30,000 人约 6–7 分钟）。</div>
     </div>
     <div class="checks" id="channelNotes" style="margin-top:10px"></div>
     <div class="tablewrap" style="margin-top:12px">
@@ -273,7 +311,7 @@ table.calib-t td.num{font-variant-numeric:tabular-nums}
       <div class="panel">
         <table id="moneyTable">
           <thead><tr><th>指标</th><th>只看自身特征</th><th>加入全部通道</th></tr></thead>
-          <tbody id="moneyBody"><tr><td colspan="3" class="muted">未回测，无法折算。先运行一次回测。</td></tr></tbody>
+          <tbody id="moneyBody"><tr><td colspan="3" class="muted">未回测，无法折算。先在上方「回测」卡片运行一次。</td></tr></tbody>
         </table>
       </div>
     </div>
@@ -297,7 +335,7 @@ table.calib-t td.num{font-variant-numeric:tabular-nums}
     </div>
     <table class="calib-t" style="margin-top:10px" id="breakevenTable">
       <thead><tr><th>反解项</th><th>取值</th><th>口径</th></tr></thead>
-      <tbody><tr><td colspan="3" class="muted">未回测，无法反解。先运行一次回测。</td></tr></tbody>
+      <tbody><tr><td colspan="3" class="muted">未回测，无法反解。先在上方「回测」卡片运行一次。</td></tr></tbody>
     </table>
   </div>
 
@@ -322,40 +360,6 @@ table.calib-t td.num{font-variant-numeric:tabular-nums}
       </table>
     </div>
   </div>
-
-  <div class="card">
-    <h2>回测 <span class="tag">时间切分 + 零对照 + 证据校准</span>
-      <span class="spacer"></span>
-      <label class="status"><input type="checkbox" id="nullToggle" checked> 跑零对照</label>
-      <button class="btn ghost" id="backtestBtn" disabled>运行回测</button>
-    </h2>
-    <div class="note">
-      训练快照取评估切点前 12 个月，训练标签是这段窗口内的<b>新增持有</b>；评估只看之后 12 个月的新增持有。
-      候选池已剔除<b>以被保人身份已覆盖</b>的人。零对照分别打乱关系终点（保留度数/类型/时间）、组织归属
-      （保留组织规模），并把相似人群换成"保度随机邻居"，用来看证据是否真的来自业务内容。
-      30,000 人档勾选零对照约需 2–3 分钟；4,000 人档约 1–2 分钟。
-    </div>
-    <div id="backtestStatus" class="status" style="margin-top:10px"></div>
-    <div class="tablewrap hidden" id="backtestWrap" style="margin-top:10px">
-      <table class="rank">
-        <thead><tr><th>方案</th><th>AUROC</th><th>AP</th><th>Lift@1%</th><th>Lift@5%</th><th>Lift@10%</th></tr></thead>
-        <tbody id="backtestBody"></tbody>
-      </table>
-    </div>
-    <div class="hidden" id="healthWrap" style="margin-top:16px">
-      <div class="muted" style="font-size:12px;margin-bottom:6px">
-        通道体检：每条通道单独对标签的单变量 AUROC（候选池内 bootstrap 95% 置信区间，取未加权原始分数）
-      </div>
-      <table class="dist" id="healthTable"></table>
-    </div>
-    <div class="hidden" id="cohortCalWrap" style="margin-top:16px">
-      <div class="muted" style="font-size:12px;margin-bottom:6px">
-        按人群切面的回测口径：每类证据"出现时"的命中率（n = 出现该类正向证据的候选人数），
-        与名单页的校准列同源
-      </div>
-      <table class="calib-t" id="cohortCalTable"></table>
-    </div>
-  </div>
 </div>
 
 <div id="mask"></div>
@@ -366,7 +370,7 @@ table.calib-t td.num{font-variant-numeric:tabular-nums}
   <div class="evidence" id="detailBody"></div>
 </aside>
 
-<footer>刷新页面会丢失已载入的数据，请重新点「载入演示数据」 · 单口令共用 · 无速率限制 · 会话保存在内存中<br>数据不出机 · 目标产品默认 INS_CI（重疾险） · 名单分数仅用于排序</footer>
+<footer>刷新页面后四张表仍在，但名单与体检结果要重新生成（体检会自动重跑约 15 秒）· 演示数据生成全实例串行排队，各自页面用自己的会话 · 单口令共用 · 无速率限制 · 会话保存在内存中<br>数据不出机 · 目标产品默认 INS_CI（重疾险） · 名单分数仅用于排序</footer>
 
 <script>
 const SLOTS = {
@@ -383,8 +387,13 @@ let inspectSeq = 0;
 let detailSeq = 0;
 let currentCohort = "all";
 let currentOrg = "";
+let lastOrgs = [];
 let runSeq = 0;
+let backtestSeq = 0;
+let inspectBusy = false;
+let inspectPending = false;
 let demoPolling = null;
+let demoToken = null;
 
 const EVIDENCE_CHANNEL = {
   "路径证据": "path",
@@ -499,18 +508,38 @@ async function refreshSlots() {
 }
 
 async function autoInspect() {
+  // 体检要 15–20 秒：立刻给 spinner 并禁用按钮，连点不重复发请求
+  if (inspectBusy) { inspectPending = true; return; }
+  if (!sessionId) return;
+  inspectBusy = true;
   const seq = ++inspectSeq;
+  const btn = $("#inspectBtn");
+  btn.disabled = true;
+  const box = $("#checks");
+  box.innerHTML = "";
+  const line = el("div", {class:"check info"});
+  line.appendChild(el("span", {class:"spinner"}));
+  line.appendChild(document.createTextNode(" 正在体检（30,000 人约 15–20 秒）…"));
+  box.appendChild(line);
   try {
     const data = await api("/api/inspect", {method:"POST", body:JSON.stringify({
       target_product: $("#targetSelect").value || null,
       max_hops: Number($("#hopsSelect").value),
       ...looseOpts()
     })});
-    if (seq !== inspectSeq) return;
-    renderInspect(data);
+    if (seq === inspectSeq) renderInspect(data);
   } catch (e) {
-    if (seq !== inspectSeq) return;
-    renderChecks([{level:"error", message:e.message}]);
+    if (seq === inspectSeq) renderChecks([{level:"error", message:e.message}]);
+  } finally {
+    inspectBusy = false;
+    if (seq === inspectSeq) {
+      btn.disabled = false;
+      btn.textContent = "重新体检";
+    }
+    if (inspectPending) {
+      inspectPending = false;
+      autoInspect();
+    }
   }
 }
 
@@ -652,10 +681,23 @@ function rowChannel(row) {
   return EVIDENCE_CHANNEL[row.primary_evidence] || "self";
 }
 
+// 校准口径跟随当前人群切面：切到"无任何亲属关系"时，path 的证据强弱按该切面算
+function calibrationScope() {
+  const cal = lastRun && lastRun.calibration;
+  if (!cal || !cal.available) return null;
+  const rec = cal.cohort;
+  const scoped = currentCohort !== "all" && rec && rec.key === currentCohort;
+  return {
+    scoped: !!scoped,
+    rec: rec || null,
+    channels: (scoped ? rec.channels : cal.channels) || []
+  };
+}
+
 function calibrationMap() {
   const map = {};
-  const cal = lastRun && lastRun.calibration;
-  if (cal && cal.available) (cal.channels || []).forEach(c => { map[c.channel] = c; });
+  const scope = calibrationScope();
+  if (scope) scope.channels.forEach(c => { map[c.channel] = c; });
   return map;
 }
 
@@ -691,12 +733,17 @@ async function switchCohort(key) {
   const seq = ++runSeq;
   try {
     $("#runStatus").innerHTML = '<span class="spinner"></span> 正在切换切面…';
-    const data = await api("/api/run", {method:"POST", body:JSON.stringify({
+    const job = await api("/api/run/job", {method:"POST", body:JSON.stringify({
       target_product: s.target_product, max_hops: s.max_hops,
       limit: s.top_limit, cohort: key, org: currentOrg,
       ...looseOpts()
     })});
     if (seq !== runSeq) return;
+    const data = await waitJob(job.id, st => {
+      if (seq !== runSeq) return;
+      $("#runStatus").innerHTML = '<span class="spinner"></span> 正在切换切面：' + jobProgressText(st);
+    }, () => seq !== runSeq);
+    if (!data || seq !== runSeq) return;
     renderRun(data);
     $("#runStatus").textContent = "已生成 " + data.rows.length + " 行（" + data.summary.cohort_label + "）";
   } catch (e) {
@@ -711,25 +758,37 @@ function orgLabel(org) {
 }
 
 function renderOrgSelect(data) {
+  lastOrgs = data.orgs || [];
+  paintOrgOptions();
+}
+
+function orgOptionText(o) {
+  const hint = o.kind === "company" && o.industry ? " · " + o.industry : "";
+  return o.org_id + hint + "（候选 " + o.n_candidates + " 人）";
+}
+
+function paintOrgOptions() {
   const sel = $("#orgSelect");
-  const orgs = data.orgs || [];
+  const q = ($("#orgFilter").value || "").trim().toUpperCase();
+  const match = o => !q || o.org_id.toUpperCase().includes(q) ||
+    String(o.industry || "").toUpperCase().includes(q);
   sel.innerHTML = "";
   sel.appendChild(el("option", {value: ""}, "不限定（全部候选）"));
-  const companies = orgs.filter(o => o.kind === "company");
-  const industries = orgs.filter(o => o.kind === "industry");
-  [["公司", companies], ["行业", industries]].forEach(([name, list]) => {
+  [["公司", "company"], ["行业", "industry"]].forEach(([name, kind]) => {
+    const list = lastOrgs.filter(o => o.kind === kind && match(o));
     if (!list.length) return;
     const group = el("optgroup", {label: name});
-    list.forEach(o => {
-      group.appendChild(el("option", {value: o.org_id},
-        o.org_id + "（候选 " + o.n_candidates + " 人）"));
-    });
+    list.forEach(o => group.appendChild(el("option", {value: o.org_id}, orgOptionText(o))));
     sel.appendChild(group);
   });
   sel.value = currentOrg || "";
+  if (currentOrg && sel.value !== currentOrg) {
+    sel.appendChild(el("option", {value: currentOrg}, currentOrg + "（当前，已被筛选隐藏）"));
+    sel.value = currentOrg;
+  }
   $("#orgStatus").textContent = currentOrg
     ? "当前只看 " + currentOrg + "；切换组织会重新排名，导出跟随当前视图"
-    : "选一家公司/一个行业，只看这批人的组内名次";
+    : "共 " + lastOrgs.length + " 家公司 / 行业；输入编号或行业名筛选，选一家看组内名次";
 }
 
 function renderOrgSummary(data) {
@@ -740,7 +799,12 @@ function renderOrgSummary(data) {
   box.innerHTML = "";
   const parts = [];
   parts.push("<b>" + orgLabel(org) + "</b>");
-  parts.push("组内候选 <b>" + fmtInt(org.n_candidates) + "</b> 人");
+  parts.push("组织内候选（全部切面）<b>" + fmtInt(org.n_candidates) + "</b> 人");
+  const scoped = data.cohort;
+  if (scoped && scoped.key !== "all") {
+    parts.push("当前切面「" + scoped.label + "」在该组织内 <b>" +
+      fmtInt(scoped.n_candidates) + "</b> 人");
+  }
   if (org.n_members != null) {
     parts.push("同群样本 " + fmtInt(org.n_members) + " 人（已持有 " + fmtInt(org.n_holders) +
       " · 近 12 个月新单 " + fmtInt(org.n_recent) + "）");
@@ -779,18 +843,24 @@ async function switchOrg(value) {
   currentOrg = value;
   try {
     $("#runStatus").innerHTML = '<span class="spinner"></span> 正在切换组织…';
-    const data = await api("/api/run", {method:"POST", body:JSON.stringify({
+    const job = await api("/api/run/job", {method:"POST", body:JSON.stringify({
       target_product: s.target_product, max_hops: s.max_hops,
       limit: s.top_limit, cohort: currentCohort, org: currentOrg,
       ...looseOpts()
     })});
     if (seq !== runSeq) return;
+    const data = await waitJob(job.id, st => {
+      if (seq !== runSeq) return;
+      $("#runStatus").innerHTML = '<span class="spinner"></span> 正在切换组织：' + jobProgressText(st);
+    }, () => seq !== runSeq);
+    if (!data || seq !== runSeq) return;
     renderRun(data);
     $("#runStatus").textContent = currentOrg
       ? "已生成 " + data.rows.length + " 行（" + currentOrg + " 内部）"
       : "已生成 " + data.rows.length + " 行（" + data.summary.cohort_label + "）";
   } catch (e) {
     if (seq !== runSeq) return;
+    currentOrg = (lastRun && lastRun.summary.org) || "";
     $("#runStatus").textContent = "组织下钻失败：" + e.message;
   }
 }
@@ -805,12 +875,23 @@ function renderCalibration(data) {
     return;
   }
   body.className = "";
+  const scope = calibrationScope();
+  const rec = scope && scope.rec;
+  if (scope && scope.scoped && rec) {
+    body.appendChild(el("div", {class:"status", style:"margin-bottom:6px"},
+      "当前按切面「" + rec.label + "」的回测口径：回测候选 " + fmtInt(rec.n) + " 人（评估切点） · 正例 " +
+      fmtInt(rec.n_pos) + " · 回测窗口基线 " + fmtPct(rec.base_rate) +
+      "；切回「全部候选」看全量口径。"));
+  }
   const t = el("table", {class:"calib-t"});
-  t.innerHTML = "<tr><th>证据类型</th><th>回测命中率</th><th>样本量 n</th><th>回测基线</th><th>倍数</th><th>窗口</th></tr>";
-  (cal.channels || []).forEach(c => {
+  t.innerHTML = "<tr><th>证据类型</th><th>回测命中率</th><th>95% 区间</th><th>样本量 n</th>" +
+    "<th>回测窗口基线</th><th>倍数</th><th>窗口</th></tr>";
+  (scope ? scope.channels : []).forEach(c => {
     const tr = el("tr");
     tr.appendChild(el("td", {}, c.evidence || c.label));
     tr.appendChild(el("td", {class:"num"}, c.hit_rate == null ? "—" : fmtPct(c.hit_rate)));
+    tr.appendChild(el("td", {class:"muted"},
+      c.ci_low == null ? "—" : "[" + fmtPct(c.ci_low) + ", " + fmtPct(c.ci_high) + "]"));
     tr.appendChild(el("td", {class:"num"}, fmtInt(c.n_fired)));
     tr.appendChild(el("td", {class:"num"}, fmtPct(c.base_rate)));
     tr.appendChild(el("td", {class:"num"}, c.lift == null ? "—" : c.lift.toFixed(2) + "×"));
@@ -820,23 +901,6 @@ function renderCalibration(data) {
     t.appendChild(tr);
   });
   body.appendChild(t);
-  const rec = cal.cohort;
-  if (rec) {
-    body.appendChild(el("div", {class:"status", style:"margin-top:8px"},
-      "本切面回测口径（" + rec.label + "）：候选 " + fmtInt(rec.n) + " 人 · 正例 " +
-      fmtInt(rec.n_pos) + " · 基线 " + fmtPct(rec.base_rate) +
-      "；同公司证据 " + calibText(rec, "peer_company") +
-      " · 同行业证据 " + calibText(rec, "peer_industry") +
-      " · 相似人群证据 " + calibText(rec, "lookalike") +
-      " · 家庭路径证据 " + calibText(rec, "path")));
-  }
-}
-
-function calibText(rec, key) {
-  const c = (rec.channels || []).find(x => x.channel === key);
-  if (!c) return "—";
-  if (c.hit_rate == null) return "无证据（n=0）";
-  return fmtPct(c.hit_rate) + "（n=" + fmtInt(c.n_fired) + "，基线 " + fmtPct(c.base_rate) + "）";
 }
 
 function renderRun(data) {
@@ -848,7 +912,7 @@ function renderRun(data) {
   chips.innerHTML = "";
   [
     ["候选客户（本切面）", s.n_candidates.toLocaleString(), "全部候选 " + s.n_all_candidates.toLocaleString()],
-    ["目标持有者（本切面）", s.n_holders.toLocaleString(), "本切面基线 " + pct(s.base_rate)],
+    ["目标持有者（本切面）", s.n_holders.toLocaleString(), "名单候选基线（存量持有）" + pct(s.base_rate)],
     ["已覆盖被保人", (s.n_covered || 0).toLocaleString(), "已从候选池剔除"],
     ["通道权重 自/路/公/行/近",
       [s.weights.self, s.weights.path, s.weights.peer_company, s.weights.peer_industry, s.weights.lookalike]
@@ -868,9 +932,12 @@ function renderRun(data) {
   const limit = s.top_limit;
   const cf = $("#counterfactual");
   cf.className = "callout" + (s.came_in_via_relations > 0 ? "" : " warnline");
-  cf.innerHTML = "前 <b>" + topN + "</b> 名里有 <b>" + s.came_in_via_relations +
-    "</b> 人是加了关系通道才进来的" +
-    "（只按自身特征排序时，他们排在前 " + topN + " 名之外）。" +
+  const cameOut = s.came_out_via_relations != null
+    ? s.came_out_via_relations : (topN - (s.kept_in_top || 0));
+  cf.innerHTML = "前 <b>" + topN + "</b> 名里，换入 <b>" + s.came_in_via_relations +
+    "</b> 人、换出 <b>" + cameOut + "</b> 人（保留 " +
+    (s.kept_in_top != null ? s.kept_in_top : topN - s.came_in_via_relations) + " 人）" +
+    "：换入的人是加了关系通道才进前 " + topN + "，换出的人只按自身特征时本来在里面。" +
     "<span class=\"muted\">Δ名次 = 仅自身名次 − 全模型名次，正数表示加关系后上升；" +
     "本切面候选 " + s.n_candidates.toLocaleString() + " 人。</span>";
   renderCalibration(data);
@@ -1154,7 +1221,7 @@ function renderBreakeven(p, curve) {
   const unitIncome = aumMode ? p.aum * 10000 * p.fee / 100 : p.premium * p.commission / 100;
   if (!curve) {
     const tr = el("tr");
-    tr.appendChild(el("td", {colspan:"3", class:"muted"}, "未回测，无法反解。先运行一次回测。"));
+    tr.appendChild(el("td", {colspan:"3", class:"muted"}, "未回测，无法反解。先在上方「回测」卡片运行一次。"));
     body.appendChild(tr);
     return;
   }
@@ -1285,7 +1352,7 @@ function showDemoProgress(st) {
   $("#demoProgress").classList.remove("hidden");
   $("#demoBar").style.width = Math.round((st.progress || 0) * 100) + "%";
   let msg = st.message || "";
-  if (st.state === "generating" || st.state === "loading") {
+  if (st.state === "queued" || st.state === "generating" || st.state === "loading") {
     msg += "（已用 " + (st.elapsed || 0).toFixed(0) + " 秒，预计约 " +
       (st.expected_seconds || 60) + " 秒）";
   } else if (st.state === "ready") {
@@ -1303,6 +1370,7 @@ async function loadDemo() {
   try {
     const st = await fetch("/api/demo?n=" + n, {method: "POST"}).then(r => r.json());
     if (st.error) throw new Error(st.error);
+    demoToken = st.token || null;
     showDemoProgress(st);
     if (!demoPolling) demoPolling = setInterval(pollDemo, 1000);
     pollDemo();
@@ -1314,7 +1382,8 @@ async function loadDemo() {
 
 async function pollDemo() {
   try {
-    const st = await fetch("/api/demo/progress").then(r => r.json());
+    const url = "/api/demo/progress" + (demoToken ? "?token=" + encodeURIComponent(demoToken) : "");
+    const st = await fetch(url).then(r => r.json());
     showDemoProgress(st);
     if (st.state === "ready") {
       if (demoPolling) clearInterval(demoPolling);
@@ -1349,13 +1418,31 @@ async function pollDemo() {
 
 $("#demoBtn").addEventListener("click", loadDemo);
 
+// 长任务：提交后按 job 轮询，避免 30 秒网关超时把请求切断
+function jobProgressText(st) {
+  const exp = st.expected_seconds || 0;
+  return (st.message ? st.message + " · " : "") + "已用 " +
+    Math.round(st.elapsed || 0) + " 秒" + (exp ? " / 预计约 " + exp + " 秒" : "");
+}
+
+async function waitJob(id, onTick, cancelled) {
+  for (;;) {
+    const st = await api("/api/job?id=" + encodeURIComponent(id), {method:"GET"});
+    if (cancelled && cancelled()) return null;
+    if (onTick) onTick(st);
+    if (st.state === "done") return st.result;
+    if (st.state === "error") throw new Error(st.error || "任务失败");
+    await new Promise(r => setTimeout(r, 1000));
+  }
+}
+
 $("#runBtn").addEventListener("click", async () => {
   const btn = $("#runBtn");
   const seq = ++runSeq;
+  btn.disabled = true;
+  $("#runStatus").innerHTML = '<span class="spinner"></span> 正在打分（首次要拟合通道权重）…';
   try {
-    btn.disabled = true;
-    $("#runStatus").innerHTML = '<span class="spinner"></span> 正在打分（首次会拟合通道权重）…';
-    const data = await api("/api/run", {method:"POST", body:JSON.stringify({
+    const job = await api("/api/run/job", {method:"POST", body:JSON.stringify({
       target_product: $("#targetSelect").value,
       max_hops: Number($("#hopsSelect").value),
       limit: 200,
@@ -1364,26 +1451,43 @@ $("#runBtn").addEventListener("click", async () => {
       ...looseOpts()
     })});
     if (seq !== runSeq) return;
+    const data = await waitJob(job.id, st => {
+      if (seq !== runSeq) return;
+      $("#runStatus").innerHTML = '<span class="spinner"></span> 正在打分：' + jobProgressText(st);
+    }, () => seq !== runSeq);
+    if (!data || seq !== runSeq) return;
     renderRun(data);
     $("#runStatus").textContent = "已生成 " + data.rows.length + " 行（" +
       data.summary.cohort_label + "），完整名单可导出";
   } catch (e) {
     if (seq === runSeq) $("#runStatus").textContent = "打分失败：" + e.message;
-  } finally { btn.disabled = false; }
+  } finally { if (seq === runSeq) btn.disabled = false; }
 });
 
 $("#backtestBtn").addEventListener("click", async () => {
   const btn = $("#backtestBtn");
+  const seq = ++backtestSeq;
+  btn.disabled = true;
+  $("#gotoRankBtn").classList.add("hidden");
+  $("#backtestStatus").innerHTML =
+    '<span class="spinner"></span> 正在做时间切分与零对照（30,000 人约 6–7 分钟）…';
   try {
-    btn.disabled = true;
-    $("#backtestStatus").innerHTML = '<span class="spinner"></span> 正在做时间切分与零对照（30,000 人约 2–3 分钟）…';
-    const data = await api("/api/backtest", {method:"POST", body:JSON.stringify({
+    const job = await api("/api/backtest/job", {method:"POST", body:JSON.stringify({
       target_product: $("#targetSelect").value,
       max_hops: Number($("#hopsSelect").value),
       null_controls: $("#nullToggle").checked,
       ...looseOpts()
     })});
+    if (seq !== backtestSeq) return;
+    const data = await waitJob(job.id, st => {
+      if (seq !== backtestSeq) return;
+      $("#backtestStatus").innerHTML =
+        '<span class="spinner"></span> 正在做时间切分与零对照：' + jobProgressText(st);
+    }, () => seq !== backtestSeq);
+    if (!data || seq !== backtestSeq) return;
     renderBacktest(data);
+    $("#backtestStatus").textContent += " · 回测完成";
+    $("#gotoRankBtn").classList.remove("hidden");
     if (lastRun) {
       try {
         const refreshed = await api("/api/run", {method:"POST", body:JSON.stringify({
@@ -1394,12 +1498,23 @@ $("#backtestBtn").addEventListener("click", async () => {
           org: currentOrg,
           ...looseOpts()
         })});
+        if (seq !== backtestSeq) return;
         renderRun(refreshed);
-        $("#runStatus").textContent = "回测完成，名单已刷新证据校准";
+        $("#runStatus").textContent = "回测完成，名单已刷新证据校准（点上方「回到名单看校准列」）";
       } catch (e) { /* 校准刷新失败不影响回测结果 */ }
+    } else {
+      $("#runStatus").textContent = "回测已完成：往下到「名单」点「打分并生成名单」，名单会直接带校准列";
+      $("#calibrationBody").className = "";
+      $("#calibrationBody").textContent =
+        "回测已完成。点「打分并生成名单」后，这里会按当前切面口径显示命中率、样本量与 95% 区间。";
     }
-  } catch (e) { $("#backtestStatus").textContent = "回测失败：" + e.message; }
-  finally { btn.disabled = false; }
+  } catch (e) {
+    if (seq === backtestSeq) $("#backtestStatus").textContent = "回测失败：" + e.message;
+  } finally { if (seq === backtestSeq) btn.disabled = false; }
+});
+
+$("#gotoRankBtn").addEventListener("click", () => {
+  $("#rankCard").scrollIntoView({behavior:"smooth", block:"start"});
 });
 
 $("#detailClose").addEventListener("click", closeDetail);
@@ -1407,6 +1522,7 @@ $("#mask").addEventListener("click", closeDetail);
 function closeDetail(){ $("#detail").classList.remove("open"); $("#mask").classList.remove("open"); }
 
 $("#orgSelect").addEventListener("change", e => switchOrg(e.target.value));
+$("#orgFilter").addEventListener("input", () => { if (lastOrgs.length) paintOrgOptions(); });
 
 buildSlots();
 refreshSlots().catch(e => setStatus(e.message, true));
