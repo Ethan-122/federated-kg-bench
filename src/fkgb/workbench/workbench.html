@@ -233,7 +233,7 @@ table.calib-t td.num{font-variant-numeric:tabular-nums}
       </table>
     </div>
     <details class="more hidden" id="backtestMore">
-      <summary id="backtestMoreSummary">展开其余方案（通道 × 零对照组合与旧口径别名）</summary>
+      <summary id="backtestMoreSummary">展开其余方案（通道 × 零对照组合与历史接口对照）</summary>
       <div class="tablewrap">
         <table class="rank">
           <thead><tr><th>方案</th><th>AUROC</th><th>AP</th><th>Lift@1%</th><th>Lift@5%</th><th>Lift@10%</th></tr></thead>
@@ -464,7 +464,11 @@ async function api(path, opts={}) {
   if (sessionId) headers["X-Session"] = sessionId;
   const res = await fetch(path, Object.assign({}, opts, {headers}));
   const data = await res.json().catch(() => ({}));
-  if (!res.ok || data.error) throw new Error(data.error || ("HTTP " + res.status));
+  if (!res.ok || data.error) {
+    const err = new Error(data.error || ("HTTP " + res.status));
+    err.status = res.status;
+    throw err;
+  }
   return data;
 }
 
@@ -1146,11 +1150,11 @@ const ARM_LABELS = {
   peer_only_relations_shuffled:"同群合并 · 关系打乱", peer_only_affiliations_shuffled:"同群合并 · 归属打乱",
   lookalike_only_relations_shuffled:"相似人群 · 关系打乱", lookalike_only_affiliations_shuffled:"相似人群 · 归属打乱",
   lookalike_only_random_neighbors:"相似人群 · 随机邻居（保度）",
-  group_only:"同群采纳（旧口径别名）", org_only:"组织口径（旧口径别名）",
-  group_only_relations_shuffled:"同群合并 · 关系打乱（旧别名）",
-  group_only_affiliations_shuffled:"同群合并 · 归属打乱（旧别名）",
-  org_only_relations_shuffled:"组织口径 · 关系打乱（旧别名）",
-  org_only_affiliations_shuffled:"组织口径 · 归属打乱（旧别名）"
+  group_only:"同群采纳（历史接口对照）", org_only:"组织口径（历史接口对照）",
+  group_only_relations_shuffled:"同群合并 · 关系打乱（历史接口对照）",
+  group_only_affiliations_shuffled:"同群合并 · 归属打乱（历史接口对照）",
+  org_only_relations_shuffled:"组织口径 · 关系打乱（历史接口对照）",
+  org_only_affiliations_shuffled:"组织口径 · 归属打乱（历史接口对照）"
 };
 
 const CORE_ARMS = ["random", "degree_only", "self_only", "path_only",
@@ -1214,7 +1218,7 @@ function renderBacktest(data) {
   rest.forEach(k => more.appendChild(armRow(k, arms[k])));
   $("#backtestMore").classList.toggle("hidden", rest.length === 0);
   $("#backtestMoreSummary").textContent =
-    "展开其余 " + rest.length + " 条（通道 × 零对照组合与旧口径别名）";
+    "展开其余 " + rest.length + " 条（通道 × 零对照组合与历史接口对照）";
   updateBacktestScope(data);
   renderBacktestExtras(data);
   $("#backtestWrap").classList.remove("hidden");
@@ -1616,6 +1620,29 @@ function jobProgressText(st) {
     Math.round(st.elapsed || 0) + " 秒" + (exp ? " / 预计约 " + exp + " 秒" : "");
 }
 
+function newRequestId() {
+  if (window.crypto && typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  return Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+}
+
+// 提交 job：网络失败时用同一个 request_id 重试，后端按幂等键返回原 job，不会重复执行
+async function postJobWithRetry(path, payload) {
+  const body = JSON.stringify(payload);
+  let failures = 0;
+  for (;;) {
+    try {
+      const data = await api(path, {method:"POST", body});
+      if (!data || !data.id) throw new Error("提交响应不完整");
+      return data;
+    } catch (e) {
+      const retryable = !e.status || e.status >= 500;
+      failures += 1;
+      if (!retryable || failures >= 4) throw e;
+      await new Promise(r => setTimeout(r, 1000 * Math.pow(2, failures - 1)));
+    }
+  }
+}
+
 async function waitJob(id, onTick, cancelled) {
   let failures = 0;
   for (;;) {
@@ -1644,14 +1671,15 @@ $("#runBtn").addEventListener("click", async () => {
   btn.disabled = true;
   $("#runStatus").innerHTML = '<span class="spinner"></span> 正在打分（回测过会直接复用已拟合快照）…';
   try {
-    const job = await api("/api/run/job", {method:"POST", body:JSON.stringify({
+    const job = await postJobWithRetry("/api/run/job", {
       target_product: $("#targetSelect").value,
       max_hops: Number($("#hopsSelect").value),
       limit: 200,
       cohort: currentCohort,
       org: currentOrg,
+      request_id: newRequestId(),
       ...looseOpts()
-    })});
+    });
     if (seq !== runSeq) return;
     const data = await waitJob(job.id, st => {
       if (seq !== runSeq) return;
@@ -1674,12 +1702,13 @@ $("#backtestBtn").addEventListener("click", async () => {
   $("#backtestStatus").innerHTML =
     '<span class="spinner"></span> 正在做时间切分与零对照（30,000 人约 4–8 分钟，含预热打分）…';
   try {
-    const job = await api("/api/backtest/job", {method:"POST", body:JSON.stringify({
+    const job = await postJobWithRetry("/api/backtest/job", {
       target_product: $("#targetSelect").value,
       max_hops: Number($("#hopsSelect").value),
       null_controls: $("#nullToggle").checked,
+      request_id: newRequestId(),
       ...looseOpts()
-    })});
+    });
     if (seq !== backtestSeq) return;
     const data = await waitJob(job.id, st => {
       if (seq !== backtestSeq) return;
