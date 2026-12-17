@@ -91,6 +91,9 @@ python -m fkgb.workbench --port 7861
 选 **4,000 人（smoke test）**。演示数据不入库，由工作台按需生成到
 `experiments/potential_customer/data/demo/bank30k` 与 `.../bank4k`（`FKGB_DEMO_DIR` 可覆盖 30k 目录）。
 
+> Windows 下把 `python` 换成 `py`（如 `py -m pip install -e .`、`py -m fkgb.workbench --port 7861`）；
+> 若端口被占用加 `--port 7866`。
+
 四槽载入、体检、目标产品与跳数、名单与四类证据、反事实列与人群切面、证据校准、金额折算卡、
 已覆盖清单、回测与导出、停止与排障见 [docs/workbench-guide.md](docs/workbench-guide.md)。
 
@@ -98,7 +101,7 @@ python -m fkgb.workbench --port 7861
 
 ```bash
 pip install -e ".[all]"     # numpy/pandas/scikit-learn + torch/scipy/matplotlib/pytest
-python -m pytest -q         # 58 个测试：路径搜索 / Lift / 时间切分 / 银行四表 / 工作台切面 / 联邦聚合 / 切分
+python -m pytest -q         # 65 个测试：路径搜索 / Lift / 时间切分 / 银行四表 / 工作台切面 / 联邦聚合 / 切分（未装 torch 时为 58 个）
 ```
 
 ### 1) 联邦 KGE 主实验（FB15k-237 + TransE）

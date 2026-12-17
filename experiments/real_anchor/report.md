@@ -52,7 +52,7 @@
 | trans | 1,056,320 | 1,056,320 | 一致 |
 | district | 77 | 77 | 一致 |
 
-每张表的 SHA256 已写入 [results.json](file:///d:/university/company/HSBC/codecup/experiments/real_anchor/results/results.json) 的 `data_check` 字段；前 16 位如下：
+每张表的 SHA256 已写入 [results.json](results/results.json) 的 `data_check` 字段；前 16 位如下：
 
 | 表 | SHA256（前 16 位） |
 |---|---|
@@ -322,11 +322,11 @@ cd /mnt/d/university/company/HSBC/codecup/experiments/real_anchor
 
 产物：
 
-- [results/results.json](file:///d:/university/company/HSBC/codecup/experiments/real_anchor/results/results.json)：全部指标、CI、零对照、诊断。
-- [results/cohort.csv](file:///d:/university/company/HSBC/codecup/experiments/real_anchor/results/cohort.csv)：682 个 OWNER 的客户号、账户号、邻居号、状态、标签、度数、年龄、贷款信息。
-- [run.log](file:///d:/university/company/HSBC/codecup/experiments/real_anchor/run.log)：运行日志（行数核对、关系计数、CV、辅助统计、零对照进度）。
-- 辅助脚本：[00_inspect.py](file:///d:/university/company/HSBC/codecup/experiments/real_anchor/00_inspect.py)（行数/关系/标签重叠）、[01_inspect_loans.py](file:///d:/university/company/HSBC/codecup/experiments/real_anchor/01_inspect_loans.py)（共享账户贷款状态/时间）、[03_inspect_disp.py](file:///d:/university/company/HSBC/codecup/experiments/real_anchor/03_inspect_disp.py)（OWNER/DISPONENT 结构）、[make_tables.py](file:///d:/university/company/HSBC/codecup/experiments/real_anchor/make_tables.py)（结果表格式化）。
-- 官方说明 PDF：[Financial Data description_1.pdf](file:///d:/university/company/HSBC/codecup/experiments/real_anchor/docs/Financial%20Data%20description_1.pdf)、[Financial Data description_2.pdf](file:///d:/university/company/HSBC/codecup/experiments/real_anchor/docs/Financial%20Data%20description_2.pdf)。
+- [results/results.json](results/results.json)：全部指标、CI、零对照、诊断。
+- [results/cohort.csv](results/cohort.csv)：682 个 OWNER 的客户号、账户号、邻居号、状态、标签、度数、年龄、贷款信息。
+- `run.log`：运行日志（行数核对、关系计数、CV、辅助统计、零对照进度），由 `run_experiment.py` 在本机生成，不入库。
+- 辅助脚本：[00_inspect.py](00_inspect.py)（行数/关系/标签重叠）、[01_inspect_loans.py](01_inspect_loans.py)（共享账户贷款状态/时间）、[03_inspect_disp.py](03_inspect_disp.py)（OWNER/DISPONENT 结构）、[make_tables.py](make_tables.py)（结果表格式化）。
+- 官方说明 PDF：[Financial Data description_1.pdf](docs/Financial%20Data%20description_1.pdf)、[Financial Data description_2.pdf](docs/Financial%20Data%20description_2.pdf)。
 
 ---
 
