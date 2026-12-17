@@ -1,0 +1,53 @@
+{
+  "experiment": "federated_peer",
+  "question": "同群采纳通道只交换每组 (n, h) 两个整数：离'合并明细'有多远、离'只用自己'又强多少？交换的内容里有没有可反推个体的明细？",
+  "data": {
+    "type": "synthetic_bank_four_tables",
+    "generator": "fkgb.synth.bank",
+    "n": 30000,
+    "seeds": [101, 1, 2],
+    "seed_101_source": "experiments/potential_customer/data/demo/bank30k",
+    "seed_1_2_source": "现场生成到系统临时目录，不入库",
+    "as_of": "2023-12",
+    "horizon_months": 12,
+    "target_product": "INS_CI"
+  },
+  "split": {
+    "unit": "as_of 在岗公司（org_type=company，起止覆盖 as_of，取最晚 start）",
+    "rule": "雇主按员工数降序累计覆盖前 50% 员工的归机构 A（对公代发条线），其余归 B（零售长尾）；客户按自己的在岗公司归户，没有在岗公司的客户沿家庭单据（guardian/joint_account/co_borrower/policyholder_insured 连通块）跟随户内员工数最多的在岗成员，连不到任何在岗成员的归 B",
+    "properties": "确定性、无随机 seed；两家客户不重叠、并集 = 全部客户；公司组在两家内部各自完整，行业组跨两家"
+  },
+  "protocol": {
+    "upload": "(kind, group_id) -> [n, h]，外加 n_eligible / n_recent 两个总数；n = 该组成年候选人数，h = 其中近 12 个月目标产品新单人数",
+    "server": "逐组求和 n、h，合并全局新单率的分子分母，回发合并后的计数",
+    "local": "各家用自己客户名单套同一套收缩公式：rate=(h_loo+k*base)/(n_loo+k)、llr=logit(rate)-logit(base)、reliability=n_loo/(n_loo+k)，按可靠性加权",
+    "not_uploaded": ["客户号", "关系", "持有", "自己客户名单", "任何逐客户字段"],
+    "prior_strength": 20.0,
+    "score": "公司 LLR + 行业 LLR（不学 5 通道组合权重，三个场景同一口径）"
+  },
+  "scenarios": [
+    ["A_own_only", "只用自己机构的明细算同群采纳率"],
+    ["B_counts_only", "两家只交换每组 (n, h)，合并后算"],
+    ["C_merged_detail", "两家明细直接合并（现实中不允许，只作上界参照）"]
+  ],
+  "metrics": ["auroc", "lift_1", "lift_5", "precision_1", "bootstrap_ci", "paired_diff_ci"],
+  "privacy_checks": [
+    "载荷数值字段全为整数、且对全部客户号做字符串搜索（要求 0 命中）",
+    "键只有组织 id，没有客户级键",
+    "组内'谁买了'随机重排后重算载荷，要求逐字节不变；给出与载荷一致的客户级明细数 ≈ ∏ C(n_g, h_g)",
+    "小样本组（n<5、n=1）单独列出；本实验未加噪、未设最小上报阈值"
+  ],
+  "outputs": {
+    "results": [
+      "results/seed_101.json",
+      "results/seed_1.json",
+      "results/seed_2.json",
+      "results/summary.json",
+      "results/tables.md",
+      "results/tables_seed_101.md",
+      "results/tables_seed_1.md",
+      "results/tables_seed_2.md"
+    ],
+    "logs": ["results/run.log"]
+  }
+}
