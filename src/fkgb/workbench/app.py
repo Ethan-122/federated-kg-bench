@@ -663,7 +663,7 @@ _DEMO_LOCK = threading.Lock()
 _DEMO_JOB = {
     "state": "idle", "n": None, "message": "", "error": None,
     "started": None, "finished": None, "session": None,
-    "slots": None, "meta": {}, "demo_dir": "",
+    "slots": None, "meta": {}, "demo_set": "",
 }
 
 
@@ -731,7 +731,8 @@ def start_demo(n):
         _DEMO_JOB.update({"state": "loading", "n": n, "message": "准备演示数据…",
                           "error": None, "started": time.time(), "finished": None,
                           "session": None, "slots": None, "meta": {},
-                          "demo_dir": str(folder)})
+                          # 对外只暴露逻辑名，不回传服务器绝对路径
+                          "demo_set": DEMO_SETS[n]})
     threading.Thread(target=_demo_worker, args=(n, folder), daemon=True).start()
     return demo_progress()
 

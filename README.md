@@ -109,6 +109,11 @@ python -m fkgb.workbench --port 7861
 回测（含组内 AUROC / 提前量 / 分层）与导出、停止与排障见
 [docs/workbench-guide.md](docs/workbench-guide.md)。
 
+> **公网演示实例（面向外部访问者）的已知限制**：刷新页面会丢失已载入的数据，需要重新点
+> **载入演示数据**，再体检、打分；当前是**单口令共用**（所有访问者同一个 Basic Auth 口令）、
+> **无速率限制**、**会话保存在服务进程内存中**（服务重启即清空）。请勿压测或并发跑大任务。
+> 详见 [docs/workbench-guide.md §1.4](docs/workbench-guide.md#14-公网演示实例的已知限制)。
+
 完整依赖与全部测试：
 
 ```bash
