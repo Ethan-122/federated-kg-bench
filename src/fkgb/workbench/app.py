@@ -13,12 +13,15 @@ GET  /                         单页工作台
 POST /api/session              新建会话
 POST /api/upload?slot=&name=   上传一个槽（请求体为原始 CSV）
 POST /api/demo?n=30000|4000    载入演示数据（默认 30,000 人；首次生成在后台跑）
-GET  /api/demo/progress        演示数据生成 / 载入进度
+GET  /api/demo/progress?token= 本次载入任务的进度（token 由 /api/demo 返回）
 POST /api/clear?slot=          清空一个槽
 POST /api/inspect              体检（覆盖率 / 公司规模 / 关系类型 / 产品）
 POST /api/run                  四条通道打分 + 解释 + 反事实列 + cohort 切面
+POST /api/run/job              同上，但异步执行，返回 job（长任务走这个）
 POST /api/evidence             按需补算单个客户的路径 / 群体证据
 POST /api/backtest             时间切分 + 三个零对照 + 通道体检 + 证据校准
+POST /api/backtest/job         同上，但异步执行，返回 job
+GET  /api/job?id=              查询 job 状态 / 进度 / 结果
 GET  /api/export?session=&kind=ranking|covered&cohort=  导出名单（按当前切面）或已覆盖清单
 
 关于"跳"：1 跳 = 跨过 1 张业务单据（监护人 / 联名账户 / 共同借款 / 保单 / 同住地址），
@@ -119,6 +122,9 @@ class Session:
         self.names = {}
         self.demo = demo
         self.cache = {}
+        # 长任务（打分 / 回测）：同一会话里按参数去重，结果留在 job 里给前端轮询
+        self.jobs = {}
+        self.jobs_lock = threading.Lock()
         # 未知 rel_type / role / org_type 的处理：默认严格（报错）；
         # 界面上勾"宽松模式"后对应开关置 True
         self.allow_unknown_rel_types = False
@@ -384,6 +390,10 @@ def _org_catalog(run):
                 "base_rate": round(float(model[f"base_{kind}"]), 6),
             })
     catalog = sorted(cat.values(), key=lambda r: (-r["n_candidates"], r["org_id"]))
+    # 公司给一个可读的辅助名（行业档案），下钻下拉框里不只有编号
+    for rec in catalog:
+        if rec["kind"] == "company":
+            rec["industry"] = inputs.company_industry.get(rec["org_id"], "")
     run["org_catalog"] = catalog
     return catalog
 
@@ -407,14 +417,22 @@ def _org_record(run, org):
     return out
 
 
-def _org_member_mask(inputs, org):
-    """该组织（公司或行业）的全部成员掩码，按归属表判断，不受候选池限制。"""
+def _org_member_mask(inputs, org, cache=None):
+    """该组织（公司或行业）的全部成员掩码，按归属表判断，不受候选池限制。
+
+    ``cache`` 是 ``run`` 上的 ``org_masks``，同一次打分里多个切面共用一份掩码，
+    避免 6 个切面各扫一遍 3 万人的归属表。
+    """
+    if cache is not None and org in cache:
+        return cache[org]
     mask = np.zeros(inputs.n, dtype=bool)
     for i in range(inputs.n):
         for _t, o in inputs.aff_active[i]:
             if o == org:
                 mask[i] = True
                 break
+    if cache is not None:
+        cache[org] = mask
     return mask
 
 
@@ -425,14 +443,15 @@ def _cohort_record(run, cohort, limit, masks=None, org=None):
     mask = masks or run.get("cohort_masks") or engine.cohort_masks(inputs)
     subset = mask.get(cohort, mask["all"]) if cohort != "all" else mask["all"]
     if org:
-        subset = subset & _org_member_mask(inputs, org)
+        cache = run.setdefault("org_masks", {})
+        subset = subset & _org_member_mask(inputs, org, cache)
     elig = inputs.eligible & subset
     holders = int(inputs.holders[elig].sum()) if elig.any() else 0
     base = (holders / int(elig.sum())) if elig.any() else 0.0
     labels = {k: (lab, desc) for k, lab, desc in engine.COHORT_OPTIONS}
     label, desc = labels.get(cohort, labels["all"])
     n_top = len(top)
-    came_in = sum(1 for r in top if r["self_only_rank"] > n_top)
+    kept = sum(1 for r in top if r["in_top_self_only"])
     return {
         "key": cohort,
         "label": label,
@@ -442,7 +461,9 @@ def _cohort_record(run, cohort, limit, masks=None, org=None):
         "n_holders": holders,
         "base_rate": round(base, 6),
         "top_n": n_top,
-        "came_in_via_relations": int(came_in),
+        "kept_in_top": int(kept),
+        "came_in_via_relations": int(n_top - kept),
+        "came_out_via_relations": int(n_top - kept),
         "n_path_evidence": sum(1 for r in view if r["path_signal"] > 0),
         "n_peer_company_evidence": sum(1 for r in view if r["peer_company_llr"] > 0),
         "n_peer_industry_evidence": sum(1 for r in view if r["peer_industry_llr"] > 0),
@@ -538,7 +559,8 @@ def run_session(session, target_product, max_hops=2, limit=200, cohort="all", or
     model = run["model"]
     diag = run["diag"]
     record = _cohort_record(run, cohort, limit, org=org)
-    cohorts = [_cohort_record(run, k, limit) for k, _, _ in engine.COHORT_OPTIONS]
+    # 切面标签上的候选数跟随组织下钻，避免"下钻后标签还是全局 16,349"
+    cohorts = [_cohort_record(run, k, limit, org=org) for k, _, _ in engine.COHORT_OPTIONS]
     return {
         "summary": {
             "n_candidates": record["n_candidates"],
@@ -561,6 +583,8 @@ def run_session(session, target_product, max_hops=2, limit=200, cohort="all", or
             "top_n": record["top_n"],
             "top_limit": int(limit),
             "came_in_via_relations": record["came_in_via_relations"],
+            "came_out_via_relations": record["came_out_via_relations"],
+            "kept_in_top": record["kept_in_top"],
         },
         "diagnostics": diag,
         "cohort": record,
@@ -650,7 +674,101 @@ def backtest_session(session, target_product, max_hops=2, null_controls=True):
 
 
 # ---------------------------------------------------------------------------
-# 演示数据：默认 30,000 人；首次生成放后台跑，前端轮询进度，不白屏
+# 长任务（打分 / 回测）：提交 -> 轮询。放在网关 30 秒超时之外，前端能看到进度
+# ---------------------------------------------------------------------------
+JOB_RETENTION = 8
+_BACKTEST_GUARD = threading.Lock()
+
+
+def _customer_rows(session):
+    df = session.frames.get("customers")
+    return int(len(df)) if df is not None else 0
+
+
+def _expected_seconds(session, kind):
+    """按客户表规模给量级估计（30k：打分约 70 秒、回测约 7 分钟）。"""
+    rows = max(_customer_rows(session), 1)
+    if kind == "run":
+        return max(10, int(round(70 * rows / 30000)))
+    return max(60, int(round(420 * rows / 30000)))
+
+
+def _job_view(job):
+    now = time.time()
+    end = job["finished"] or now
+    view = {"id": job["id"], "kind": job["kind"], "state": job["state"],
+            "elapsed": round(max(0.0, end - job["started"]), 1),
+            "expected_seconds": job["expected_seconds"],
+            "message": job["message"]}
+    if job["state"] == "done":
+        view["result"] = job["result"]
+    elif job["state"] == "error":
+        view["error"] = job["error"]
+    return view
+
+
+def _job_start(session, kind, key, fn, expected_seconds):
+    """同一会话、同一参数只跑一份：重复提交（含连点、两个标签页）复用同一个 job。"""
+    with session.jobs_lock:
+        for job in session.jobs.values():
+            if (job["kind"] == kind and job["key"] == key
+                    and job["state"] in ("queued", "running")):
+                return _job_view(job)
+        job_id = uuid.uuid4().hex[:10]
+        job = {"id": job_id, "kind": kind, "key": key, "state": "running",
+               "started": time.time(), "finished": None, "error": None,
+               "expected_seconds": int(expected_seconds), "message": "",
+               "result": None}
+        session.jobs[job_id] = job
+        if len(session.jobs) > JOB_RETENTION:
+            done = sorted((j for j in session.jobs.values()
+                           if j["state"] in ("done", "error")),
+                          key=lambda j: j["started"])
+            for old in done[:len(session.jobs) - JOB_RETENTION]:
+                session.jobs.pop(old["id"], None)
+        view = _job_view(job)
+    threading.Thread(target=_job_worker, args=(session, job_id, fn),
+                     daemon=True).start()
+    return view
+
+
+def _job_worker(session, job_id, fn):
+    job = session.jobs[job_id]
+    acquired = False
+    try:
+        # 回测同时只跑一个：其余的排队，避免两个回测把整站拖慢
+        if job["kind"] == "backtest":
+            if not _BACKTEST_GUARD.acquire(blocking=False):
+                with session.jobs_lock:
+                    job["state"] = "queued"
+                    job["message"] = "已有回测在跑，排队等待"
+                _BACKTEST_GUARD.acquire()
+                with session.jobs_lock:
+                    job["state"] = "running"
+                    job["message"] = ""
+            acquired = True
+        result = fn()
+        with session.jobs_lock:
+            job.update(state="done", result=result, finished=time.time(),
+                       message="")
+    except Exception as exc:  # noqa: BLE001
+        with session.jobs_lock:
+            job.update(state="error", error=str(exc), finished=time.time())
+    finally:
+        if acquired:
+            _BACKTEST_GUARD.release()
+
+
+def job_status(session, job_id):
+    with session.jobs_lock:
+        job = session.jobs.get(job_id)
+        if job is None:
+            raise ValueError("任务不存在或已过期，请重新点一次")
+        return _job_view(job)
+
+
+# ---------------------------------------------------------------------------
+# 演示数据：每个页面一个 job（token），生成环节串行；首次生成后台跑，前端轮询
 # ---------------------------------------------------------------------------
 def demo_dir(n):
     env = os.environ.get("FKGB_DEMO_DIR")
@@ -660,22 +778,32 @@ def demo_dir(n):
 
 
 _DEMO_LOCK = threading.Lock()
-_DEMO_JOB = {
-    "state": "idle", "n": None, "message": "", "error": None,
-    "started": None, "finished": None, "session": None,
-    "slots": None, "meta": {}, "demo_set": "",
-}
+_DEMO_GEN_LOCK = threading.Lock()
+_DEMO_GEN = {"state": "idle", "n": None, "started": None, "finished": None,
+             "error": None}
+_DEMO_JOBS = {}
+_DEMO_LAST_TOKEN = ""
 
 
-def _set_demo_job(**kw):
+def _set_demo_gen(**kw):
     with _DEMO_LOCK:
-        _DEMO_JOB.update(kw)
+        _DEMO_GEN.update(kw)
 
 
-def demo_progress():
+def _set_demo_job(token, **kw):
     with _DEMO_LOCK:
-        job = dict(_DEMO_JOB)
-    if job["state"] in ("generating", "loading") and job["started"]:
+        job = _DEMO_JOBS.get(token)
+        if job is not None:
+            job.update(kw)
+
+
+def demo_progress(token=None):
+    with _DEMO_LOCK:
+        job = dict(_DEMO_JOBS.get(token or _DEMO_LAST_TOKEN) or {
+            "token": "", "state": "idle", "n": None, "message": "",
+            "error": None, "started": None, "finished": None,
+            "session": None, "slots": None, "meta": {}, "demo_set": ""})
+    if job["state"] in ("queued", "generating", "loading") and job["started"]:
         elapsed = time.time() - job["started"]
     else:
         elapsed = ((job["finished"] or job["started"]) - job["started"]
@@ -695,46 +823,63 @@ def demo_progress():
     return job
 
 
-def _demo_worker(n, folder):
+def _demo_worker(n, folder, token):
     try:
-        missing = [s for s in SLOTS if not (folder / f"{s}.csv").exists()]
-        if missing:
-            folder.mkdir(parents=True, exist_ok=True)
-            _set_demo_job(state="generating",
-                          message=f"首次生成 {n:,} 人演示数据（约 "
-                                  f"{DEMO_EXPECTED_SECONDS.get(n, 60)} 秒）…")
-            synth.generate(seed=DEMO_SEED, n=int(n), out_dir=str(folder),
-                           write_nulls=True)
-        _set_demo_job(state="loading", message="四张表已就绪，正在载入会话…")
-        sess = Session(demo=True)
-        for slot in SLOTS:
-            raw = (folder / f"{slot}.csv").read_bytes()
-            sess.save(slot, f"{slot}.csv（演示）", raw)
-        with _LOCK:
-            _SESSIONS[sess.id] = sess
-        _set_demo_job(state="ready", finished=time.time(), session=sess.id,
-                      slots=sess.summary()["slots"], meta=_read_demo_meta(folder),
-                      message=f"演示数据已载入：{n:,} 人")
+        with _DEMO_LOCK:
+            busy = _DEMO_GEN["state"] == "generating"
+        if busy:
+            _set_demo_job(token, message="另一次演示数据生成在跑，排队等待…")
+        # 生成只有一份：后来者在这里排队，拿到的是同一批盘上文件
+        with _DEMO_GEN_LOCK:
+            missing = [s for s in SLOTS if not (folder / f"{s}.csv").exists()]
+            if missing:
+                folder.mkdir(parents=True, exist_ok=True)
+                _set_demo_gen(state="generating", n=n, started=time.time())
+                _set_demo_job(token, state="generating",
+                              message=f"首次生成 {n:,} 人演示数据（约 "
+                                      f"{DEMO_EXPECTED_SECONDS.get(n, 60)} 秒）…")
+                synth.generate(seed=DEMO_SEED, n=int(n), out_dir=str(folder),
+                               write_nulls=True)
+            _set_demo_job(token, state="loading", message="四张表已就绪，正在载入会话…")
+            sess = Session(demo=True)
+            for slot in SLOTS:
+                raw = (folder / f"{slot}.csv").read_bytes()
+                sess.save(slot, f"{slot}.csv（演示）", raw)
+            with _LOCK:
+                _SESSIONS[sess.id] = sess
+            _set_demo_gen(state="ready", finished=time.time())
+            _set_demo_job(token, state="ready", finished=time.time(),
+                          session=sess.id, slots=sess.summary()["slots"],
+                          meta=_read_demo_meta(folder),
+                          message=f"演示数据已载入：{n:,} 人")
     except Exception as exc:  # noqa: BLE001
-        _set_demo_job(state="error", finished=time.time(), error=str(exc),
+        _set_demo_gen(state="error", finished=time.time(), error=str(exc))
+        _set_demo_job(token, state="error", finished=time.time(), error=str(exc),
                       message="演示数据生成失败")
 
 
 def start_demo(n):
+    global _DEMO_LAST_TOKEN
     n = int(n)
     if n not in DEMO_SETS:
         raise ValueError(f"演示数据只有 {sorted(DEMO_SETS)} 两档")
     folder = demo_dir(n)
+    token = uuid.uuid4().hex[:12]
     with _DEMO_LOCK:
-        if _DEMO_JOB["state"] in ("generating", "loading"):
-            return demo_progress()
-        _DEMO_JOB.update({"state": "loading", "n": n, "message": "准备演示数据…",
-                          "error": None, "started": time.time(), "finished": None,
-                          "session": None, "slots": None, "meta": {},
-                          # 对外只暴露逻辑名，不回传服务器绝对路径
-                          "demo_set": DEMO_SETS[n]})
-    threading.Thread(target=_demo_worker, args=(n, folder), daemon=True).start()
-    return demo_progress()
+        _DEMO_JOBS[token] = {
+            "token": token, "state": "queued", "n": n,
+            "message": "准备演示数据…", "error": None,
+            "started": time.time(), "finished": None, "session": None,
+            "slots": None, "meta": {}, "demo_set": DEMO_SETS[n]}
+        _DEMO_LAST_TOKEN = token
+        finished = sorted((j for j in _DEMO_JOBS.values()
+                           if j["state"] in ("ready", "error")),
+                          key=lambda j: j["started"])
+        while len(_DEMO_JOBS) > 12 and finished:
+            _DEMO_JOBS.pop(finished.pop(0)["token"], None)
+    threading.Thread(target=_demo_worker, args=(n, folder, token),
+                     daemon=True).start()
+    return demo_progress(token)
 
 
 # ---------------------------------------------------------------------------
@@ -790,7 +935,16 @@ class Handler(BaseHTTPRequestHandler):
             self._html()
             return
         if parsed.path == "/api/demo/progress":
-            self._json(demo_progress())
+            qs = parse_qs(parsed.query)
+            self._json(demo_progress((qs.get("token") or [None])[0]))
+            return
+        if parsed.path == "/api/job":
+            try:
+                qs = parse_qs(parsed.query)
+                sess = self._session((qs.get("session") or [None])[0])
+                self._json(job_status(sess, (qs.get("id") or [""])[0]))
+            except Exception as exc:  # noqa: BLE001
+                self._json({"error": str(exc)}, 404)
             return
         if parsed.path == "/api/export":
             try:
@@ -872,7 +1026,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(inspect_session(sess, payload.get("target_product"),
                                            int(payload.get("max_hops") or 2)))
                 return
-            if path == "/api/run":
+            if path in ("/api/run", "/api/run/job"):
                 target = payload.get("target_product") or _default_target(sess)
                 if not target:
                     raise ValueError("没有可用产品")
@@ -880,8 +1034,16 @@ class Handler(BaseHTTPRequestHandler):
                 if cohort not in engine.COHORT_KEYS:
                     raise ValueError(f"未知人群切面：{cohort}")
                 org = str(payload.get("org") or "").strip() or None
-                self._json(run_session(sess, target, int(payload.get("max_hops") or 2),
-                                       int(payload.get("limit") or 200), cohort, org=org))
+                hops = int(payload.get("max_hops") or 2)
+                limit = int(payload.get("limit") or 200)
+                if path == "/api/run/job":
+                    view = _job_start(
+                        sess, "run", ("run", target, hops, limit, cohort, org),
+                        lambda: run_session(sess, target, hops, limit, cohort, org=org),
+                        _expected_seconds(sess, "run"))
+                    self._json(view)
+                    return
+                self._json(run_session(sess, target, hops, limit, cohort, org=org))
                 return
             if path == "/api/evidence":
                 target = payload.get("target_product") or _default_target(sess)
@@ -893,13 +1055,21 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(evidence_session(sess, cid, target,
                                             int(payload.get("max_hops") or 2)))
                 return
-            if path == "/api/backtest":
+            if path in ("/api/backtest", "/api/backtest/job"):
                 target = payload.get("target_product") or _default_target(sess)
                 if not target:
                     raise ValueError("没有可用产品")
-                self._json(backtest_session(sess, target,
-                                            int(payload.get("max_hops") or 2),
-                                            bool(payload.get("null_controls", True))))
+                hops = int(payload.get("max_hops") or 2)
+                null_controls = bool(payload.get("null_controls", True))
+                if path == "/api/backtest/job":
+                    view = _job_start(
+                        sess, "backtest",
+                        ("backtest", target, hops, null_controls),
+                        lambda: backtest_session(sess, target, hops, null_controls),
+                        _expected_seconds(sess, "backtest"))
+                    self._json(view)
+                    return
+                self._json(backtest_session(sess, target, hops, null_controls))
                 return
             self._json({"error": "not found"}, 404)
         except Exception as exc:  # noqa: BLE001
