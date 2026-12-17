@@ -84,6 +84,9 @@ table.rank tr.active td{background:#eef6ff}
 .ev .txt{font-size:12.5px;margin-top:4px;color:#243447;white-space:pre-line}
 .ev .meta{font-size:11px;color:var(--muted);margin-top:4px}
 .tablewrap{max-height:560px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+details.more{margin-top:10px;border:1px solid var(--line);border-radius:8px;background:#fbfcfe;padding:8px 12px}
+details.more summary{cursor:pointer;font-size:12.5px;color:var(--muted)}
+details.more .tablewrap{margin-top:8px;max-height:360px}
 .badge{font-size:10.5px;border-radius:20px;padding:1px 8px;background:#eef2f7;color:#475569}
 #detail{position:fixed;right:0;top:0;bottom:0;width:520px;max-width:92vw;background:#fff;border-left:1px solid var(--line);box-shadow:-12px 0 30px rgba(15,23,42,.12);padding:20px;overflow:auto;transform:translateX(105%);transition:.2s;z-index:20}
 #detail.open{transform:none}
@@ -210,6 +213,7 @@ table.calib-t td.num{font-variant-numeric:tabular-nums}
   <div class="card" id="backtestCard">
     <h2>回测 <span class="tag">时间切分 + 零对照 + 证据校准</span>
       <span class="spacer"></span>
+      <span class="status" id="backtestScope">当前：—</span>
       <button class="btn ghost small hidden" id="gotoRankBtn">↑ 回到名单看校准列</button>
       <label class="status"><input type="checkbox" id="nullToggle" checked> 跑零对照</label>
       <button class="btn" id="backtestBtn" disabled>运行回测</button>
@@ -218,8 +222,8 @@ table.calib-t td.num{font-variant-numeric:tabular-nums}
       训练快照取评估切点前 12 个月，训练标签是这段窗口内的<b>新增持有</b>；评估只看之后 12 个月的新增持有。
       候选池已剔除<b>以被保人身份已覆盖</b>的人。零对照分别打乱关系终点（保留度数/类型/时间）、组织归属
       （保留组织规模），并把相似人群换成"保度随机邻居"，用来看证据是否真的来自业务内容。
-      30,000 人档勾选零对照实测约 6–7 分钟，4,000 人档约 1 分钟；点一次即可，页面会显示已用 / 预计时间，
-      不需要重复点击。
+      30,000 人档勾选零对照实测约 4–8 分钟（随机器负载波动，含回测后预热打分缓存），4,000 人档约 1 分钟；
+      点一次即可，页面会显示已用 / 预计时间，不需要重复点击。
     </div>
     <div id="backtestStatus" class="status" style="margin-top:10px"></div>
     <div class="tablewrap hidden" id="backtestWrap" style="margin-top:10px">
@@ -227,6 +231,34 @@ table.calib-t td.num{font-variant-numeric:tabular-nums}
         <thead><tr><th>方案</th><th>AUROC</th><th>AP</th><th>Lift@1%</th><th>Lift@5%</th><th>Lift@10%</th></tr></thead>
         <tbody id="backtestBody"></tbody>
       </table>
+    </div>
+    <details class="more hidden" id="backtestMore">
+      <summary id="backtestMoreSummary">展开其余方案（通道 × 零对照组合与旧口径别名）</summary>
+      <div class="tablewrap">
+        <table class="rank">
+          <thead><tr><th>方案</th><th>AUROC</th><th>AP</th><th>Lift@1%</th><th>Lift@5%</th><th>Lift@10%</th></tr></thead>
+          <tbody id="backtestMoreBody"></tbody>
+        </table>
+      </div>
+    </details>
+    <div class="hidden" id="withinGroupWrap" style="margin-top:16px">
+      <div class="muted" style="font-size:12px;margin-bottom:6px">
+        组内 AUROC：把范围缩到同一家公司 / 同一个行业后，各通道与全模型还能不能排出先后
+        （只在同组内比较正负例，跨组不配对；同群通道在组内是常数，理论值为 0.5）
+      </div>
+      <table class="dist" id="withinGroupTable"></table>
+    </div>
+    <div class="hidden" id="leadTimeWrap" style="margin-top:16px">
+      <div class="muted" style="font-size:12px;margin-bottom:6px" id="leadTimeNote">
+        提前量：top-k 名单里命中的客户，按"距评估切点第几个月购买"分段；≥6 个月占比越高，说明越早识别
+      </div>
+      <table class="dist" id="leadTimeTable"></table>
+    </div>
+    <div class="hidden" id="stratifiedWrap" style="margin-top:16px">
+      <div class="muted" style="font-size:12px;margin-bottom:6px">
+        按自身分数等频五分层：全模型 − 自身、kNN − 随机邻居的层内差值，用来看增量集中在哪一层
+      </div>
+      <table class="dist" id="stratifiedTable"></table>
     </div>
     <div class="hidden" id="healthWrap" style="margin-top:16px">
       <div class="muted" style="font-size:12px;margin-bottom:6px">
@@ -265,7 +297,7 @@ table.calib-t td.num{font-variant-numeric:tabular-nums}
     <div class="calib" id="calibrationWrap">
       <div class="hd">证据校准：每类证据在回测窗口（12 个月新增持有）里"出现时"的命中率、样本量与 95% 区间。
         切到人群切面时按该切面口径显示（回测候选池与上方名单候选不是同一口径，基线只用来判断证据强弱）；数据取自上方「回测」卡片。</div>
-      <div id="calibrationBody" class="muted">未回测，无校准。请到上方「回测」卡片运行一次（30,000 人约 6–7 分钟）。</div>
+      <div id="calibrationBody" class="muted">未回测，无校准。请到上方「回测」卡片运行一次（30,000 人约 4–8 分钟）。</div>
     </div>
     <div class="checks" id="channelNotes" style="margin-top:10px"></div>
     <div class="tablewrap" style="margin-top:12px">
@@ -366,7 +398,7 @@ table.calib-t td.num{font-variant-numeric:tabular-nums}
   <div class="evidence" id="detailBody"></div>
 </aside>
 
-<footer>刷新页面后四张表仍在，但名单与体检结果要重新生成（体检会自动重跑约 15 秒）· 演示数据生成全实例串行排队，各自页面用自己的会话 · 单口令共用 · 无速率限制 · 会话保存在内存中<br>数据不出机 · 目标产品默认 INS_CI（重疾险） · 名单分数仅用于排序</footer>
+<footer>刷新页面后四张表仍在，但名单与体检结果要重新生成（体检会自动重跑约 15 秒）· 演示数据生成全实例串行排队，各自页面用自己的会话 · 单口令共用 · 无速率限制 · 会话保存在内存中（空闲 2 小时或超过 12 个会话会清理）<br>数据不出机 · 目标产品默认 INS_CI（重疾险） · 名单分数仅用于排序</footer>
 
 <script>
 const SLOTS = {
@@ -567,6 +599,7 @@ function renderInspect(data) {
   });
   if (products.some(p => p.product_id === current)) sel.value = current;
   else if (data.target_product) sel.value = data.target_product;
+  updateBacktestScope();
 
   const d = data.diagnostics;
   const cards = $("#statCards");
@@ -1120,32 +1153,176 @@ const ARM_LABELS = {
   org_only_affiliations_shuffled:"组织口径 · 归属打乱（旧别名）"
 };
 
+const CORE_ARMS = ["random", "degree_only", "self_only", "path_only",
+  "peer_company_only", "peer_industry_only", "peer_only", "lookalike_only", "full"];
+const NULL_ARMS = ["full_relations_shuffled", "full_affiliations_shuffled",
+  "full_lookalike_random_neighbors"];
+const CHANNEL_LABELS = {self:"自身", path:"家庭路径", peer_company:"同群-公司",
+  peer_industry:"同群-行业", lookalike:"相似人群"};
+
+function armRow(key, m) {
+  const tr = el("tr");
+  tr.appendChild(el("td", {}, ARM_LABELS[key] || key));
+  if (m.active === false) {
+    const td = el("td", {style:"color:#b42318"}, m.note || "该通道本轮不参与");
+    td.colSpan = 5;
+    tr.appendChild(td);
+  } else {
+    tr.appendChild(el("td", {class:"score"}, m.auroc == null ? "—" : m.auroc.toFixed(3)));
+    tr.appendChild(el("td", {}, m.ap == null ? "—" : m.ap.toFixed(3)));
+    tr.appendChild(el("td", {}, m.lift_1 == null ? "—" : m.lift_1.toFixed(2)));
+    tr.appendChild(el("td", {}, m.lift_5 == null ? "—" : m.lift_5.toFixed(2)));
+    tr.appendChild(el("td", {}, m.lift_10 == null ? "—" : m.lift_10.toFixed(2)));
+  }
+  return tr;
+}
+
+function updateBacktestScope(data) {
+  const target = (data && data.target_product) || $("#targetSelect").value;
+  const hops = (data && data.max_hops) || Number($("#hopsSelect").value);
+  $("#backtestScope").textContent = target
+    ? "当前：" + target + " · " + hops + " 跳"
+    : "当前：未选目标产品";
+}
+
+function clearBacktestView(message) {
+  backtestSeq++;
+  $("#backtestBody").innerHTML = "";
+  $("#backtestMoreBody").innerHTML = "";
+  ["backtestWrap", "backtestMore", "healthWrap", "cohortCalWrap",
+   "withinGroupWrap", "leadTimeWrap", "stratifiedWrap"].forEach(id => {
+    $("#" + id).classList.add("hidden");
+  });
+  $("#gotoRankBtn").classList.add("hidden");
+  if (message != null) $("#backtestStatus").textContent = message;
+}
+
 function renderBacktest(data) {
   $("#backtestStatus").textContent = "评估切点 " + data.cutoff + "（训练切点 " + data.train_cutoff +
     "）· 候选 " + data.n_eval.toLocaleString() + " 人 · 正例 " + data.n_pos +
     " · 基线 " + pct(data.base_rate) + " · 窗口 " + data.horizon_months + " 个月" +
     " · 已覆盖被保人剔除 " + (data.n_covered_excluded || 0) + " 人";
+  const arms = data.arms || {};
+  const core = CORE_ARMS.filter(k => arms[k]);
+  const nulls = NULL_ARMS.filter(k => arms[k]);
+  const rest = Object.keys(arms).filter(k => !core.includes(k) && !nulls.includes(k));
   const body = $("#backtestBody");
   body.innerHTML = "";
-  Object.entries(data.arms).forEach(([key, m]) => {
-    const tr = el("tr");
-    tr.appendChild(el("td", {}, ARM_LABELS[key] || key));
-    if (m.active === false) {
-      const td = el("td", {style:"color:#b42318"}, m.note || "该通道本轮不参与");
-      td.colSpan = 5;
-      tr.appendChild(td);
-    } else {
-      tr.appendChild(el("td", {class:"score"}, m.auroc == null ? "—" : m.auroc.toFixed(3)));
-      tr.appendChild(el("td", {}, m.ap == null ? "—" : m.ap.toFixed(3)));
-      tr.appendChild(el("td", {}, m.lift_1 == null ? "—" : m.lift_1.toFixed(2)));
-      tr.appendChild(el("td", {}, m.lift_5 == null ? "—" : m.lift_5.toFixed(2)));
-      tr.appendChild(el("td", {}, m.lift_10 == null ? "—" : m.lift_10.toFixed(2)));
-    }
-    body.appendChild(tr);
-  });
+  core.concat(nulls).forEach(k => body.appendChild(armRow(k, arms[k])));
+  const more = $("#backtestMoreBody");
+  more.innerHTML = "";
+  rest.forEach(k => more.appendChild(armRow(k, arms[k])));
+  $("#backtestMore").classList.toggle("hidden", rest.length === 0);
+  $("#backtestMoreSummary").textContent =
+    "展开其余 " + rest.length + " 条（通道 × 零对照组合与旧口径别名）";
+  updateBacktestScope(data);
+  renderBacktestExtras(data);
   $("#backtestWrap").classList.remove("hidden");
   renderHealth(data.channel_health || []);
   renderCohortCalibration(data.cohorts || []);
+}
+
+function renderBacktestExtras(data) {
+  renderWithinGroup(data.within_group || []);
+  renderLeadTime(data.lead_time || null);
+  renderStratified(data.stratified || null);
+}
+
+function fmtAuc(v) {
+  return v == null ? "—" : Number(v).toFixed(3);
+}
+
+function fmtDiff(v) {
+  if (v == null) return "—";
+  const n = Number(v);
+  return (n >= 0 ? "+" : "") + n.toFixed(3);
+}
+
+function renderWithinGroup(rows) {
+  const t = $("#withinGroupTable");
+  if (!rows.length) {
+    $("#withinGroupWrap").classList.add("hidden");
+    return;
+  }
+  const keys = ["self", "path", "peer_company", "peer_industry", "lookalike"];
+  t.innerHTML = "<tr><th>分组范围</th><th>组数</th><th>可评分组</th><th>未归属</th>" +
+    keys.map(k => "<th>" + CHANNEL_LABELS[k] + "</th>").join("") + "<th>全模型</th></tr>";
+  rows.forEach(r => {
+    const tr = el("tr");
+    tr.appendChild(el("td", {}, r.label));
+    tr.appendChild(el("td", {class:"num"}, fmtInt(r.n_groups)));
+    tr.appendChild(el("td", {class:"num"}, fmtInt(r.n_groups_scored)));
+    tr.appendChild(el("td", {class:"num"}, fmtInt(r.n_unassigned)));
+    keys.forEach(k => {
+      const c = (r.channels || {})[k] || {};
+      const td = el("td", {class:"num"}, fmtAuc(c.auc));
+      td.title = "正负例对 " + fmtInt(c.pairs || 0) + " · 可评分组 " + fmtInt(c.n_groups_scored || 0);
+      tr.appendChild(td);
+    });
+    const td = el("td", {class:"num"}, fmtAuc((r.full || {}).auc));
+    td.title = "正负例对 " + fmtInt((r.full || {}).pairs || 0);
+    tr.appendChild(td);
+    t.appendChild(tr);
+  });
+  $("#withinGroupWrap").classList.remove("hidden");
+}
+
+function renderLeadTime(d) {
+  const t = $("#leadTimeTable");
+  if (!d || !d.full || !d.full.length) {
+    $("#leadTimeWrap").classList.add("hidden");
+    return;
+  }
+  $("#leadTimeNote").textContent = "提前量（" + (d.window || "") +
+    "）：top-k 名单里命中的客户，按距评估切点第几个月购买分段；≥6 个月占比越高，说明越早识别";
+  t.innerHTML = "<tr><th>名单范围</th><th>命中</th><th>1–3 月</th><th>4–6 月</th>" +
+    "<th>7–9 月</th><th>10–12 月</th><th>≥6 个月占比</th></tr>";
+  [["全模型", d.full], ["仅自身特征", d.self_only || []]].forEach(([name, list]) => {
+    list.forEach(rec => {
+      const tr = el("tr");
+      tr.appendChild(el("td", {}, name + " top " + rec.pct + "%（k=" + fmtInt(rec.k) + "）"));
+      tr.appendChild(el("td", {class:"num"}, fmtInt(rec.hits)));
+      (rec.hits_by_bucket || []).forEach((b, i) => {
+        const cap = (rec.capture_by_bucket || [])[i] || {};
+        const td = el("td", {class:"num"}, fmtInt(b.hits));
+        td.title = "该段召回 " + (cap.capture == null ? "—" : pct(cap.capture)) +
+          "（该段正例 " + fmtInt(cap.n_pos || 0) + " 人）";
+        tr.appendChild(td);
+      });
+      tr.appendChild(el("td", {class:"num"},
+        rec.share_lead_ge6 == null ? "—" : pct(rec.share_lead_ge6)));
+      t.appendChild(tr);
+    });
+  });
+  $("#leadTimeWrap").classList.remove("hidden");
+}
+
+function renderStratified(s) {
+  const t = $("#stratifiedTable");
+  if (!s || !s.bins || !s.bins.length) {
+    $("#stratifiedWrap").classList.add("hidden");
+    return;
+  }
+  const keys = ["self", "path", "peer_company", "peer_industry", "lookalike"];
+  t.innerHTML = "<tr><th>分层</th><th>自身分区间</th><th>候选</th><th>正例</th>" +
+    keys.map(k => "<th>" + CHANNEL_LABELS[k] + "</th>").join("") +
+    "<th>全模型</th><th>全模型−自身</th><th>kNN−随机邻居</th></tr>";
+  s.bins.forEach(b => {
+    const tr = el("tr");
+    tr.appendChild(el("td", {}, "第 " + b.bin + " 层"));
+    tr.appendChild(el("td", {class:"num"}, Number(b.self_low).toFixed(3) + " – " +
+      Number(b.self_high).toFixed(3)));
+    tr.appendChild(el("td", {class:"num"}, fmtInt(b.n)));
+    tr.appendChild(el("td", {class:"num"}, fmtInt(b.n_pos)));
+    keys.forEach(k => tr.appendChild(el("td", {class:"num"}, fmtAuc((b.auc || {})[k]))));
+    tr.appendChild(el("td", {class:"num"}, fmtAuc((b.auc || {}).full)));
+    tr.appendChild(el("td", {class:"num"}, fmtDiff(b.full_minus_self)));
+    const td = el("td", {class:"num"}, fmtDiff(b.knn_minus_random));
+    if (b.knn_minus_random == null) td.title = "未跑相似人群随机邻居零对照";
+    tr.appendChild(td);
+    t.appendChild(tr);
+  });
+  $("#stratifiedWrap").classList.remove("hidden");
 }
 
 function renderCohortCalibration(rows) {
@@ -1191,8 +1368,21 @@ function renderHealth(rows) {
   $("#healthWrap").classList.toggle("hidden", rows.length === 0);
 }
 
-$("#hopsSelect").addEventListener("change", () => { if (sessionId) autoInspect(); });
-$("#targetSelect").addEventListener("change", () => { if (sessionId) autoInspect(); });
+$("#hopsSelect").addEventListener("change", () => {
+  updateBacktestScope();
+  if (sessionId) {
+    clearBacktestView("跳数已切换为 " + $("#hopsSelect").value + " 跳，旧回测已清空，请重新运行");
+    autoInspect();
+  }
+});
+$("#targetSelect").addEventListener("change", () => {
+  updateBacktestScope();
+  if (sessionId) {
+    clearBacktestView("目标产品已切换为 " + ($("#targetSelect").value || "—") +
+      "，旧回测已清空，请重新运行");
+    autoInspect();
+  }
+});
 $("#inspectBtn").addEventListener("click", autoInspect);
 
 // ---------------------------------------------------------------------------
@@ -1392,6 +1582,7 @@ async function pollDemo() {
       try { sessionStorage.setItem("fkgb_session", sessionId); } catch (e) { /* 忽略 */ }
       products = [];
       lastRun = null;
+      clearBacktestView("已载入新会话，请重新运行回测");
       await refreshSlots();
       if (st.meta) {
         const box = $("#checks");
@@ -1416,6 +1607,7 @@ async function pollDemo() {
 }
 
 $("#demoBtn").addEventListener("click", loadDemo);
+updateBacktestScope();
 
 // 长任务：提交后按 job 轮询，避免 30 秒网关超时把请求切断
 function jobProgressText(st) {
@@ -1425,8 +1617,19 @@ function jobProgressText(st) {
 }
 
 async function waitJob(id, onTick, cancelled) {
+  let failures = 0;
   for (;;) {
-    const st = await api("/api/job?id=" + encodeURIComponent(id), {method:"GET"});
+    let st;
+    try {
+      st = await api("/api/job?id=" + encodeURIComponent(id), {method:"GET"});
+      failures = 0;
+    } catch (e) {
+      // 6 分钟里一次网络抖动不该让整次回测作废：退避重试 3 次，仍连续失败才报错
+      failures += 1;
+      if (failures >= 4) throw e;
+      await new Promise(r => setTimeout(r, 1000 * Math.pow(2, failures - 1)));
+      continue;
+    }
     if (cancelled && cancelled()) return null;
     if (onTick) onTick(st);
     if (st.state === "done") return st.result;
@@ -1439,7 +1642,7 @@ $("#runBtn").addEventListener("click", async () => {
   const btn = $("#runBtn");
   const seq = ++runSeq;
   btn.disabled = true;
-  $("#runStatus").innerHTML = '<span class="spinner"></span> 正在打分（首次要拟合通道权重）…';
+  $("#runStatus").innerHTML = '<span class="spinner"></span> 正在打分（回测过会直接复用已拟合快照）…';
   try {
     const job = await api("/api/run/job", {method:"POST", body:JSON.stringify({
       target_product: $("#targetSelect").value,
@@ -1469,7 +1672,7 @@ $("#backtestBtn").addEventListener("click", async () => {
   btn.disabled = true;
   $("#gotoRankBtn").classList.add("hidden");
   $("#backtestStatus").innerHTML =
-    '<span class="spinner"></span> 正在做时间切分与零对照（30,000 人约 6–7 分钟）…';
+    '<span class="spinner"></span> 正在做时间切分与零对照（30,000 人约 4–8 分钟，含预热打分）…';
   try {
     const job = await api("/api/backtest/job", {method:"POST", body:JSON.stringify({
       target_product: $("#targetSelect").value,
@@ -1486,8 +1689,14 @@ $("#backtestBtn").addEventListener("click", async () => {
     if (!data || seq !== backtestSeq) return;
     renderBacktest(data);
     $("#backtestStatus").textContent += " · 回测完成";
+    if (data.prewarm_ok) {
+      $("#backtestStatus").textContent += " · 已预热打分缓存（" + data.prewarm_seconds + " 秒）";
+    } else if (data.prewarm_ok === false) {
+      $("#backtestStatus").textContent += " · 预热失败，首次打分仍需拟合";
+    }
     $("#gotoRankBtn").classList.remove("hidden");
-    if (lastRun) {
+    if (lastRun && lastRun.summary.target_product === data.target_product &&
+        Number(lastRun.summary.max_hops) === Number(data.max_hops)) {
       try {
         const refreshed = await api("/api/run", {method:"POST", body:JSON.stringify({
           target_product: lastRun.summary.target_product,
