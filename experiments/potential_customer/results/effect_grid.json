@@ -1,0 +1,454 @@
+{
+  "experiment": "potential_customer_effect_grid",
+  "question": "同群·行业通道 AUROC 等于自身特征 AUROC 时，行业效应需要多大？",
+  "swept": "synth.bank MECHANISM['organization']['industry_effect_sd']",
+  "baseline": {
+    "industry_effect_sd": 1.0,
+    "industry_coef": 1.1,
+    "kappa": 0.55,
+    "logit_sd": 0.605
+  },
+  "design": {
+    "seeds": [
+      1
+    ],
+    "n": 30000,
+    "null_controls": false,
+    "paired": "同一 seed 下 rng.normal(0, sd) 复用同一组标准正态抽样，网格点之间只改行业效应幅度",
+    "metric": "channel_health 里未加权的 peer_industry / self 单变量 AUROC",
+    "interpolation": "相邻网格点线性插值，报出所有符号改变处（差值可能多次穿越 0）",
+    "timing_note": "生成/评估耗时取自首个完整扫描（生成 127–138 秒 + 评估 87–93 秒，约 3.7 分钟/点，8 点约 29 分钟）。产物写入前因脚本 bug 用同一份已生成数据重跑过一次评估（AUROC 逐位一致，重跑评估 111–126 秒/点），表里的耗时仍是首轮实测。"
+  },
+  "points": [
+    {
+      "industry_effect_sd": 1.0,
+      "logit_sd": 0.605,
+      "industry_coef": 1.1,
+      "kappa": 0.55,
+      "n_seeds": 1,
+      "self_auc": 0.6446,
+      "industry_auc": 0.5872,
+      "diff": -0.0574,
+      "company_auc": 0.5775,
+      "path_auc": 0.5691,
+      "lookalike_auc": 0.622,
+      "full_auroc": 0.7042,
+      "industry_weight": 0.3055,
+      "gen_seconds": 127.7,
+      "eval_seconds": 89.2
+    },
+    {
+      "industry_effect_sd": 1.5,
+      "logit_sd": 0.9075,
+      "industry_coef": 1.1,
+      "kappa": 0.55,
+      "n_seeds": 1,
+      "self_auc": 0.6519,
+      "industry_auc": 0.6233,
+      "diff": -0.0286,
+      "company_auc": 0.5843,
+      "path_auc": 0.5562,
+      "lookalike_auc": 0.6386,
+      "full_auroc": 0.7203,
+      "industry_weight": 0.3333,
+      "gen_seconds": 128.3,
+      "eval_seconds": 92.1
+    },
+    {
+      "industry_effect_sd": 2.0,
+      "logit_sd": 1.21,
+      "industry_coef": 1.1,
+      "kappa": 0.55,
+      "n_seeds": 1,
+      "self_auc": 0.6693,
+      "industry_auc": 0.655,
+      "diff": -0.0143,
+      "company_auc": 0.5888,
+      "path_auc": 0.54,
+      "lookalike_auc": 0.6613,
+      "full_auroc": 0.7462,
+      "industry_weight": 0.3391,
+      "gen_seconds": 135.6,
+      "eval_seconds": 91.3
+    },
+    {
+      "industry_effect_sd": 2.5,
+      "logit_sd": 1.5125,
+      "industry_coef": 1.1,
+      "kappa": 0.55,
+      "n_seeds": 1,
+      "self_auc": 0.6842,
+      "industry_auc": 0.6657,
+      "diff": -0.0185,
+      "company_auc": 0.5984,
+      "path_auc": 0.5381,
+      "lookalike_auc": 0.6847,
+      "full_auroc": 0.7709,
+      "industry_weight": 0.4477,
+      "gen_seconds": 130.5,
+      "eval_seconds": 89.4
+    },
+    {
+      "industry_effect_sd": 3.0,
+      "logit_sd": 1.815,
+      "industry_coef": 1.1,
+      "kappa": 0.55,
+      "n_seeds": 1,
+      "self_auc": 0.6877,
+      "industry_auc": 0.6968,
+      "diff": 0.0091,
+      "company_auc": 0.5924,
+      "path_auc": 0.5244,
+      "lookalike_auc": 0.6945,
+      "full_auroc": 0.7948,
+      "industry_weight": 0.4961,
+      "gen_seconds": 128.3,
+      "eval_seconds": 86.9
+    },
+    {
+      "industry_effect_sd": 4.0,
+      "logit_sd": 2.42,
+      "industry_coef": 1.1,
+      "kappa": 0.55,
+      "n_seeds": 1,
+      "self_auc": 0.7121,
+      "industry_auc": 0.6979,
+      "diff": -0.0142,
+      "company_auc": 0.596,
+      "path_auc": 0.5135,
+      "lookalike_auc": 0.7223,
+      "full_auroc": 0.8087,
+      "industry_weight": 0.5475,
+      "gen_seconds": 126.9,
+      "eval_seconds": 86.9
+    },
+    {
+      "industry_effect_sd": 6.0,
+      "logit_sd": 3.63,
+      "industry_coef": 1.1,
+      "kappa": 0.55,
+      "n_seeds": 1,
+      "self_auc": 0.7543,
+      "industry_auc": 0.6874,
+      "diff": -0.0669,
+      "company_auc": 0.5606,
+      "path_auc": 0.4941,
+      "lookalike_auc": 0.7686,
+      "full_auroc": 0.8392,
+      "industry_weight": 0.5407,
+      "gen_seconds": 133.3,
+      "eval_seconds": 86.9
+    },
+    {
+      "industry_effect_sd": 8.0,
+      "logit_sd": 4.84,
+      "industry_coef": 1.1,
+      "kappa": 0.55,
+      "n_seeds": 1,
+      "self_auc": 0.794,
+      "industry_auc": 0.6501,
+      "diff": -0.1439,
+      "company_auc": 0.5434,
+      "path_auc": 0.4768,
+      "lookalike_auc": 0.7771,
+      "full_auroc": 0.8402,
+      "industry_weight": 0.3919,
+      "gen_seconds": 137.7,
+      "eval_seconds": 93.3
+    }
+  ],
+  "records": [
+    {
+      "industry_effect_sd": 1.0,
+      "logit_sd": 0.605,
+      "industry_coef": 1.1,
+      "kappa": 0.55,
+      "seed": 1,
+      "self_auc": 0.6446,
+      "industry_auc": 0.5872,
+      "company_auc": 0.5775,
+      "path_auc": 0.5691,
+      "lookalike_auc": 0.622,
+      "full_auroc": 0.7042,
+      "self_arm_auroc": 0.6446,
+      "industry_arm_auroc": 0.5872,
+      "industry_weight": 0.3055,
+      "base_rate": 0.03436,
+      "n_eval": 16793,
+      "n_pos": 577,
+      "industry_adoption_range": {
+        "min": 0.2049,
+        "max": 0.6096
+      },
+      "gen_seconds": 127.7,
+      "eval_seconds": 89.2,
+      "total_seconds": 216.9,
+      "diff": -0.0574
+    },
+    {
+      "industry_effect_sd": 1.5,
+      "logit_sd": 0.9075,
+      "industry_coef": 1.1,
+      "kappa": 0.55,
+      "seed": 1,
+      "self_auc": 0.6519,
+      "industry_auc": 0.6233,
+      "company_auc": 0.5843,
+      "path_auc": 0.5562,
+      "lookalike_auc": 0.6386,
+      "full_auroc": 0.7203,
+      "self_arm_auroc": 0.6519,
+      "industry_arm_auroc": 0.6233,
+      "industry_weight": 0.3333,
+      "base_rate": 0.031554,
+      "n_eval": 16733,
+      "n_pos": 528,
+      "industry_adoption_range": {
+        "min": 0.1883,
+        "max": 0.7914
+      },
+      "gen_seconds": 128.3,
+      "eval_seconds": 92.1,
+      "total_seconds": 220.4,
+      "diff": -0.0286
+    },
+    {
+      "industry_effect_sd": 2.0,
+      "logit_sd": 1.21,
+      "industry_coef": 1.1,
+      "kappa": 0.55,
+      "seed": 1,
+      "self_auc": 0.6693,
+      "industry_auc": 0.655,
+      "company_auc": 0.5888,
+      "path_auc": 0.54,
+      "lookalike_auc": 0.6613,
+      "full_auroc": 0.7462,
+      "self_arm_auroc": 0.6693,
+      "industry_arm_auroc": 0.655,
+      "industry_weight": 0.3391,
+      "base_rate": 0.029202,
+      "n_eval": 16711,
+      "n_pos": 488,
+      "industry_adoption_range": {
+        "min": 0.1838,
+        "max": 0.9196
+      },
+      "gen_seconds": 135.6,
+      "eval_seconds": 91.3,
+      "total_seconds": 226.9,
+      "diff": -0.0143
+    },
+    {
+      "industry_effect_sd": 2.5,
+      "logit_sd": 1.5125,
+      "industry_coef": 1.1,
+      "kappa": 0.55,
+      "seed": 1,
+      "self_auc": 0.6842,
+      "industry_auc": 0.6657,
+      "company_auc": 0.5984,
+      "path_auc": 0.5381,
+      "lookalike_auc": 0.6847,
+      "full_auroc": 0.7709,
+      "self_arm_auroc": 0.6842,
+      "industry_arm_auroc": 0.6657,
+      "industry_weight": 0.4477,
+      "base_rate": 0.026842,
+      "n_eval": 16616,
+      "n_pos": 446,
+      "industry_adoption_range": {
+        "min": 0.1838,
+        "max": 0.979
+      },
+      "gen_seconds": 130.5,
+      "eval_seconds": 89.4,
+      "total_seconds": 219.9,
+      "diff": -0.0185
+    },
+    {
+      "industry_effect_sd": 3.0,
+      "logit_sd": 1.815,
+      "industry_coef": 1.1,
+      "kappa": 0.55,
+      "seed": 1,
+      "self_auc": 0.6877,
+      "industry_auc": 0.6968,
+      "company_auc": 0.5924,
+      "path_auc": 0.5244,
+      "lookalike_auc": 0.6945,
+      "full_auroc": 0.7948,
+      "self_arm_auroc": 0.6877,
+      "industry_arm_auroc": 0.6968,
+      "industry_weight": 0.4961,
+      "base_rate": 0.025808,
+      "n_eval": 16623,
+      "n_pos": 429,
+      "industry_adoption_range": {
+        "min": 0.1812,
+        "max": 0.9918
+      },
+      "gen_seconds": 128.3,
+      "eval_seconds": 86.9,
+      "total_seconds": 215.2,
+      "diff": 0.0091
+    },
+    {
+      "industry_effect_sd": 4.0,
+      "logit_sd": 2.42,
+      "industry_coef": 1.1,
+      "kappa": 0.55,
+      "seed": 1,
+      "self_auc": 0.7121,
+      "industry_auc": 0.6979,
+      "company_auc": 0.596,
+      "path_auc": 0.5135,
+      "lookalike_auc": 0.7223,
+      "full_auroc": 0.8087,
+      "self_arm_auroc": 0.7121,
+      "industry_arm_auroc": 0.6979,
+      "industry_weight": 0.5475,
+      "base_rate": 0.022293,
+      "n_eval": 16552,
+      "n_pos": 369,
+      "industry_adoption_range": {
+        "min": 0.1741,
+        "max": 1.0
+      },
+      "gen_seconds": 126.9,
+      "eval_seconds": 86.9,
+      "total_seconds": 213.8,
+      "diff": -0.0142
+    },
+    {
+      "industry_effect_sd": 6.0,
+      "logit_sd": 3.63,
+      "industry_coef": 1.1,
+      "kappa": 0.55,
+      "seed": 1,
+      "self_auc": 0.7543,
+      "industry_auc": 0.6874,
+      "company_auc": 0.5606,
+      "path_auc": 0.4941,
+      "lookalike_auc": 0.7686,
+      "full_auroc": 0.8392,
+      "self_arm_auroc": 0.7543,
+      "industry_arm_auroc": 0.6874,
+      "industry_weight": 0.5407,
+      "base_rate": 0.018114,
+      "n_eval": 16451,
+      "n_pos": 298,
+      "industry_adoption_range": {
+        "min": 0.1698,
+        "max": 1.0
+      },
+      "gen_seconds": 133.3,
+      "eval_seconds": 86.9,
+      "total_seconds": 220.2,
+      "diff": -0.0669
+    },
+    {
+      "industry_effect_sd": 8.0,
+      "logit_sd": 4.84,
+      "industry_coef": 1.1,
+      "kappa": 0.55,
+      "seed": 1,
+      "self_auc": 0.794,
+      "industry_auc": 0.6501,
+      "company_auc": 0.5434,
+      "path_auc": 0.4768,
+      "lookalike_auc": 0.7771,
+      "full_auroc": 0.8402,
+      "self_arm_auroc": 0.794,
+      "industry_arm_auroc": 0.6501,
+      "industry_weight": 0.3919,
+      "base_rate": 0.015068,
+      "n_eval": 16392,
+      "n_pos": 247,
+      "industry_adoption_range": {
+        "min": 0.1668,
+        "max": 1.0
+      },
+      "gen_seconds": 137.7,
+      "eval_seconds": 93.3,
+      "total_seconds": 231.0,
+      "diff": -0.1439
+    }
+  ],
+  "crossing": {
+    "bracket": [
+      2.5,
+      3.0
+    ],
+    "diff_bracket": [
+      -0.0185,
+      0.0091
+    ],
+    "direction": "负→正",
+    "industry_effect_sd": 2.835144927536232,
+    "logit_sd": 1.7152626811594207,
+    "method": "linear"
+  },
+  "crossings": [
+    {
+      "bracket": [
+        2.5,
+        3.0
+      ],
+      "diff_bracket": [
+        -0.0185,
+        0.0091
+      ],
+      "direction": "负→正",
+      "industry_effect_sd": 2.835144927536232,
+      "logit_sd": 1.7152626811594207,
+      "method": "linear"
+    },
+    {
+      "bracket": [
+        3.0,
+        4.0
+      ],
+      "diff_bracket": [
+        0.0091,
+        -0.0142
+      ],
+      "direction": "正→负",
+      "industry_effect_sd": 3.390557939914163,
+      "logit_sd": 2.051287553648069,
+      "method": "linear"
+    }
+  ],
+  "crossing_per_seed": {
+    "1": [
+      {
+        "bracket": [
+          2.5,
+          3.0
+        ],
+        "diff_bracket": [
+          -0.0185,
+          0.0091
+        ],
+        "direction": "负→正",
+        "industry_effect_sd": 2.835144927536232,
+        "logit_sd": 1.7152626811594207,
+        "method": "linear"
+      },
+      {
+        "bracket": [
+          3.0,
+          4.0
+        ],
+        "diff_bracket": [
+          0.0091,
+          -0.0142
+        ],
+        "direction": "正→负",
+        "industry_effect_sd": 3.390557939914163,
+        "logit_sd": 2.051287553648069,
+        "method": "linear"
+      }
+    ]
+  }
+}

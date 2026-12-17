@@ -1,0 +1,109 @@
+{
+  "experiment": "potential_customer_effect_grid",
+  "question": "同群·行业通道 AUROC 等于自身特征 AUROC 时，行业效应需要多大？",
+  "swept": "synth.bank MECHANISM['organization']['industry_effect_sd']",
+  "baseline": {
+    "industry_effect_sd": 1.0,
+    "industry_coef": 1.1,
+    "kappa": 0.55,
+    "logit_sd": 0.605
+  },
+  "design": {
+    "seeds": [
+      2,
+      3
+    ],
+    "n": 30000,
+    "null_controls": false,
+    "paired": "同一 seed 下 rng.normal(0, sd) 复用同一组标准正态抽样，网格点之间只改行业效应幅度",
+    "metric": "channel_health 里未加权的 peer_industry / self 单变量 AUROC",
+    "interpolation": "相邻网格点线性插值，报出所有符号改变处（差值可能多次穿越 0）"
+  },
+  "points": [
+    {
+      "industry_effect_sd": 3.0,
+      "logit_sd": 1.815,
+      "industry_coef": 1.1,
+      "kappa": 0.55,
+      "n_seeds": 2,
+      "self_auc": 0.671,
+      "industry_auc": 0.6931,
+      "diff": 0.0222,
+      "company_auc": 0.6355,
+      "path_auc": 0.5476,
+      "lookalike_auc": 0.6681,
+      "full_auroc": 0.7791,
+      "industry_weight": 0.5014,
+      "gen_seconds": 240.75,
+      "eval_seconds": 117.55
+    }
+  ],
+  "records": [
+    {
+      "industry_effect_sd": 3.0,
+      "logit_sd": 1.815,
+      "industry_coef": 1.1,
+      "kappa": 0.55,
+      "seed": 2,
+      "self_auc": 0.6631,
+      "industry_auc": 0.7257,
+      "company_auc": 0.6672,
+      "path_auc": 0.5533,
+      "lookalike_auc": 0.675,
+      "full_auroc": 0.8,
+      "self_arm_auroc": 0.6631,
+      "industry_arm_auroc": 0.7257,
+      "industry_weight": 0.5418,
+      "base_rate": 0.03358,
+      "n_eval": 16736,
+      "n_pos": 562,
+      "industry_adoption_range": {
+        "min": 0.1725,
+        "max": 0.6761
+      },
+      "gen_seconds": 241.9,
+      "eval_seconds": 120.7,
+      "total_seconds": 362.6,
+      "diff": 0.0626
+    },
+    {
+      "industry_effect_sd": 3.0,
+      "logit_sd": 1.815,
+      "industry_coef": 1.1,
+      "kappa": 0.55,
+      "seed": 3,
+      "self_auc": 0.6789,
+      "industry_auc": 0.6606,
+      "company_auc": 0.6037,
+      "path_auc": 0.542,
+      "lookalike_auc": 0.6611,
+      "full_auroc": 0.7581,
+      "self_arm_auroc": 0.6789,
+      "industry_arm_auroc": 0.6606,
+      "industry_weight": 0.4611,
+      "base_rate": 0.039081,
+      "n_eval": 16709,
+      "n_pos": 653,
+      "industry_adoption_range": {
+        "min": 0.1931,
+        "max": 0.5843
+      },
+      "gen_seconds": 239.6,
+      "eval_seconds": 114.4,
+      "total_seconds": 354.0,
+      "diff": -0.0183
+    }
+  ],
+  "crossing": {
+    "bracket": null,
+    "diff_bracket": null,
+    "industry_effect_sd": null,
+    "logit_sd": null,
+    "method": "none（网格内全正）"
+  },
+  "crossings": [],
+  "crossing_per_seed": {
+    "2": [],
+    "3": []
+  }
+}
