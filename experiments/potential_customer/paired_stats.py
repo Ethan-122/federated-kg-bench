@@ -115,10 +115,11 @@ def main():
             f"| {r['label']} | {r['n']} | {r['mean']:+.3f} | {r['sd']:.3f} | "
             f"[{r['t_low']:+.3f}, {r['t_high']:+.3f}]（df={r['df']}, t={r['t']:.3f}） | "
             f"[{r['boot_low']:+.3f}, {r['boot_high']:+.3f}] |")
-    lines += ["", "逐 seed 差值：", ""]
+    lines += ["", "逐 seed 差值（顺序与上面 seed 列表一致）：", ""]
     for r in rows:
         vals = " / ".join(f"{v:+.3f}" for v in r["values"])
-        lines.append(f"- {r['label']}（seed {r['seeds'][0]}–{r['seeds'][-1]}）：{vals}")
+        seeds = ",".join(str(s) for s in r["seeds"])
+        lines.append(f"- {r['label']}（n={r['n']}，seed {seeds}）：{vals}")
     out_prefix.with_suffix(".md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines))
 
