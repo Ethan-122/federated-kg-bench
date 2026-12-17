@@ -1,0 +1,868 @@
+{
+  "config": {
+    "cmd": "federated",
+    "data_dir": "experiments/fb15k237_vertical_fede/data/FB15k-237",
+    "split_file": "experiments/fb15k237_vertical_fede/data/splits/rel_r3_seed42/split.json",
+    "rounds": 10,
+    "local_epochs": 10,
+    "dim": 100,
+    "batch_size": 1024,
+    "eval_batch_size": 256,
+    "lr": 0.001,
+    "margin": 1.0,
+    "neg_k": 1,
+    "seed": 42,
+    "device": "cpu",
+    "out": "experiments/fb15k237_vertical_fede/results/logs/fede_rel_r3_r10x10_seed42_weights.json"
+  },
+  "budget": {
+    "rounds": 10,
+    "local_epochs": 10,
+    "total_epochs_per_client": 100
+  },
+  "aggregation": {
+    "type": "entity_occurrence_weighted",
+    "formula": "e_global[v] = sum_c n_c[v]*e_c[v] / sum_c n_c[v]; den==0 时保留上一轮全局值; 聚合后 L2 归一化",
+    "weights": {
+      "formula": "n_c(v) = 实体 v 在客户端 c 训练三元组中作为头或尾出现的次数；权重按实体逐点加权",
+      "per_client": [
+        {
+          "client": 0,
+          "total_weight": 181578,
+          "share_of_total_weight": 0.333642,
+          "entities_with_weight": 13078,
+          "entities_exclusive": 521,
+          "mean_weight_per_covered_entity": 13.8842,
+          "max_weight_per_entity": 2991
+        },
+        {
+          "client": 1,
+          "total_weight": 181610,
+          "share_of_total_weight": 0.333701,
+          "entities_with_weight": 12787,
+          "entities_exclusive": 556,
+          "mean_weight_per_covered_entity": 14.2027,
+          "max_weight_per_entity": 2264
+        },
+        {
+          "client": 2,
+          "total_weight": 181042,
+          "share_of_total_weight": 0.332657,
+          "entities_with_weight": 12407,
+          "entities_exclusive": 184,
+          "mean_weight_per_covered_entity": 14.5919,
+          "max_weight_per_entity": 4135
+        }
+      ],
+      "zero_weight_entities": 36,
+      "entities_with_weight": 14505,
+      "dominant_client_share": {
+        "min": 0.3333,
+        "median": 0.55,
+        "mean": 0.6007
+      }
+    },
+    "what_it_measures": "各客户端在本轮聚合里拿到的逐实体权重（实体出现次数）与由此产生的参数位移",
+    "what_it_does_not_measure": "不衡量各关系/通道的重要性，也不衡量联邦相对集中式的收益；权重只反映训练三元组的实体覆盖"
+  },
+  "communication": {
+    "bytes_per_round_upload": 17449200,
+    "mb_per_round_upload": 17.45,
+    "cumulative_mb_upload": 174.5,
+    "formula": "num_entities * dim * 4 bytes * num_clients（仅统计客户端->服务器上传）"
+  },
+  "data": {
+    "num_entities": 14541,
+    "num_relations": 237,
+    "num_clients": 3
+  },
+  "rounds": [
+    {
+      "round": 1,
+      "train_sec": 36.95,
+      "agg_sec": 0.0,
+      "eval_sec": 7.65,
+      "wall_sec": 50.81,
+      "metrics_all": {
+        "num_queries": 40932,
+        "mrr": 0.15108038362584877,
+        "hits@1": 0.09046711619270986,
+        "hits@3": 0.16129189875891722,
+        "hits@10": 0.2861086680347894
+      },
+      "per_client_own": [
+        {
+          "client": 0,
+          "metrics": {
+            "num_queries": 13884,
+            "mrr": 0.1759176308536557,
+            "hits@1": 0.11480841256122155,
+            "hits@3": 0.18942667819072315,
+            "hits@10": 0.30978104292711034,
+            "num_test_triples": 6942
+          }
+        },
+        {
+          "client": 1,
+          "metrics": {
+            "num_queries": 14368,
+            "mrr": 0.13047273231375722,
+            "hits@1": 0.07662861915367483,
+            "hits@3": 0.12987193763919821,
+            "hits@10": 0.2571687082405345,
+            "num_test_triples": 7184
+          }
+        },
+        {
+          "client": 2,
+          "metrics": {
+            "num_queries": 12680,
+            "mrr": 0.1472357770998019,
+            "hits@1": 0.07949526813880126,
+            "hits@3": 0.16608832807570978,
+            "hits@10": 0.29298107255520506,
+            "num_test_triples": 6340
+          }
+        }
+      ],
+      "aggregation_effect": {
+        "per_client": [
+          {
+            "client": 0,
+            "client_vs_aggregated_cosine": 0.798783,
+            "client_vs_aggregated_rel_l2": 0.634407,
+            "weight_sum": 181578
+          },
+          {
+            "client": 1,
+            "client_vs_aggregated_cosine": 0.790582,
+            "client_vs_aggregated_rel_l2": 0.6472,
+            "weight_sum": 181610
+          },
+          {
+            "client": 2,
+            "client_vs_aggregated_cosine": 0.779812,
+            "client_vs_aggregated_rel_l2": 0.663635,
+            "weight_sum": 181042
+          }
+        ],
+        "global_shift_cosine": 0.731655,
+        "global_shift_rel_l2": 0.81295
+      },
+      "cumulative_mb_upload": 17.45
+    },
+    {
+      "round": 2,
+      "train_sec": 28.02,
+      "agg_sec": 0.01,
+      "eval_sec": 11.18,
+      "wall_sec": 39.22,
+      "metrics_all": {
+        "num_queries": 40932,
+        "mrr": 0.16100040750047812,
+        "hits@1": 0.09591517639011042,
+        "hits@3": 0.17038014267565718,
+        "hits@10": 0.29592983484804064
+      },
+      "per_client_own": [
+        {
+          "client": 0,
+          "metrics": {
+            "num_queries": 13884,
+            "mrr": 0.18827858722646104,
+            "hits@1": 0.11812157879573609,
+            "hits@3": 0.2065687121866897,
+            "hits@10": 0.3272832036876981,
+            "num_test_triples": 6942
+          }
+        },
+        {
+          "client": 1,
+          "metrics": {
+            "num_queries": 14368,
+            "mrr": 0.152765920970647,
+            "hits@1": 0.09375,
+            "hits@3": 0.16007795100222716,
+            "hits@10": 0.27108853006681516,
+            "num_test_triples": 7184
+          }
+        },
+        {
+          "client": 2,
+          "metrics": {
+            "num_queries": 12680,
+            "mrr": 0.14046277759203024,
+            "hits@1": 0.07405362776025237,
+            "hits@3": 0.14242902208201894,
+            "hits@10": 0.28974763406940063,
+            "num_test_triples": 6340
+          }
+        }
+      ],
+      "aggregation_effect": {
+        "per_client": [
+          {
+            "client": 0,
+            "client_vs_aggregated_cosine": 0.924105,
+            "client_vs_aggregated_rel_l2": 0.389675,
+            "weight_sum": 181578
+          },
+          {
+            "client": 1,
+            "client_vs_aggregated_cosine": 0.924284,
+            "client_vs_aggregated_rel_l2": 0.389212,
+            "weight_sum": 181610
+          },
+          {
+            "client": 2,
+            "client_vs_aggregated_cosine": 0.914008,
+            "client_vs_aggregated_rel_l2": 0.414784,
+            "weight_sum": 181042
+          }
+        ],
+        "global_shift_cosine": 0.872975,
+        "global_shift_rel_l2": 0.504088
+      },
+      "cumulative_mb_upload": 34.9
+    },
+    {
+      "round": 3,
+      "train_sec": 29.96,
+      "agg_sec": 0.01,
+      "eval_sec": 9.36,
+      "wall_sec": 39.34,
+      "metrics_all": {
+        "num_queries": 40932,
+        "mrr": 0.18155538778343264,
+        "hits@1": 0.11076908042607252,
+        "hits@3": 0.19610573634320336,
+        "hits@10": 0.3252956122349262
+      },
+      "per_client_own": [
+        {
+          "client": 0,
+          "metrics": {
+            "num_queries": 13884,
+            "mrr": 0.21063065096130634,
+            "hits@1": 0.13497551138000577,
+            "hits@3": 0.23581100547392683,
+            "hits@10": 0.3570296744454048,
+            "num_test_triples": 6942
+          }
+        },
+        {
+          "client": 1,
+          "metrics": {
+            "num_queries": 14368,
+            "mrr": 0.16456025261390447,
+            "hits@1": 0.10126670378619154,
+            "hits@3": 0.17497216035634744,
+            "hits@10": 0.2925250556792873,
+            "num_test_triples": 7184
+          }
+        },
+        {
+          "client": 2,
+          "metrics": {
+            "num_queries": 12680,
+            "mrr": 0.16897693688185056,
+            "hits@1": 0.09503154574132493,
+            "hits@3": 0.17657728706624606,
+            "hits@10": 0.3276813880126183,
+            "num_test_triples": 6340
+          }
+        }
+      ],
+      "aggregation_effect": {
+        "per_client": [
+          {
+            "client": 0,
+            "client_vs_aggregated_cosine": 0.957441,
+            "client_vs_aggregated_rel_l2": 0.291854,
+            "weight_sum": 181578
+          },
+          {
+            "client": 1,
+            "client_vs_aggregated_cosine": 0.963515,
+            "client_vs_aggregated_rel_l2": 0.270242,
+            "weight_sum": 181610
+          },
+          {
+            "client": 2,
+            "client_vs_aggregated_cosine": 0.952816,
+            "client_vs_aggregated_rel_l2": 0.307289,
+            "weight_sum": 181042
+          }
+        ],
+        "global_shift_cosine": 0.951452,
+        "global_shift_rel_l2": 0.311694
+      },
+      "cumulative_mb_upload": 52.35
+    },
+    {
+      "round": 4,
+      "train_sec": 34.73,
+      "agg_sec": 0.01,
+      "eval_sec": 13.91,
+      "wall_sec": 48.67,
+      "metrics_all": {
+        "num_queries": 40932,
+        "mrr": 0.1884454192041617,
+        "hits@1": 0.1153132023844425,
+        "hits@3": 0.20622007231505912,
+        "hits@10": 0.33479917912635593
+      },
+      "per_client_own": [
+        {
+          "client": 0,
+          "metrics": {
+            "num_queries": 13884,
+            "mrr": 0.21802147353152246,
+            "hits@1": 0.13965715932008066,
+            "hits@3": 0.2492797464707577,
+            "hits@10": 0.3635839815615097,
+            "num_test_triples": 6942
+          }
+        },
+        {
+          "client": 1,
+          "metrics": {
+            "num_queries": 14368,
+            "mrr": 0.17019764757103273,
+            "hits@1": 0.10648663697104677,
+            "hits@3": 0.18109688195991092,
+            "hits@10": 0.30115534521158127,
+            "num_test_triples": 7184
+          }
+        },
+        {
+          "client": 2,
+          "metrics": {
+            "num_queries": 12680,
+            "mrr": 0.17673800916701837,
+            "hits@1": 0.09865930599369085,
+            "hits@3": 0.18753943217665614,
+            "hits@10": 0.341403785488959,
+            "num_test_triples": 6340
+          }
+        }
+      ],
+      "aggregation_effect": {
+        "per_client": [
+          {
+            "client": 0,
+            "client_vs_aggregated_cosine": 0.964873,
+            "client_vs_aggregated_rel_l2": 0.265171,
+            "weight_sum": 181578
+          },
+          {
+            "client": 1,
+            "client_vs_aggregated_cosine": 0.968859,
+            "client_vs_aggregated_rel_l2": 0.249681,
+            "weight_sum": 181610
+          },
+          {
+            "client": 2,
+            "client_vs_aggregated_cosine": 0.959983,
+            "client_vs_aggregated_rel_l2": 0.283014,
+            "weight_sum": 181042
+          }
+        ],
+        "global_shift_cosine": 0.975228,
+        "global_shift_rel_l2": 0.222718
+      },
+      "cumulative_mb_upload": 69.8
+    },
+    {
+      "round": 5,
+      "train_sec": 38.09,
+      "agg_sec": 0.01,
+      "eval_sec": 12.75,
+      "wall_sec": 50.87,
+      "metrics_all": {
+        "num_queries": 40932,
+        "mrr": 0.19408857005788563,
+        "hits@1": 0.12193393921626111,
+        "hits@3": 0.21037330206195642,
+        "hits@10": 0.3353610866803479
+      },
+      "per_client_own": [
+        {
+          "client": 0,
+          "metrics": {
+            "num_queries": 13884,
+            "mrr": 0.21917870078365728,
+            "hits@1": 0.14174589455488332,
+            "hits@3": 0.2492077211178335,
+            "hits@10": 0.3615672716796312,
+            "num_test_triples": 6942
+          }
+        },
+        {
+          "client": 1,
+          "metrics": {
+            "num_queries": 14368,
+            "mrr": 0.17046306904546402,
+            "hits@1": 0.1048858574610245,
+            "hits@3": 0.17963530066815145,
+            "hits@10": 0.3050528953229399,
+            "num_test_triples": 7184
+          }
+        },
+        {
+          "client": 2,
+          "metrics": {
+            "num_queries": 12680,
+            "mrr": 0.19338666693269266,
+            "hits@1": 0.1195583596214511,
+            "hits@3": 0.20268138801261829,
+            "hits@10": 0.3410094637223975,
+            "num_test_triples": 6340
+          }
+        }
+      ],
+      "aggregation_effect": {
+        "per_client": [
+          {
+            "client": 0,
+            "client_vs_aggregated_cosine": 0.967982,
+            "client_vs_aggregated_rel_l2": 0.253184,
+            "weight_sum": 181578
+          },
+          {
+            "client": 1,
+            "client_vs_aggregated_cosine": 0.970802,
+            "client_vs_aggregated_rel_l2": 0.241788,
+            "weight_sum": 181610
+          },
+          {
+            "client": 2,
+            "client_vs_aggregated_cosine": 0.963587,
+            "client_vs_aggregated_rel_l2": 0.269984,
+            "weight_sum": 181042
+          }
+        ],
+        "global_shift_cosine": 0.984477,
+        "global_shift_rel_l2": 0.176382
+      },
+      "cumulative_mb_upload": 87.25
+    },
+    {
+      "round": 6,
+      "train_sec": 37.25,
+      "agg_sec": 0.01,
+      "eval_sec": 12.84,
+      "wall_sec": 50.13,
+      "metrics_all": {
+        "num_queries": 40932,
+        "mrr": 0.19457713686032435,
+        "hits@1": 0.12296003127137692,
+        "hits@3": 0.2088830255057168,
+        "hits@10": 0.33584970194468877
+      },
+      "per_client_own": [
+        {
+          "client": 0,
+          "metrics": {
+            "num_queries": 13884,
+            "mrr": 0.21903185032520608,
+            "hits@1": 0.14282627484874677,
+            "hits@3": 0.24351771823681936,
+            "hits@10": 0.3622154998559493,
+            "num_test_triples": 6942
+          }
+        },
+        {
+          "client": 1,
+          "metrics": {
+            "num_queries": 14368,
+            "mrr": 0.16806246024994118,
+            "hits@1": 0.10161469933184855,
+            "hits@3": 0.1766425389755011,
+            "hits@10": 0.30254732739420936,
+            "num_test_triples": 7184
+          }
+        },
+        {
+          "client": 2,
+          "metrics": {
+            "num_queries": 12680,
+            "mrr": 0.1978447766710155,
+            "hits@1": 0.1253943217665615,
+            "hits@3": 0.20749211356466876,
+            "hits@10": 0.3447160883280757,
+            "num_test_triples": 6340
+          }
+        }
+      ],
+      "aggregation_effect": {
+        "per_client": [
+          {
+            "client": 0,
+            "client_vs_aggregated_cosine": 0.969485,
+            "client_vs_aggregated_rel_l2": 0.24718,
+            "weight_sum": 181578
+          },
+          {
+            "client": 1,
+            "client_vs_aggregated_cosine": 0.971551,
+            "client_vs_aggregated_rel_l2": 0.238675,
+            "weight_sum": 181610
+          },
+          {
+            "client": 2,
+            "client_vs_aggregated_cosine": 0.96536,
+            "client_vs_aggregated_rel_l2": 0.263343,
+            "weight_sum": 181042
+          }
+        ],
+        "global_shift_cosine": 0.988019,
+        "global_shift_rel_l2": 0.155022
+      },
+      "cumulative_mb_upload": 104.7
+    },
+    {
+      "round": 7,
+      "train_sec": 37.09,
+      "agg_sec": 0.01,
+      "eval_sec": 13.17,
+      "wall_sec": 50.29,
+      "metrics_all": {
+        "num_queries": 40932,
+        "mrr": 0.19634660187557879,
+        "hits@1": 0.12361966187823707,
+        "hits@3": 0.21205902472393237,
+        "hits@10": 0.34117560832600413
+      },
+      "per_client_own": [
+        {
+          "client": 0,
+          "metrics": {
+            "num_queries": 13884,
+            "mrr": 0.2178600836610698,
+            "hits@1": 0.13987323537885335,
+            "hits@3": 0.24394987035436475,
+            "hits@10": 0.36840968020743303,
+            "num_test_triples": 6942
+          }
+        },
+        {
+          "client": 1,
+          "metrics": {
+            "num_queries": 14368,
+            "mrr": 0.16959343558563156,
+            "hits@1": 0.10015311804008908,
+            "hits@3": 0.18429844097995546,
+            "hits@10": 0.30922884187082406,
+            "num_test_triples": 7184
+          }
+        },
+        {
+          "client": 2,
+          "metrics": {
+            "num_queries": 12680,
+            "mrr": 0.2031049794579154,
+            "hits@1": 0.13241324921135647,
+            "hits@3": 0.20859621451104102,
+            "hits@10": 0.3475552050473186,
+            "num_test_triples": 6340
+          }
+        }
+      ],
+      "aggregation_effect": {
+        "per_client": [
+          {
+            "client": 0,
+            "client_vs_aggregated_cosine": 0.970548,
+            "client_vs_aggregated_rel_l2": 0.24283,
+            "weight_sum": 181578
+          },
+          {
+            "client": 1,
+            "client_vs_aggregated_cosine": 0.972359,
+            "client_vs_aggregated_rel_l2": 0.23525,
+            "weight_sum": 181610
+          },
+          {
+            "client": 2,
+            "client_vs_aggregated_cosine": 0.966448,
+            "client_vs_aggregated_rel_l2": 0.259167,
+            "weight_sum": 181042
+          }
+        ],
+        "global_shift_cosine": 0.989621,
+        "global_shift_rel_l2": 0.144315
+      },
+      "cumulative_mb_upload": 122.15
+    },
+    {
+      "round": 8,
+      "train_sec": 37.9,
+      "agg_sec": 0.01,
+      "eval_sec": 12.83,
+      "wall_sec": 50.77,
+      "metrics_all": {
+        "num_queries": 40932,
+        "mrr": 0.19692972567754094,
+        "hits@1": 0.1248900615655233,
+        "hits@3": 0.21306068601583114,
+        "hits@10": 0.3385615166617805
+      },
+      "per_client_own": [
+        {
+          "client": 0,
+          "metrics": {
+            "num_queries": 13884,
+            "mrr": 0.22311340220480755,
+            "hits@1": 0.1451310861423221,
+            "hits@3": 0.25259291270527223,
+            "hits@10": 0.36747335061941805,
+            "num_test_triples": 6942
+          }
+        },
+        {
+          "client": 1,
+          "metrics": {
+            "num_queries": 14368,
+            "mrr": 0.16715887610391944,
+            "hits@1": 0.09917873051224944,
+            "hits@3": 0.17789532293986637,
+            "hits@10": 0.3034521158129176,
+            "num_test_triples": 7184
+          }
+        },
+        {
+          "client": 2,
+          "metrics": {
+            "num_queries": 12680,
+            "mrr": 0.20199387246501935,
+            "hits@1": 0.13186119873817034,
+            "hits@3": 0.20962145110410094,
+            "hits@10": 0.34668769716088327,
+            "num_test_triples": 6340
+          }
+        }
+      ],
+      "aggregation_effect": {
+        "per_client": [
+          {
+            "client": 0,
+            "client_vs_aggregated_cosine": 0.970987,
+            "client_vs_aggregated_rel_l2": 0.241017,
+            "weight_sum": 181578
+          },
+          {
+            "client": 1,
+            "client_vs_aggregated_cosine": 0.972591,
+            "client_vs_aggregated_rel_l2": 0.234267,
+            "weight_sum": 181610
+          },
+          {
+            "client": 2,
+            "client_vs_aggregated_cosine": 0.967038,
+            "client_vs_aggregated_rel_l2": 0.256882,
+            "weight_sum": 181042
+          }
+        ],
+        "global_shift_cosine": 0.990587,
+        "global_shift_rel_l2": 0.137448
+      },
+      "cumulative_mb_upload": 139.6
+    },
+    {
+      "round": 9,
+      "train_sec": 37.13,
+      "agg_sec": 0.0,
+      "eval_sec": 12.94,
+      "wall_sec": 50.11,
+      "metrics_all": {
+        "num_queries": 40932,
+        "mrr": 0.19515631232200614,
+        "hits@1": 0.1223248314277338,
+        "hits@3": 0.20924948695397244,
+        "hits@10": 0.3419329619857324
+      },
+      "per_client_own": [
+        {
+          "client": 0,
+          "metrics": {
+            "num_queries": 13884,
+            "mrr": 0.22190967323250468,
+            "hits@1": 0.14448285796600405,
+            "hits@3": 0.2480553154710458,
+            "hits@10": 0.3705704407951599,
+            "num_test_triples": 6942
+          }
+        },
+        {
+          "client": 1,
+          "metrics": {
+            "num_queries": 14368,
+            "mrr": 0.16474628541411165,
+            "hits@1": 0.09646436525612472,
+            "hits@3": 0.17469376391982183,
+            "hits@10": 0.30679287305122493,
+            "num_test_triples": 7184
+          }
+        },
+        {
+          "client": 2,
+          "metrics": {
+            "num_queries": 12680,
+            "mrr": 0.20032094540280124,
+            "hits@1": 0.1273659305993691,
+            "hits@3": 0.20591482649842272,
+            "hits@10": 0.3503943217665615,
+            "num_test_triples": 6340
+          }
+        }
+      ],
+      "aggregation_effect": {
+        "per_client": [
+          {
+            "client": 0,
+            "client_vs_aggregated_cosine": 0.971518,
+            "client_vs_aggregated_rel_l2": 0.238811,
+            "weight_sum": 181578
+          },
+          {
+            "client": 1,
+            "client_vs_aggregated_cosine": 0.972712,
+            "client_vs_aggregated_rel_l2": 0.233747,
+            "weight_sum": 181610
+          },
+          {
+            "client": 2,
+            "client_vs_aggregated_cosine": 0.967373,
+            "client_vs_aggregated_rel_l2": 0.255577,
+            "weight_sum": 181042
+          }
+        ],
+        "global_shift_cosine": 0.991211,
+        "global_shift_rel_l2": 0.132835
+      },
+      "cumulative_mb_upload": 157.05
+    },
+    {
+      "round": 10,
+      "train_sec": 39.6,
+      "agg_sec": 0.01,
+      "eval_sec": 13.23,
+      "wall_sec": 52.87,
+      "metrics_all": {
+        "num_queries": 40932,
+        "mrr": 0.19582859689068913,
+        "hits@1": 0.12244698524381901,
+        "hits@3": 0.21183914785497898,
+        "hits@10": 0.33892797811003617
+      },
+      "per_client_own": [
+        {
+          "client": 0,
+          "metrics": {
+            "num_queries": 13884,
+            "mrr": 0.22313545582034133,
+            "hits@1": 0.14549121290694325,
+            "hits@3": 0.24942379717660618,
+            "hits@10": 0.36740132526649383,
+            "num_test_triples": 6942
+          }
+        },
+        {
+          "client": 1,
+          "metrics": {
+            "num_queries": 14368,
+            "mrr": 0.16840739876761998,
+            "hits@1": 0.09924832962138085,
+            "hits@3": 0.1808880846325167,
+            "hits@10": 0.30247772828507796,
+            "num_test_triples": 7184
+          }
+        },
+        {
+          "client": 2,
+          "metrics": {
+            "num_queries": 12680,
+            "mrr": 0.19700046503205404,
+            "hits@1": 0.12350157728706625,
+            "hits@3": 0.2057570977917981,
+            "hits@10": 0.34905362776025234,
+            "num_test_triples": 6340
+          }
+        }
+      ],
+      "aggregation_effect": {
+        "per_client": [
+          {
+            "client": 0,
+            "client_vs_aggregated_cosine": 0.971453,
+            "client_vs_aggregated_rel_l2": 0.239087,
+            "weight_sum": 181578
+          },
+          {
+            "client": 1,
+            "client_vs_aggregated_cosine": 0.972983,
+            "client_vs_aggregated_rel_l2": 0.232601,
+            "weight_sum": 181610
+          },
+          {
+            "client": 2,
+            "client_vs_aggregated_cosine": 0.96754,
+            "client_vs_aggregated_rel_l2": 0.254932,
+            "weight_sum": 181042
+          }
+        ],
+        "global_shift_cosine": 0.991595,
+        "global_shift_rel_l2": 0.129929
+      },
+      "cumulative_mb_upload": 174.5
+    }
+  ],
+  "final": {
+    "metrics_all": {
+      "num_queries": 40932,
+      "mrr": 0.19582859689068913,
+      "hits@1": 0.12244698524381901,
+      "hits@3": 0.21183914785497898,
+      "hits@10": 0.33892797811003617
+    },
+    "per_client_own": [
+      {
+        "client": 0,
+        "metrics": {
+          "num_queries": 13884,
+          "mrr": 0.22313545582034133,
+          "hits@1": 0.14549121290694325,
+          "hits@3": 0.24942379717660618,
+          "hits@10": 0.36740132526649383,
+          "num_test_triples": 6942
+        }
+      },
+      {
+        "client": 1,
+        "metrics": {
+          "num_queries": 14368,
+          "mrr": 0.16840739876761998,
+          "hits@1": 0.09924832962138085,
+          "hits@3": 0.1808880846325167,
+          "hits@10": 0.30247772828507796,
+          "num_test_triples": 7184
+        }
+      },
+      {
+        "client": 2,
+        "metrics": {
+          "num_queries": 12680,
+          "mrr": 0.19700046503205404,
+          "hits@1": 0.12350157728706625,
+          "hits@3": 0.2057570977917981,
+          "hits@10": 0.34905362776025234,
+          "num_test_triples": 6340
+        }
+      }
+    ]
+  },
+  "time": {
+    "total_sec": 483.08
+  }
+}

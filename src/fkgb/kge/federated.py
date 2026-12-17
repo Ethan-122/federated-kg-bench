@@ -63,6 +63,88 @@ def aggregate(global_entity, uploads, counts, num_entities):
     return new_global, den
 
 
+def weight_profile(counts, num_entities):
+    """各客户端的聚合权重画像（只由切分与训练集出现次数决定，与训练过程无关）。
+
+    ``counts[c][v]`` 是实体 v 在客户端 c 训练集中的出现次数，也就是
+    ``E_g[v] = Σ_c n_c(v)·E_c[v] / Σ_c n_c(v)`` 里每个客户端拿到的权重。
+    这里把"谁有多少权重、哪些实体只有一个客户端有权重、每个实体上最大客户端占多少"
+    全部变成可核对的整数/占比，避免文档里只有一句公式。
+    """
+    total = torch.zeros(num_entities, dtype=torch.float32)
+    for cnt in counts:
+        total += cnt
+    per_client = []
+    for i, cnt in enumerate(counts):
+        covered = cnt > 0
+        others = total - cnt
+        per_client.append({
+            "client": i,
+            "total_weight": int(cnt.sum().item()),
+            "share_of_total_weight": (round(float(cnt.sum().item() / total.sum().item()), 6)
+                                      if total.sum().item() > 0 else None),
+            "entities_with_weight": int(covered.sum().item()),
+            "entities_exclusive": int((covered & (others <= 0)).sum().item()),
+            "mean_weight_per_covered_entity": (round(float(cnt[covered].mean().item()), 4)
+                                               if covered.any() else None),
+            "max_weight_per_entity": int(cnt.max().item()),
+        })
+    max_share = []
+    for i, cnt in enumerate(counts):
+        denom = total
+        mask = denom > 0
+        share = torch.zeros(num_entities, dtype=torch.float32)
+        share[mask] = cnt[mask] / denom[mask]
+        max_share.append(share)
+    if max_share:
+        dominant = torch.stack(max_share).max(dim=0).values
+        dominant = dominant[total > 0]
+    else:
+        dominant = total[total > 0]
+    return {
+        "formula": "n_c(v) = 实体 v 在客户端 c 训练三元组中作为头或尾出现的次数；权重按实体逐点加权",
+        "per_client": per_client,
+        "zero_weight_entities": int((total <= 0).sum().item()),
+        "entities_with_weight": int((total > 0).sum().item()),
+        "dominant_client_share": {
+            "min": round(float(dominant.min().item()), 4) if dominant.numel() else None,
+            "median": round(float(dominant.median().item()), 4) if dominant.numel() else None,
+            "mean": round(float(dominant.mean().item()), 4) if dominant.numel() else None,
+        },
+    }
+
+
+def aggregation_effect(prev_global, uploads, counts, new_global):
+    """聚合前后位移：客户端本地上传表被拉向全局多少、全局表相对上一轮移动多少。
+
+    两个量都是"参数位移"，不是效果量：
+      * ``client_vs_aggregated_cosine``：客户端上传表与新全局表的余弦相似度（1.0 = 完全一致，
+        越低说明该客户端的本地优化被其它客户端的权重拉得越远）；
+      * ``client_vs_aggregated_rel_l2``：‖E_g − E_c‖ / ‖E_c‖；
+      * ``global_shift_cosine`` / ``global_shift_rel_l2``：本轮聚合后的全局表 vs 本轮开始时的全局表。
+    """
+    out = {"per_client": []}
+    flat_new = new_global.reshape(-1)
+    flat_prev = prev_global.reshape(-1)
+    out["global_shift_cosine"] = round(float(F.cosine_similarity(
+        flat_prev.unsqueeze(0), flat_new.unsqueeze(0)).item()), 6)
+    denom = float(flat_prev.norm().item())
+    out["global_shift_rel_l2"] = (round(float((flat_new - flat_prev).norm().item() / denom), 6)
+                                  if denom > 0 else None)
+    for i, emb in enumerate(uploads):
+        flat = emb.reshape(-1)
+        out["per_client"].append({
+            "client": i,
+            "client_vs_aggregated_cosine": round(float(F.cosine_similarity(
+                flat.unsqueeze(0), flat_new.unsqueeze(0)).item()), 6),
+            "client_vs_aggregated_rel_l2": (round(float((flat_new - flat).norm().item()
+                                                      / flat.norm().item()), 6)
+                                           if float(flat.norm().item()) > 0 else None),
+            "weight_sum": int(counts[i].sum().item()),
+        })
+    return out
+
+
 def run_federated(args):
     """跑完整联邦训练并返回结果 dict（同时写入 ``args.out``）。"""
     if args.rounds * args.local_epochs != 100:
@@ -120,10 +202,18 @@ def run_federated(args):
     print(f"clients={len(clients)} entities={num_entities} dim={args.dim} seed={args.seed}")
     print(f"communication per round: {comm['mb_per_round_upload']} MB")
 
+    weights = weight_profile([c["counts"] for c in clients], num_entities)
+    for item in weights["per_client"]:
+        print(f"client {item['client']} aggregation weight: total={item['total_weight']} "
+              f"share={item['share_of_total_weight']:.4f} "
+              f"covered={item['entities_with_weight']} exclusive={item['entities_exclusive']}")
+    print(f"zero-weight entities: {weights['zero_weight_entities']}")
+
     rounds_log = []
     total_start = time.perf_counter()
     for rnd in range(1, args.rounds + 1):
         round_start = time.perf_counter()
+        prev_global = global_entity.clone()
         uploads = []
         train_sec = 0.0
         for c in clients:
@@ -151,7 +241,10 @@ def run_federated(args):
         global_entity, weight_sum = aggregate(global_entity, uploads, [c["counts"] for c in clients], num_entities)
         agg_sec = time.perf_counter() - agg_start
         zero_weight = int((weight_sum == 0).sum())
-        print(f"round {rnd}: aggregated, entities_with_zero_weight={zero_weight}, agg_sec={agg_sec:.2f}")
+        effect = aggregation_effect(prev_global, uploads, [c["counts"] for c in clients], global_entity)
+        print(f"round {rnd}: aggregated, entities_with_zero_weight={zero_weight}, agg_sec={agg_sec:.2f}, "
+              f"global_shift_cosine={effect['global_shift_cosine']:.4f} "
+              f"rel_l2={effect['global_shift_rel_l2']:.4f}")
 
         # 组装全局关系表：关系切分下每个关系只属于一个客户端
         eval_model.entity.weight.data.copy_(global_entity.to(device))
@@ -186,6 +279,7 @@ def run_federated(args):
                 "wall_sec": round(wall, 2),
                 "metrics_all": metrics_all,
                 "per_client_own": own_metrics,
+                "aggregation_effect": effect,
                 "cumulative_mb_upload": comm["cumulative_mb_upload"],
             }
         )
@@ -202,6 +296,9 @@ def run_federated(args):
         "aggregation": {
             "type": "entity_occurrence_weighted",
             "formula": "e_global[v] = sum_c n_c[v]*e_c[v] / sum_c n_c[v]; den==0 时保留上一轮全局值; 聚合后 L2 归一化",
+            "weights": weights,
+            "what_it_measures": "各客户端在本轮聚合里拿到的逐实体权重（实体出现次数）与由此产生的参数位移",
+            "what_it_does_not_measure": "不衡量各关系/通道的重要性，也不衡量联邦相对集中式的收益；权重只反映训练三元组的实体覆盖",
         },
         "communication": comm,
         "data": {"num_entities": num_entities, "num_relations": num_relations, "num_clients": len(clients)},

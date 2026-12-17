@@ -13,6 +13,7 @@ from importlib import import_module
 __all__ = [
     "TransE",
     "aggregate",
+    "aggregation_effect",
     "build_filters",
     "entity_occurrence",
     "evaluate",
@@ -21,6 +22,7 @@ __all__ = [
     "run_federated",
     "run_training",
     "train_local",
+    "weight_profile",
 ]
 
 _LAZY = {
@@ -32,8 +34,10 @@ _LAZY = {
     "run_training": "transe",
     "train_local": "transe",
     "aggregate": "federated",
+    "aggregation_effect": "federated",
     "entity_occurrence": "federated",
     "run_federated": "federated",
+    "weight_profile": "federated",
 }
 
 
