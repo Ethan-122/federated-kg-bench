@@ -7,6 +7,7 @@ make-splits    生成关系（纵向）或实体（横向对照）联邦切分
 train          单机 TransE 训练（集中式，或指定切分的某个客户端）
 federated      FedE 式联邦训练（只聚合实体表）
 mine           潜在客户挖掘（四条通道打分 + 名单 + 解释）
+federated-peer 同群采纳通道的两家虚拟机构联邦（只交换每组 (n, h) 计数）
 synth          生成合成银行四表（客户/关系/归属/持有）
 workbench      启动本地工作台服务
 """
@@ -73,6 +74,23 @@ def build_parser() -> argparse.ArgumentParser:
         help="潜在客户挖掘（四条通道：自身特征 / 家庭路径 / 同群采纳·公司/行业 / 相似人群 kNN）",
     ))
 
+    p = sub.add_parser(
+        "federated-peer",
+        help="同群采纳通道的两家虚拟机构联邦（只交换每组 (n, h) 计数）",
+    )
+    p.add_argument("--data-dir", required=True,
+                   help="含 customers/relations/affiliations/holdings 四表的目录")
+    p.add_argument("--target-product", default="INS_CI")
+    p.add_argument("--as-of", default=None, help="评估快照；缺省用最早可用月的倒数第 12 个月")
+    p.add_argument("--horizon", type=int, default=12, help="评估窗口（月）")
+    p.add_argument("--prior-strength", type=float, default=20.0)
+    p.add_argument("--share-large", type=float, default=0.5,
+                   help="机构 A 覆盖的员工比例（按雇主员工数累计）")
+    p.add_argument("--bootstrap", type=int, default=1000)
+    p.add_argument("--seed", type=int, default=42)
+    p.add_argument("--out", default=None, help="结果 JSON")
+    p.add_argument("--report", default=None, help="报告 Markdown")
+
     p = sub.add_parser("synth", help="生成合成银行四表")
     p.add_argument("--out-dir", required=True)
     p.add_argument("--seed", type=int, default=101)
@@ -126,6 +144,21 @@ def main(argv=None) -> int:
         from .mining.bank import cfg_from_args, run
 
         run(cfg_from_args(args))
+        return 0
+
+    if args.cmd == "federated-peer":
+        from .mining.federated import render_report, run as run_peer
+
+        result = run_peer(
+            args.data_dir, as_of=args.as_of, target_product=args.target_product,
+            horizon=args.horizon, prior_strength=args.prior_strength,
+            share_large=args.share_large, seed=args.seed, n_boot=args.bootstrap,
+            out=args.out,
+        )
+        if args.report:
+            Path(args.report).parent.mkdir(parents=True, exist_ok=True)
+            Path(args.report).write_text(render_report(result), encoding="utf-8")
+            print(f"saved report: {args.report}")
         return 0
 
     if args.cmd == "synth":

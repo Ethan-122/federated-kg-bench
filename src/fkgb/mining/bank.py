@@ -868,26 +868,34 @@ def compute_group_channel(inputs: BankInputs, cfg: BankConfig, kinds=None):
 # ---------------------------------------------------------------------------
 # 同群采纳通道（company / industry 分开报告）
 # ---------------------------------------------------------------------------
-def compute_peer_channel(inputs: BankInputs, cfg: BankConfig, kind="company"):
+def compute_peer_channel(inputs: BankInputs, cfg: BankConfig, kind="company",
+                         stats=None, base=None):
     """近 12 个月同公司 / 同行业新单率（流量），leave-one-out + 小样本收缩。
 
     与旧的累计存量口径不同：某公司三年前团险一次性卖了一批，存量高但近期没有
     新单，这个通道就不会继续给高分。``company`` 与 ``industry`` 分开返回，
     不再把两个 membership 加权平均成一个数。
+
+    ``stats`` / ``base`` 用于联邦口径：传入"合并后的组计数"与"合并后的全局新单率"
+    时，本函数就在只交换计数的情况下算出与合并明细相同的分数（见
+    :mod:`fkgb.mining.federated`）。``stats`` 按**组 id**索引（如 ``ORG017`` / ``金融``），
+    value 为 ``(n, h_recent)`` 或 ``(n, h_recent, h_stock)``；缺省时从 ``inputs`` 本地统计。
     """
     if kind not in ("company", "industry"):
         raise ValueError(f"未知的同群类型：{kind}")
     eligible = inputs.eligible
-    base = float(inputs.recent_holders[eligible].mean()) if eligible.any() else 0.0
+    if base is None:
+        base = float(inputs.recent_holders[eligible].mean()) if eligible.any() else 0.0
     base_logit = _logit(base) if 0 < base < 1 else 0.0
     k = float(cfg.prior_strength)
-    stats = {}
-    for key, members in inputs.group_members.items():
-        if key[0] != kind:
-            continue
-        arr = np.asarray(members, dtype=np.int64)
-        stats[key] = (int(arr.size), int(inputs.recent_holders[arr].sum()),
-                      int(inputs.holders[arr].sum()))
+    if stats is None:
+        stats = {}
+        for key, members in inputs.group_members.items():
+            if key[0] != kind:
+                continue
+            arr = np.asarray(members, dtype=np.int64)
+            stats[key[1]] = (int(arr.size), int(inputs.recent_holders[arr].sum()),
+                             int(inputs.holders[arr].sum()))
 
     score = np.zeros(inputs.n, dtype=np.float64)
     best = [None] * inputs.n
@@ -898,7 +906,11 @@ def compute_peer_channel(inputs: BankInputs, cfg: BankConfig, kind="company"):
         for key in inputs.memberships[i]:
             if key[0] != kind:
                 continue
-            n, h_recent, h_stock = stats[key]
+            rec = stats.get(key[1])
+            if rec is None:
+                continue
+            n, h_recent = int(rec[0]), int(rec[1])
+            h_stock = int(rec[2]) if len(rec) > 2 else 0
             n_loo = max(n - 1, 0)
             h_loo = h_recent - (1 if inputs.recent_holders[i] else 0)
             rate = (h_loo + k * base) / (n_loo + k) if n_loo + k > 0 else base
