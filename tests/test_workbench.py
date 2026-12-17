@@ -133,6 +133,32 @@ def test_backtest_prewarms_scoring_cache(monkeypatch):
     assert out["max_hops"] == 2
 
 
+def test_job_request_id_is_idempotent_after_done():
+    """POST 响应丢失后的重试必须复用原 job，即使任务已经跑完。"""
+    sess = app.Session()
+    calls = []
+
+    def work():
+        calls.append(1)
+        return {"ok": 1}
+
+    key = ("run", "INS_CI", 2, 200, "all", None)
+    first = app._job_start(sess, "run", key, work, 5, request_id="req-1")
+    for _ in range(100):
+        view = app.job_status(sess, first["id"])
+        if view["state"] == "done":
+            break
+        time.sleep(0.02)
+    assert view["state"] == "done"
+
+    retry = app._job_start(sess, "run", key, work, 5, request_id="req-1")
+    assert retry["id"] == first["id"], "同一 request_id 重试不能新建任务"
+    assert calls == [1]
+
+    again = app._job_start(sess, "run", key, work, 5, request_id="req-2")
+    assert again["id"] != first["id"], "新的逻辑提交应创建新任务"
+
+
 def test_purge_sessions_respects_ttl_cap_and_running_jobs(monkeypatch):
     now = time.time()
     sessions = {}

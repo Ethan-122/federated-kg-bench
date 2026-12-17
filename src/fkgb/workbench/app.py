@@ -135,6 +135,8 @@ class Session:
         self.last_seen = time.time()
         # 长任务（打分 / 回测）：同一会话里按参数去重，结果留在 job 里给前端轮询
         self.jobs = {}
+        # 客户端幂等键 -> job id：POST 重试时即使任务已完成也返回原 job
+        self.request_jobs = {}
         self.jobs_lock = threading.Lock()
         # 未知 rel_type / role / org_type 的处理：默认严格（报错）；
         # 界面上勾"宽松模式"后对应开关置 True
@@ -758,6 +760,7 @@ def backtest_session(session, target_product, max_hops=2, null_controls=True):
 # 长任务（打分 / 回测）：提交 -> 轮询。放在网关 30 秒超时之外，前端能看到进度
 # ---------------------------------------------------------------------------
 JOB_RETENTION = 8
+REQUEST_RETENTION = 64
 _BACKTEST_GUARD = threading.Lock()
 
 
@@ -788,9 +791,18 @@ def _job_view(job):
     return view
 
 
-def _job_start(session, kind, key, fn, expected_seconds):
-    """同一会话、同一参数只跑一份：重复提交（含连点、两个标签页）复用同一个 job。"""
+def _job_start(session, kind, key, fn, expected_seconds, request_id=None):
+    """同一会话、同一参数只跑一份：重复提交（含连点、两个标签页）复用同一个 job。
+
+    ``request_id`` 是客户端为一次逻辑提交生成的幂等键，POST 重试时原样带回。
+    同一 request_id 即使任务已经完成，也返回原 job，绝不会再执行一次。
+    """
     with session.jobs_lock:
+        if request_id:
+            old_id = session.request_jobs.get(request_id)
+            old = session.jobs.get(old_id) if old_id else None
+            if old is not None:
+                return _job_view(old)
         for job in session.jobs.values():
             if (job["kind"] == kind and job["key"] == key
                     and job["state"] in ("queued", "running")):
@@ -801,12 +813,19 @@ def _job_start(session, kind, key, fn, expected_seconds):
                "expected_seconds": int(expected_seconds), "message": "",
                "result": None}
         session.jobs[job_id] = job
+        if request_id:
+            session.request_jobs[request_id] = job_id
+            while len(session.request_jobs) > REQUEST_RETENTION:
+                session.request_jobs.pop(next(iter(session.request_jobs)), None)
         if len(session.jobs) > JOB_RETENTION:
             done = sorted((j for j in session.jobs.values()
                            if j["state"] in ("done", "error")),
                           key=lambda j: j["started"])
             for old in done[:len(session.jobs) - JOB_RETENTION]:
                 session.jobs.pop(old["id"], None)
+                for rid, jid in list(session.request_jobs.items()):
+                    if jid == old["id"]:
+                        session.request_jobs.pop(rid, None)
         view = _job_view(job)
     threading.Thread(target=_job_worker, args=(session, job_id, fn),
                      daemon=True).start()
@@ -1126,10 +1145,11 @@ class Handler(BaseHTTPRequestHandler):
                     # 回测已预热过：这次打分只做过滤/解释/导出，几秒级
                     expected = (10 if _run_key(target, hops) in sess.cache
                                 else _expected_seconds(sess, "run"))
+                    request_id = str(payload.get("request_id") or "").strip()[:64] or None
                     view = _job_start(
                         sess, "run", ("run", target, hops, limit, cohort, org),
                         lambda: run_session(sess, target, hops, limit, cohort, org=org),
-                        expected)
+                        expected, request_id=request_id)
                     self._json(view)
                     return
                 self._json(run_session(sess, target, hops, limit, cohort, org=org))
@@ -1151,11 +1171,12 @@ class Handler(BaseHTTPRequestHandler):
                 hops = int(payload.get("max_hops") or 2)
                 null_controls = bool(payload.get("null_controls", True))
                 if path == "/api/backtest/job":
+                    request_id = str(payload.get("request_id") or "").strip()[:64] or None
                     view = _job_start(
                         sess, "backtest",
                         ("backtest", target, hops, null_controls),
                         lambda: backtest_session(sess, target, hops, null_controls),
-                        _expected_seconds(sess, "backtest"))
+                        _expected_seconds(sess, "backtest"), request_id=request_id)
                     self._json(view)
                     return
                 self._json(backtest_session(sess, target, hops, null_controls))
