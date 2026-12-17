@@ -3,19 +3,22 @@
 [![CI](https://github.com/Ethan-122/federated-kg-bench/actions/workflows/ci.yml/badge.svg)](https://github.com/Ethan-122/federated-kg-bench/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-**本仓库目前只报告单机构基线**：银行四张表（客户 / 关系 / 归属 / 持有）来自同一家机构视角，
-跨机构联邦挖掘（客户空间对齐、关系与持有分散在不同机构、各方只交换摘要或梯度）**尚未实现，
-是下一版目标**；仓库里的联邦 KGE 实验与客户挖掘是两条独立的线，没有共享训练流程。
+**本仓库报告单机构基线与两条联邦线**：银行四张表（客户 / 关系 / 归属 / 持有）的主结果是单机构视角；
+联邦侧有两条**互相独立**的线——联邦 KGE（只交换实体表示的纵向联邦训练）与
+**同群联邦最小实验**（两家虚拟机构只交换每组 `(n, h)` 两个整数，`experiments/federated_peer`）。
+两者的结论一致：联邦买到的是覆盖面/口径，不是精度。**业务意义上的联邦挖掘仍未实现**：
+客户空间跨机构对齐、关系与持有分散在不同机构、模型参数联邦训练都还没有做。
 
 > **项目总览**（问题、路线、已验证的数字与边界）：[docs/overview.md](docs/overview.md)
 > · **工作台操作指南**：[docs/workbench-guide.md](docs/workbench-guide.md)
 > · **结果总览（含负结果）**：[docs/results.md](docs/results.md)
 
-在单机构四表上回答两个问题，负结果一并报告；联邦侧的第三个问题由独立实验回答：
+主结果回答两个单机构问题，联邦侧的两个问题由独立实验回答，负结果一并报告：
 
 1. 关系证据能不能比"只用客户自身特征"更准地找出潜在客户？
 2. 如果能，增益是来自**关系/组织内容**，还是只是**度数/连接规模**或泄漏造成的假象？
 3. （联邦 KGE 实验）只交换实体表示的联邦训练，能不能替代集中式训练的可用性？代价是什么？
+4. （同群联邦最小实验）同群采纳通道只交换计数，离"合并明细"有多远、离"只用自己"又强多少？
 
 潜在客户挖掘已按银行真实数据形态重造：客户 / 关系 / 归属 / 持有四张表，关系是业务单据
 （未成年开户、联名账户、共同借款、保单、同住地址）的副产品；打分走四条证据通道：
@@ -32,13 +35,15 @@
 > （0.658–0.661）来自自身/路径/相似人群。旧的 3 seed 口径（自身 0.653、全模型 0.700、
 > +0.047 [+0.001, +0.093]、df=2）保留在 `experiments/potential_customer/results/seed_1_3/`，
 > 只作对照；"行业效应多强才追平自身"的临界值见 `results/effect_grid.md`。联邦 KGE 侧买到的
-> 是覆盖面、不是精度。详见 [docs/results.md](docs/results.md)。
+> 是覆盖面、不是精度；同群联邦最小实验里"只交换计数"与"合并明细"**逐位相等**（AUROC 差 0），
+> 但相对"只用自己"的增益在 3 个 seed 上不稳（合并通道 −0.003 ~ +0.013），详见
+> [docs/results.md](docs/results.md) §8。
 
 ## 这是什么
 
 - `src/fkgb`：可安装的 Python 包（联邦训练与聚合、图与路径搜索、特征与打分、
   评估口径、合成数据、工作台）。
-- `experiments/`：6 个实验，每个目录一份 README（问题 / 方法 / 复现命令 / 结果表）、
+- `experiments/`：7 个实验，每个目录一份 README（问题 / 方法 / 复现命令 / 结果表）、
   配置与 `results/`。
 - `docs/`：项目总览、工作台操作指南、架构、方法（防泄漏 / 零对照 / 选 k）、数据要求、
   结果总览、环境与版本；变更记录见 [CHANGELOG.md](CHANGELOG.md)。
@@ -108,7 +113,7 @@ python -m fkgb.workbench --port 7861
 
 ```bash
 pip install -e ".[all]"     # numpy/pandas/scikit-learn + torch/scipy/matplotlib/pytest
-python -m pytest -q         # 67 个测试：路径搜索 / Lift / 时间切分 / 银行四表 / 工作台切面 / 联邦聚合 / 切分（未装 torch 时为 60 个）
+python -m pytest -q         # 74 个测试：路径搜索 / Lift / 时间切分 / 银行四表 / 工作台切面 / 联邦聚合 / 切分 / 同群联邦计数协议（未装 torch 时为 67 个）
 ```
 
 ### 1) 联邦 KGE 主实验（FB15k-237 + TransE）
@@ -157,7 +162,24 @@ python -m fkgb.workbench --port 7861
 换成自己的 CSV（列名会自动映射）。完整操作流程、四类证据的读法、口径与排障见
 [docs/workbench-guide.md](docs/workbench-guide.md)。
 
-### 3) 其它实验
+### 3) 同群联邦最小实验（两家虚拟机构，只交换计数）
+
+```bash
+# 3 个数据 seed（101 用仓库里的 30k 演示档，1/2 现场生成到系统临时目录），约 20 分钟
+python experiments/federated_peer/run_experiment.py --bootstrap 1000
+
+# 单次运行 / 换数据：A 只用自己明细、B 只交换每组 (n, h)、C 合并明细（上界参照）
+python -m fkgb.cli federated-peer \
+  --data-dir experiments/potential_customer/data/demo/bank30k --as-of 2023-12 \
+  --out experiments/federated_peer/results/seed_101.json \
+  --report experiments/federated_peer/results/tables_seed_101.md
+```
+
+切分规则、协议、隐私检查与"矩阵意义 vs 业务意义上的联邦"的区分见
+[experiments/federated_peer/README.md](experiments/federated_peer/README.md) 与
+[docs/methods.md](docs/methods.md)「同群通道的联邦口径」。
+
+### 4) 其它实验
 
 | 实验 | 命令 |
 |---|---|
@@ -179,6 +201,7 @@ python -m fkgb.workbench --port 7861
 | 5 | Berka 真实共同账户 | **测不出邻居内容信号** | 唯一增量是"有无共同账户邻居" AUROC +0.0125；邻居坏账 100% 缺失；保度重连后指标完全不变 |
 | 6 | 银行四表四通道挖掘（合成，**单机构基线**） | **自身最强；关系通道都高于随机，"自身 > kNN > 行业 > 公司"站得住；kNN 增量≈0；同群无组内分辨力** | **10 seed** × n=30,000：self 0.644、lookalike 0.617、peer_industry 0.591、path 0.572、peer_company 0.560、full 0.692（对自身 **+0.047，配对区间 [+0.040, +0.055]，df=9**）；Lift@5% 3.23 vs 3.13（7/10 seed 更高，区间跨 0）；零对照：kNN 随机邻居 0.498、全模型换随机邻居 0.690、归属打乱后行业 0.508 / 公司 0.498、关系打乱后路径臂 7/10 置零。旧 3 seed 口径（self 0.653、full 0.700、+0.047 [+0.001, +0.093]）留在 `results/seed_1_3/`。临界行业效应量见 `results/effect_grid.md`。单 seed 101 新增口径：**组内 AUROC 同群 0.500 / 全模型 0.658–0.661**、命中者 57.9% 的购买在第 6 个月及以后 |
 | 7 | 业务侧 A/B（历史） | **负增益** | 行级 AUROC 0.9049→0.8987，客户级 P@5% 0.2975→0.2837 |
+| 8 | 同群联邦（两家虚拟机构，合成 30k，**3 数据 seed**） | **只换计数 = 合并明细（差 0）；但相对"只用自己"没有稳定增益** | B vs C 的分数差 `max|Δ| = 0`（三通道全部 0.0）；B−A 合并通道：机构 A −0.0027 / −0.0026 / +0.0025，机构 B −0.0016 / +0.0050 / +0.0134（仅 1 个区间不含 0）；公司通道在机构 A 上 3/3 为负（−0.002 ~ −0.004，区间都不含 0），因为公司组本来就完整、联邦只换了基数（2.31–2.84% → 2.85–3.13%）；交换载荷 9.5 KB / 453 个组键 / 0 个客户号；行业组可靠性 0.957–0.965 → 0.980 |
 
 每个数字的来源文件见 [docs/results.md](docs/results.md) 的"数字与产物对照"表。
 
@@ -196,13 +219,14 @@ federated-kg-bench/
 │   ├── kge/                   # TransE、FedE 聚合
 │   ├── graph/                 # 关系图、路径搜索、解释渲染
 │   ├── features/              # 特征矩阵与打分
-│   ├── mining/                # 银行四表四通道挖掘管线（自身/路径/同群/相似人群）
+│   ├── mining/                # 银行四表四通道挖掘管线 + 同群联邦（只交换 n,h）
 │   ├── eval/                  # Lift/AUROC、时间切分、零对照
 │   ├── synth/                 # 合成图与银行四表生成
 │   ├── workbench/             # 本地工作台服务（含单页界面）
-│   └── cli.py                 # fkgb prepare-data|make-splits|train|federated|mine|synth|workbench
+│   └── cli.py                 # fkgb prepare-data|make-splits|train|federated|mine|federated-peer|synth|workbench
 ├── experiments/
 │   ├── fb15k237_vertical_fede/    # 联邦 KGE 主实验
+│   ├── federated_peer/            # 同群联邦最小实验（两家虚拟机构，只交换计数）
 │   ├── relation_sensitivity/      # 合成同配敏感性
 │   ├── relation_lift_exp/         # DGraphFin 关系增益 + 零对照
 │   ├── potential_customer/        # 银行四表四通道挖掘 + 工作台 + 演示数据
@@ -285,7 +309,8 @@ pip install -e ".[all]" -c constraints.txt
 为 87 秒，两次都全绿；判失败的只有首跑的 `package` job。
 
 覆盖：路径搜索、Lift/AUROC、时间切分、零对照、联邦切分、联邦聚合（真跑 2 轮训练）、
-wheel 打包与 CLI 入口。
+同群联邦的计数协议（合并等价 / 载荷无客户号 / 组内重排不变）、wheel 打包与 CLI 入口。
+（上表是首跑时的用例数；新增 `tests/test_federated_peer.py` 后不计 torch 的那部分为 67 例。）
 
 **不覆盖**：需要真实数据集的实验（FB15k-237 训练、Berka 重跑、Pokec 拼接、DGraphFin）
 与工作台的 HTTP 交互；这些以本地 `run_all.sh` / `run_all.ps1` 与各实验 README 为准。

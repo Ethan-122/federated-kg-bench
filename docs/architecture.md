@@ -46,7 +46,8 @@ flowchart TD
 | 数据下载与切分 | `fkgb.data` | `prepare`、`relation_split`、`make_splits` |
 | 银行四表装载 | `fkgb.mining.bank` | `load_bank_inputs`、`diagnostics` |
 | 路径通道 | `fkgb.mining.bank` | `compute_path_channel`、`role_of`、`_path_sentence` |
-| 同群采纳通道（公司 / 行业分开） | `fkgb.mining.bank` | `compute_peer_channel`（近 12 个月新单率 + 收缩 + leave-one-out） |
+| 同群采纳通道（公司 / 行业分开） | `fkgb.mining.bank` | `compute_peer_channel`（近 12 个月新单率 + 收缩 + leave-one-out；可注入合并后的组计数） |
+| 同群联邦（两家机构只交换计数） | `fkgb.mining.federated` | `split_institutions`、`local_group_counts`、`merge_counts`、`run` |
 | 相似人群通道 | `fkgb.mining.bank` | `compute_lookalike_channel`（kNN + 保度随机邻居对照） |
 | 打分与解释 | `fkgb.mining.bank` | `fit_model`、`apply_model`、`score_candidates`、`build_explanations` |
 | 时间切分 + 零对照 | `fkgb.mining.bank.evaluate` | `evaluate`、`_future_labels` |
@@ -92,6 +93,8 @@ experiments/
 ├── relation_lift_exp/        # DGraphFin 关系增益 + 零对照（用 fkgb.eval）
 ├── potential_customer/       # 银行四表四通道挖掘 + 工作台
 │                             # （用 fkgb.synth.bank / fkgb.mining.bank）
+├── federated_peer/           # 同群联邦最小实验：两家机构只交换 (n, h)
+│                             # （用 fkgb.mining.federated / fkgb.synth.bank）
 ├── real_anchor/              # Berka 真实共同账户（用 fkgb.eval.lift）
 └── sparse_splice/            # Pokec + Santander 拼接（用 fkgb.mining + fkgb.eval）
 ```
