@@ -39,6 +39,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from ..config import PRODUCT_NAMES, BankConfig
@@ -319,15 +320,19 @@ def _run_key(target_product, max_hops):
     return (RUN_CACHE_PREFIX, str(target_product), int(max_hops))
 
 
-def _cohort_view(run, cohort, limit):
-    """按切面过滤并重新排名；返回 (全部切面行, 展示行)。
+def _cohort_view(run, cohort, limit, org=None):
+    """按切面（可选：再按某个公司/行业）过滤并重新排名；返回 (全部行, 展示行)。
 
     名次、Δrank 都在切面内重算，这样"前 200 名里有多少是加了关系通道才进来的"
-    与当前看到的名单是同一批人。
+    与当前看到的名单是同一批人。``org`` 是组织下钻：只留主归属等于该公司的候选人
+    （或该行业），回答"我分管的这家公司里谁该先打"。
     """
     rows = run["ranked"]
     if cohort and cohort != "all":
         rows = [r for r in rows if cohort in r.get("cohorts", [])]
+    if org:
+        rows = [r for r in rows
+                if org in (r.get("primary_company"), r.get("primary_industry"))]
     ordered = sorted(rows, key=lambda r: (-r["score"], r["customer_id"]))
     self_order = sorted(rows, key=lambda r: (-r["self_only_score"], r["customer_id"]))
     self_rank = {r["customer_id"]: i for i, r in enumerate(self_order, start=1)}
@@ -342,12 +347,85 @@ def _cohort_view(run, cohort, limit):
     return view, view[:limit]
 
 
-def _cohort_record(run, cohort, limit, masks=None):
-    """当前切面的汇总：候选数、基线、证据覆盖、反事实计数。"""
+def _org_catalog(run):
+    """公司 / 行业下钻用的组织清单：候选数、组内已购、近 12 个月新单、收缩后新单率。
+
+    只做汇总，不改分数：行的 ``primary_company`` / ``primary_industry`` 与
+    ``company_rank`` / ``industry_rank`` 来自 ``engine.score_candidates``。
+    """
+    cached = run.get("org_catalog")
+    if cached is not None:
+        return cached
+    inputs, model = run["inputs"], run["model"]
+    cat = {}
+    for row in run["ranked"]:
+        for kind in ("company", "industry"):
+            gid = row.get(f"primary_{kind}") or ""
+            if not gid:
+                continue
+            rec = cat.setdefault((kind, gid), {"kind": kind, "org_id": gid,
+                                               "n_candidates": 0})
+            rec["n_candidates"] += 1
+    for kind in ("company", "industry"):
+        for best in model[f"best_peer_{kind}"]:
+            if not best:
+                continue
+            b = best[0]
+            rec = cat.get((kind, b["key"]))
+            if rec is None:
+                continue
+            rec.update({
+                "n_members": int(b["n"]), "n_holders": int(b["h_stock"]),
+                "n_recent": int(b["h_recent"]),
+                "rate_shrunk": round(float(b["rate"]), 6),
+                "rate_raw": round(float(b["rate_raw"]), 6),
+                "stock_rate": round(float(b["stock_rate"]), 6),
+                "reliability": round(float(b["reliability"]), 4),
+                "base_rate": round(float(model[f"base_{kind}"]), 6),
+            })
+    catalog = sorted(cat.values(), key=lambda r: (-r["n_candidates"], r["org_id"]))
+    run["org_catalog"] = catalog
+    return catalog
+
+
+def _org_record(run, org):
+    """当前下钻组织的汇总：候选数、组内名次范围、同群证据（样本量 / 新单 / 收缩后）。"""
+    rec = next((c for c in _org_catalog(run)
+                if c["org_id"] == org), None)
+    if rec is None:
+        return None
+    rows = [r for r in run["ranked"]
+            if org in (r.get("primary_company"), r.get("primary_industry"))]
+    key = "company_rank" if rec["kind"] == "company" else "industry_rank"
+    ranks = [r[key] for r in rows if r.get(key) is not None]
+    out = dict(rec)
+    out["n_ranked"] = len(rows)
+    out["rank_min"] = min(ranks) if ranks else None
+    out["rank_max"] = max(ranks) if ranks else None
+    out["n_path_evidence"] = sum(1 for r in rows if r["path_signal"] > 0)
+    out["n_lookalike_evidence"] = sum(1 for r in rows if r["lookalike_llr"] > 0)
+    return out
+
+
+def _org_member_mask(inputs, org):
+    """该组织（公司或行业）的全部成员掩码，按归属表判断，不受候选池限制。"""
+    mask = np.zeros(inputs.n, dtype=bool)
+    for i in range(inputs.n):
+        for _t, o in inputs.aff_active[i]:
+            if o == org:
+                mask[i] = True
+                break
+    return mask
+
+
+def _cohort_record(run, cohort, limit, masks=None, org=None):
+    """当前切面（可选：再按某个组织）的汇总：候选数、基线、证据覆盖、反事实计数。"""
     inputs = run["inputs"]
-    view, top = _cohort_view(run, cohort, limit)
+    view, top = _cohort_view(run, cohort, limit, org=org)
     mask = masks or run.get("cohort_masks") or engine.cohort_masks(inputs)
     subset = mask.get(cohort, mask["all"]) if cohort != "all" else mask["all"]
+    if org:
+        subset = subset & _org_member_mask(inputs, org)
     elig = inputs.eligible & subset
     holders = int(inputs.holders[elig].sum()) if elig.any() else 0
     base = (holders / int(elig.sum())) if elig.any() else 0.0
@@ -405,8 +483,12 @@ def _calibration_from_cache(session, target_product, max_hops, cohort):
     }
 
 
-def run_session(session, target_product, max_hops=2, limit=200, cohort="all"):
-    """打分并生成名单；同一目标产品 / 跳数复用已拟合的快照，切面只做过滤与重排。"""
+def run_session(session, target_product, max_hops=2, limit=200, cohort="all", org=None):
+    """打分并生成名单；同一目标产品 / 跳数复用已拟合的快照，切面只做过滤与重排。
+
+    ``org`` 是组织下钻：给它一个公司号或行业名，名单只留该组织的人并重新排名
+    （``cohort`` 仍然生效，两者取交集）。
+    """
     key = _run_key(target_product, max_hops)
     run = session.cache.get(key)
     if run is None:
@@ -422,7 +504,7 @@ def run_session(session, target_product, max_hops=2, limit=200, cohort="all"):
                "cohort_masks": engine.cohort_masks(inputs)}
         session.cache[key] = run
 
-    view, top = _cohort_view(run, cohort, limit)
+    view, top = _cohort_view(run, cohort, limit, org=org)
     explanations = engine.build_explanations(
         run["inputs"], run["cfg"], run["model"], top, limit=min(len(top), 50))
     by_id = {e["customer_id"]: e for e in explanations}
@@ -433,17 +515,20 @@ def run_session(session, target_product, max_hops=2, limit=200, cohort="all"):
         item["evidence"] = exp["evidence"] if exp else []
         rows.append(item)
 
-    # 每个切面各写一份 CSV，导出跟随当前切面
+    # 每个切面（可选：每个下钻组织）各写一份 CSV，导出跟随当前视图
     paths = session.cache.setdefault("ranking_paths", {})
-    export_rows, _ = _cohort_view(run, cohort, limit)
+    path_key = cohort if not org else f"{cohort}|{org}"
+    export_rows, _ = _cohort_view(run, cohort, limit, org=org)
     flat = []
     for item in export_rows:
         rec = {k: v for k, v in item.items() if k != "evidence"}
         rec["cohorts"] = "|".join(item.get("cohorts", []))
         flat.append(rec)
-    path = session.dir / f"ranking_{cohort}.csv"
+    safe_org = "".join(ch for ch in str(org) if ch.isalnum() or ch in "-_") if org else ""
+    fname = f"ranking_{cohort}" + (f"_{safe_org}" if safe_org else "") + ".csv"
+    path = session.dir / fname
     pd.DataFrame(flat).to_csv(path, index=False, encoding="utf-8-sig")
-    paths[cohort] = str(path)
+    paths[path_key] = str(path)
     session.cache["ranking_path"] = str(path)
     covered_path = session.dir / "covered.csv"
     if not covered_path.exists():
@@ -452,7 +537,7 @@ def run_session(session, target_product, max_hops=2, limit=200, cohort="all"):
 
     model = run["model"]
     diag = run["diag"]
-    record = _cohort_record(run, cohort, limit)
+    record = _cohort_record(run, cohort, limit, org=org)
     cohorts = [_cohort_record(run, k, limit) for k, _, _ in engine.COHORT_OPTIONS]
     return {
         "summary": {
@@ -472,6 +557,7 @@ def run_session(session, target_product, max_hops=2, limit=200, cohort="all"):
             "cohort": cohort,
             "cohort_label": record["label"],
             "cohort_description": record["description"],
+            "org": org or "",
             "top_n": record["top_n"],
             "top_limit": int(limit),
             "came_in_via_relations": record["came_in_via_relations"],
@@ -479,6 +565,8 @@ def run_session(session, target_product, max_hops=2, limit=200, cohort="all"):
         "diagnostics": diag,
         "cohort": record,
         "cohorts": cohorts,
+        "org": _org_record(run, org) if org else None,
+        "orgs": _org_catalog(run),
         "calibration": _calibration_from_cache(session, target_product, max_hops, cohort),
         "covered": run["covered"][:limit],
         "n_covered_total": len(run["covered"]),
@@ -709,13 +797,16 @@ class Handler(BaseHTTPRequestHandler):
                 sess = self._session((qs.get("session") or [None])[0])
                 kind = (qs.get("kind") or ["ranking"])[0]
                 cohort = (qs.get("cohort") or ["all"])[0]
+                org = (qs.get("org") or [""])[0]
                 if kind == "covered":
                     path = sess.cache.get("covered_path")
                     filename = "covered.csv"
                 else:
                     paths = sess.cache.get("ranking_paths", {})
-                    path = paths.get(cohort) or sess.cache.get("ranking_path")
-                    filename = f"ranking_{cohort}.csv"
+                    path_key = cohort if not org else f"{cohort}|{org}"
+                    path = paths.get(path_key) or sess.cache.get("ranking_path")
+                    safe_org = "".join(ch for ch in org if ch.isalnum() or ch in "-_")
+                    filename = f"ranking_{cohort}" + (f"_{safe_org}" if safe_org else "") + ".csv"
                 if not path or not Path(path).exists():
                     self._json({"error": "还没有名单，请先运行一次"}, 404)
                     return
@@ -787,8 +878,9 @@ class Handler(BaseHTTPRequestHandler):
                 cohort = str(payload.get("cohort") or "all")
                 if cohort not in engine.COHORT_KEYS:
                     raise ValueError(f"未知人群切面：{cohort}")
+                org = str(payload.get("org") or "").strip() or None
                 self._json(run_session(sess, target, int(payload.get("max_hops") or 2),
-                                       int(payload.get("limit") or 200), cohort))
+                                       int(payload.get("limit") or 200), cohort, org=org))
                 return
             if path == "/api/evidence":
                 target = payload.get("target_product") or _default_target(sess)

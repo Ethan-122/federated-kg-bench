@@ -216,6 +216,13 @@ table.calib-t td.num{font-variant-numeric:tabular-nums}
     </h2>
     <div class="cohorts" id="cohortTabs"></div>
     <div class="status cohort-desc" id="cohortDesc"></div>
+    <div class="row" style="margin-top:10px;align-items:center">
+      <label class="status">组织下钻
+        <select id="orgSelect" style="max-width:320px"><option value="">不限定（全部候选）</option></select>
+      </label>
+      <span class="status" id="orgStatus"></span>
+    </div>
+    <div class="callout hidden" id="orgSummary"></div>
     <div class="row" id="summaryChips" style="margin-top:10px"></div>
     <div class="callout" id="counterfactual">切换人群切面后，这里显示"前 N 名里有多少人是加了关系通道才进来的"。</div>
     <div class="calib" id="calibrationWrap">
@@ -226,13 +233,13 @@ table.calib-t td.num{font-variant-numeric:tabular-nums}
     <div class="tablewrap" style="margin-top:12px">
       <table class="rank">
         <thead><tr>
-          <th style="width:52px">名次</th><th style="width:86px">客户</th>
+          <th style="width:52px">名次</th><th style="width:74px">组内名次</th><th style="width:86px">客户</th>
           <th style="width:78px">全模型分</th><th style="width:74px">仅自身</th><th style="width:74px">仅关系</th>
           <th style="width:66px">Δ名次</th>
           <th style="width:132px">通道贡献</th><th style="width:84px">证据类型</th>
           <th style="width:118px">回测校准</th><th style="width:44px">跳</th><th>证据摘要</th>
         </tr></thead>
-        <tbody id="rankBody"><tr><td colspan="11" class="muted" style="padding:18px">还没有名单。</td></tr></tbody>
+        <tbody id="rankBody"><tr><td colspan="12" class="muted" style="padding:18px">还没有名单。</td></tr></tbody>
       </table>
     </div>
   </div>
@@ -273,6 +280,24 @@ table.calib-t td.num{font-variant-numeric:tabular-nums}
     <table class="calib-t" style="margin-top:12px" id="moneyAssume">
       <thead><tr><th>假设参数</th><th>当前值</th><th>默认值来源 / 口径</th></tr></thead>
       <tbody></tbody>
+    </table>
+    <div class="hd" style="margin-top:16px">盈亏平衡反解：要让这份名单回本，触达必须比"不触达"多转化多少</div>
+    <div class="note">
+      上面那张表是"正向折算"（假设参数 × 命中数）。这里反过来解：给定触达成本与客单收入，
+      解出<b>需要的增量转化率</b>，再和你能拿到的 uplift 比。它不写死任何结论，也不把
+      "模型提前识别出的购买者"当成"被触达说服的购买者"——那两件事只有 holdout 对照组能分开。
+    </div>
+    <div class="row" style="margin-top:10px">
+      <label class="status">单次触达成本
+        <span><input id="moneyCost" type="number" value="20" min="0" step="1"><span class="u">元/人</span></span>
+      </label>
+      <label class="status">假设触达提升转化
+        <span><input id="moneyUplift" type="number" value="0.5" min="0" step="0.1"><span class="u">个百分点</span></span>
+      </label>
+    </div>
+    <table class="calib-t" style="margin-top:10px" id="breakevenTable">
+      <thead><tr><th>反解项</th><th>取值</th><th>口径</th></tr></thead>
+      <tbody><tr><td colspan="3" class="muted">未回测，无法反解。先运行一次回测。</td></tr></tbody>
     </table>
   </div>
 
@@ -357,6 +382,7 @@ let products = [];
 let inspectSeq = 0;
 let detailSeq = 0;
 let currentCohort = "all";
+let currentOrg = "";
 let runSeq = 0;
 let demoPolling = null;
 
@@ -667,7 +693,7 @@ async function switchCohort(key) {
     $("#runStatus").innerHTML = '<span class="spinner"></span> 正在切换切面…';
     const data = await api("/api/run", {method:"POST", body:JSON.stringify({
       target_product: s.target_product, max_hops: s.max_hops,
-      limit: s.top_limit, cohort: key,
+      limit: s.top_limit, cohort: key, org: currentOrg,
       ...looseOpts()
     })});
     if (seq !== runSeq) return;
@@ -676,6 +702,96 @@ async function switchCohort(key) {
   } catch (e) {
     if (seq !== runSeq) return;
     $("#runStatus").textContent = "切换切面失败：" + e.message;
+  }
+}
+
+// 组织下钻：业务方的第一个动作是打开自己分管的那家公司，而不是翻全局第 300 名
+function orgLabel(org) {
+  return (org.kind === "company" ? "公司 " : "行业 ") + org.org_id;
+}
+
+function renderOrgSelect(data) {
+  const sel = $("#orgSelect");
+  const orgs = data.orgs || [];
+  sel.innerHTML = "";
+  sel.appendChild(el("option", {value: ""}, "不限定（全部候选）"));
+  const companies = orgs.filter(o => o.kind === "company");
+  const industries = orgs.filter(o => o.kind === "industry");
+  [["公司", companies], ["行业", industries]].forEach(([name, list]) => {
+    if (!list.length) return;
+    const group = el("optgroup", {label: name});
+    list.forEach(o => {
+      group.appendChild(el("option", {value: o.org_id},
+        o.org_id + "（候选 " + o.n_candidates + " 人）"));
+    });
+    sel.appendChild(group);
+  });
+  sel.value = currentOrg || "";
+  $("#orgStatus").textContent = currentOrg
+    ? "当前只看 " + currentOrg + "；切换组织会重新排名，导出跟随当前视图"
+    : "选一家公司/一个行业，只看这批人的组内名次";
+}
+
+function renderOrgSummary(data) {
+  const box = $("#orgSummary");
+  const org = data.org;
+  if (!org) { box.classList.add("hidden"); box.innerHTML = ""; return; }
+  box.classList.remove("hidden");
+  box.innerHTML = "";
+  const parts = [];
+  parts.push("<b>" + orgLabel(org) + "</b>");
+  parts.push("组内候选 <b>" + fmtInt(org.n_candidates) + "</b> 人");
+  if (org.n_members != null) {
+    parts.push("同群样本 " + fmtInt(org.n_members) + " 人（已持有 " + fmtInt(org.n_holders) +
+      " · 近 12 个月新单 " + fmtInt(org.n_recent) + "）");
+    parts.push("收缩后新单率 " + fmtPct(org.rate_shrunk) + "（全局 " + fmtPct(org.base_rate) +
+      " · 可靠性 " + Number(org.reliability).toFixed(2) + "）");
+  }
+  parts.push("组内名次 " + (org.rank_min == null ? "—" : org.rank_min + "–" + org.rank_max) +
+    " · 家庭路径证据 " + fmtInt(org.n_path_evidence) + " 人 · 相似人群证据 " +
+    fmtInt(org.n_lookalike_evidence) + " 人");
+  box.innerHTML = parts.join(" · ") +
+    '<div class="muted" style="margin-top:6px">同群通道在同一组织内部是常数（组内同分），' +
+    "所以组内名次的差异全部来自自身特征 / 家庭路径 / 相似人群；这也是「组内 AUROC」要单独报的原因。</div>";
+}
+
+function orgRankCell(row) {
+  const who = currentOrg && row.primary_industry === currentOrg && row.primary_company !== currentOrg
+    ? "industry" : "company";
+  const kind = row["primary_" + who] ? who : (row.primary_company ? "company" : "industry");
+  if (!row["primary_" + kind]) {
+    const empty = el("td", {class:"muted"}, "—");
+    empty.title = "没有公司/行业归属，不参与组内排名";
+    return empty;
+  }
+  const rank = row[kind + "_rank"];
+  const total = row["n_" + kind + "_candidates"];
+  const td = el("td", {class:"muted"}, rank + " / " + total);
+  td.title = (kind === "company" ? "公司" : "行业") + " " + row["primary_" + kind] +
+    " 内部第 " + rank + " 名（组内共 " + total + " 个候选）";
+  return td;
+}
+
+async function switchOrg(value) {
+  if (!lastRun || value === currentOrg) return;
+  const s = lastRun.summary;
+  const seq = ++runSeq;
+  currentOrg = value;
+  try {
+    $("#runStatus").innerHTML = '<span class="spinner"></span> 正在切换组织…';
+    const data = await api("/api/run", {method:"POST", body:JSON.stringify({
+      target_product: s.target_product, max_hops: s.max_hops,
+      limit: s.top_limit, cohort: currentCohort, org: currentOrg,
+      ...looseOpts()
+    })});
+    if (seq !== runSeq) return;
+    renderRun(data);
+    $("#runStatus").textContent = currentOrg
+      ? "已生成 " + data.rows.length + " 行（" + currentOrg + " 内部）"
+      : "已生成 " + data.rows.length + " 行（" + data.summary.cohort_label + "）";
+  } catch (e) {
+    if (seq !== runSeq) return;
+    $("#runStatus").textContent = "组织下钻失败：" + e.message;
   }
 }
 
@@ -726,6 +842,7 @@ function calibText(rec, key) {
 function renderRun(data) {
   lastRun = data;
   currentCohort = data.summary.cohort || "all";
+  currentOrg = data.summary.org || "";
   const s = data.summary;
   const chips = $("#summaryChips");
   chips.innerHTML = "";
@@ -745,6 +862,8 @@ function renderRun(data) {
     chips.appendChild(c);
   });
   renderCohortTabs(data);
+  renderOrgSelect(data);
+  renderOrgSummary(data);
   const topN = s.top_n;
   const limit = s.top_limit;
   const cf = $("#counterfactual");
@@ -762,6 +881,7 @@ function renderRun(data) {
   data.rows.forEach(row => {
     const tr = el("tr");
     tr.appendChild(el("td", {}, String(row.rank)));
+    tr.appendChild(orgRankCell(row));
     tr.appendChild(el("td", {}, row.customer_id));
     tr.appendChild(el("td", {class:"score"}, (row.score * 100).toFixed(1) + "%"));
     tr.appendChild(el("td", {class:"muted"}, (row.self_only_score * 100).toFixed(1) + "%"));
@@ -781,8 +901,10 @@ function renderRun(data) {
   });
   renderCovered(data);
   $("#exportBtn").classList.remove("hidden");
-  $("#exportBtn").href = "/api/export?session=" + sessionId + "&cohort=" + currentCohort;
-  $("#exportBtn").textContent = "导出当前切面 CSV（" + s.cohort_label + "）";
+  $("#exportBtn").href = "/api/export?session=" + sessionId + "&cohort=" + currentCohort +
+    (currentOrg ? "&org=" + encodeURIComponent(currentOrg) : "");
+  $("#exportBtn").textContent = "导出当前视图 CSV（" + s.cohort_label +
+    (currentOrg ? " · " + currentOrg : "") + "）";
   renderMoney();
 }
 
@@ -1018,8 +1140,53 @@ function moneyInputs() {
     aum: Math.max(0, num($("#moneyAum").value, 30)),
     fee: Math.max(0, num($("#moneyFee").value, 0.8)),
     premium: Math.max(0, num($("#moneyPremium").value, 3000)),
-    commission: Math.max(0, num($("#moneyCommission").value, 15))
+    commission: Math.max(0, num($("#moneyCommission").value, 15)),
+    cost: Math.max(0, num($("#moneyCost").value, 20)),
+    uplift: Math.max(0, num($("#moneyUplift").value, 0.5))
   };
+}
+
+// 盈亏平衡反解：不假设结论，只解出"要回本需要多大的增量转化"
+function renderBreakeven(p, curve) {
+  const body = $("#breakevenTable").querySelector("tbody");
+  body.innerHTML = "";
+  const aumMode = p.mode === "aum";
+  const unitIncome = aumMode ? p.aum * 10000 * p.fee / 100 : p.premium * p.commission / 100;
+  if (!curve) {
+    const tr = el("tr");
+    tr.appendChild(el("td", {colspan:"3", class:"muted"}, "未回测，无法反解。先运行一次回测。"));
+    body.appendChild(tr);
+    return;
+  }
+  const idx = Math.min(curve.full.pcts.length, p.reach) - 1;
+  const k = curve.full.k[idx];
+  const dHit = curve.full.hits[idx] - curve.self_only.hits[idx];
+  const total = k * p.cost;
+  const need = unitIncome > 0 ? total / unitIncome : null;         // 需要多成交几户
+  const needUplift = (need != null && k > 0) ? need / k : null;    // 需要多大的增量转化
+  const assumed = p.uplift / 100;
+  const rows = [
+    ["触达成本总额", fmtInt(total) + " 元", fmtInt(k) + " 人 × " + p.cost + " 元/人（假设）"],
+    ["单户年化收入", Math.round(unitIncome).toLocaleString() + " 元/户",
+      aumMode ? p.aum + " 万元 × " + p.fee + "%" : p.premium + " 元 × " + p.commission + "%"],
+    ["回本所需增量成交", need == null ? "—" : need.toFixed(2) + " 户", "触达成本总额 ÷ 单户年化收入"],
+    ["回本所需增量转化", needUplift == null ? "—" : fmtPct(needUplift, 2),
+      "回本所需增量成交 ÷ 触达人数（相对「不触达」的净增量）"],
+    ["你假设的增量转化", fmtPct(assumed, 2), "上面填的 uplift；没有 holdout 就无法验证"],
+    ["缺口", needUplift == null ? "—"
+      : (needUplift > assumed ? "还差 " + fmtPct(needUplift - assumed, 2) : "已覆盖（富余 " +
+         fmtPct(assumed - needUplift, 2) + "）"),
+      "需要 > 假设才谈得上回本"],
+    ["参照：名单多命中（识别，不是说服）", fmtInt(dHit) + " 人",
+      "全模型比只看自身多命中的未来购买者；他们本来就会买，不能算作触达带来的增量"]
+  ];
+  rows.forEach(([a, b, c]) => {
+    const tr = el("tr");
+    tr.appendChild(el("td", {}, a));
+    tr.appendChild(el("td", {class:"num"}, b));
+    tr.appendChild(el("td", {class:"muted"}, c));
+    body.appendChild(tr);
+  });
 }
 
 function renderMoneyAssumptions(p) {
@@ -1066,10 +1233,12 @@ function renderMoney() {
     tr.appendChild(el("td", {colspan:"3", class:"muted"},
       "未回测，无法折算。先在上方「回测」卡片运行一次回测。"));
     body.appendChild(tr);
+    renderBreakeven(p, null);
     $("#moneyStatus").textContent = "未回测，无法折算";
     return;
   }
   const curve = cal.uplift_curve;
+  renderBreakeven(p, curve);
   const idx = Math.min(curve.full.pcts.length, p.reach) - 1;
   const k = curve.full.k[idx];
   const hFull = curve.full.hits[idx];
@@ -1103,7 +1272,7 @@ function renderMoney() {
 }
 
 ["moneyMode", "moneyReach", "moneyConv", "moneyAum", "moneyFee",
- "moneyPremium", "moneyCommission"].forEach(id => {
+ "moneyPremium", "moneyCommission", "moneyCost", "moneyUplift"].forEach(id => {
   const node = $("#" + id);
   node.addEventListener("input", renderMoney);
   node.addEventListener("change", renderMoney);
@@ -1191,6 +1360,7 @@ $("#runBtn").addEventListener("click", async () => {
       max_hops: Number($("#hopsSelect").value),
       limit: 200,
       cohort: currentCohort,
+      org: currentOrg,
       ...looseOpts()
     })});
     if (seq !== runSeq) return;
@@ -1221,6 +1391,7 @@ $("#backtestBtn").addEventListener("click", async () => {
           max_hops: lastRun.summary.max_hops,
           limit: lastRun.summary.top_limit,
           cohort: currentCohort,
+          org: currentOrg,
           ...looseOpts()
         })});
         renderRun(refreshed);
@@ -1234,6 +1405,8 @@ $("#backtestBtn").addEventListener("click", async () => {
 $("#detailClose").addEventListener("click", closeDetail);
 $("#mask").addEventListener("click", closeDetail);
 function closeDetail(){ $("#detail").classList.remove("open"); $("#mask").classList.remove("open"); }
+
+$("#orgSelect").addEventListener("change", e => switchOrg(e.target.value));
 
 buildSlots();
 refreshSlots().catch(e => setStatus(e.message, true));
