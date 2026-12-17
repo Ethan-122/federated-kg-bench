@@ -1496,10 +1496,21 @@ def _path_sentence(inputs, cfg, start, path):
         _line, rt, _basis, _month, forward = step
         roles.append(role_of(inputs, u, v, rt, forward))
         u = v
-    # "父亲的女儿"在简单路径里只能是姐妹，收敛成更自然的说法
-    for k in range(len(roles) - 1):
-        if roles[k] in ("父亲", "母亲") and roles[k + 1] in ("女儿", "儿子"):
-            roles[k + 1] = "姐妹" if inputs.gender(nodes[k + 2]).upper().startswith("F") else "兄弟"
+    # "父亲的女儿"在简单路径里只能是姐妹，收敛成更自然的说法。
+    # 整段替换成兄弟姐妹：只改后一个角色会拼出"他的母亲的兄弟"（字面是舅舅）。
+    raw_roles = list(roles)
+    merged = []
+    k = 0
+    while k < len(roles):
+        if (k + 1 < len(roles) and roles[k] in ("父亲", "母亲")
+                and roles[k + 1] in ("女儿", "儿子")):
+            merged.append("姐妹" if inputs.gender(nodes[k + 2]).upper().startswith("F")
+                          else "兄弟")
+            k += 2
+        else:
+            merged.append(roles[k])
+            k += 1
+    roles = merged
     end = nodes[-1]
     chain = pron + "的" + "的".join(roles) if roles else pron
     target = inputs.target_name()
@@ -1508,8 +1519,16 @@ def _path_sentence(inputs, cfg, start, path):
     # 不用"且"拼成一个因果句；某一半不存在时就不写那一行。
     ins = inputs.insurers.get(start, {}).get(end)
     if ins is not None:
-        when = (f"{month_label_abs(ins['month'])[:4]} 年"
-                if ins["month"] is not None else "此前")
+        when = f"{month_label_abs(ins['month'])[:4]} 年" if ins["month"] is not None else "此前"
+        # 成年客户未成年时被父母投保过的历史保单：标注一下，免得被当成
+        # "成年人给自己买保险"的证据
+        birth = inputs.people[start].get("birth_year")
+        if ins["month"] is not None and birth is not None:
+            try:
+                if int(ins["month"] // 12 - float(birth)) < 18:
+                    when += "，童年保单"
+            except (TypeError, ValueError):
+                pass
         lines.append(f"关系：{chain}是其「{cfg.product_name(ins['product'])}」保单的投保人（{when}）")
     if inputs.holders[end] and inputs.holder_month[end] >= 0:
         year = month_label_abs(inputs.holder_month[end])[:4]
@@ -1519,7 +1538,7 @@ def _path_sentence(inputs, cfg, start, path):
     text = "\n".join(lines)
     hops = len(path["steps"])
     if hops > 1:
-        text += f"（{hops} 跳：{' → '.join(roles)}）"
+        text += f"（{hops} 跳：{' → '.join(raw_roles)}）"
     return text
 
 
@@ -1554,14 +1573,14 @@ def _group_base(model, kind):
 
 
 def _lookalike_sentence(g):
-    """相似人群证据：近邻已购率 + 邻居数 + 平均相似度。"""
+    """相似人群证据：近邻已购率 + 邻居数。
+
+    不写 ``exp(-dist)`` 的平均相似度：0.25 这种数对业务没有可读含义，还会和
+    同一句里的"72% 已购"打架。邻居是按年龄/收入/资产/职业/城市/家庭阶段选的。
+    """
     rate = g.get("rate_raw", 0.0)
-    sim = g.get("similarity")
-    text = (f"相似人群中最近 {g['n']} 位有 {g['h']} 位已购"
+    return (f"相似人群中最近 {g['n']} 位有 {g['h']} 位已购"
             f"（近邻已购率 {rate:.1%}）")
-    if sim is not None:
-        text += f"，平均相似度 {sim:.2f}"
-    return text
 
 
 def build_explanations(inputs: BankInputs, cfg: BankConfig, model, ranked, limit=None):
