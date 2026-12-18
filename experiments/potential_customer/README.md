@@ -117,7 +117,7 @@ python experiments/potential_customer/engine.py \
   --holdings experiments/potential_customer/data/demo/bank30k/holdings.csv \
   --target-product INS_CI --max-hops 2 --out-dir /tmp/pc_demo/out
 
-# 7) 工作台（四个数据槽 / 体检 / 名单证据 / 回测）
+# 7) 工作台（四槽 / 体检 / 反事实名单与人群切面 / 证据校准 / 组织下钻 / 回测三张评测表 / 金额折算）
 python experiments/potential_customer/workbench.py --port 7861
 ```
 

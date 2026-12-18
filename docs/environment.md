@@ -73,7 +73,7 @@ ValueError: window shape cannot be larger than input array shape
 ## 3. 复现检查清单
 
 1. `python -V` 与 `pip list` 对齐本文表格；
-2. 跑 `python -m pytest -q`（装了 torch 时 65 个用例，未装时为 58 个，纯 CPU，不依赖数据）；
+2. 跑 `python -m pytest -q`（装了 torch 时 82 个用例，未装时为 75 个，纯 CPU，不依赖数据）；
 3. 跑 `bash experiments/fb15k237_vertical_fede/run_all.sh --quick`（或 Windows 的
    `run_all.ps1 --quick`），确认链路与本仓库 `results/logs/quick/` 的量级一致；
 4. 需要对齐 Berka 数字时，先看 `results/repro_check.md` 里两版数值，再决定用哪一套口径。

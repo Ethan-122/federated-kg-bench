@@ -181,6 +181,9 @@ score = sigmoid(b + w_self*z_self + w_path*z_path
 
 实现见 `fkgb.mining.bank.channel_health`，结果写在回测产物的 `channel_health` 字段并显示在
 工作台回测区；同一节同时列出三个零对照的通道级点估计（关系打乱 / 归属打乱 / kNN 随机邻居）。
+回测区还会把 `within_group`（组内 AUROC）、`lead_time`（提前量）、`stratified`（按自身分数
+分层）三块直接渲染成表，并用 `cohorts` 渲染跟随人群切面的校准表；字段口径与键名见
+[`workbench-guide.md`](workbench-guide.md) §9.3–9.5。
 
 ### 同群通道的联邦口径：只交换 `(n, h)`
 

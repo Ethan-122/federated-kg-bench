@@ -107,12 +107,15 @@ python -m fkgb.workbench --port 7861
 四槽载入、体检、目标产品与跳数、名单与四类证据、反事实列与人群切面、**组织下钻（按公司/行业
 看组内名次）**、证据校准（带 Wilson 区间）、金额折算卡与**盈亏平衡反解**、已覆盖清单、
 回测（含组内 AUROC / 提前量 / 分层）与导出、停止与排障见
-[docs/workbench-guide.md](docs/workbench-guide.md)。
+[docs/workbench-guide.md](docs/workbench-guide.md)。打分与回测是后台 job：页面每秒显示"已用 X 秒 /
+预计约 Y 秒"，不会因网关 30 秒超时失败；提交与轮询都带退避重试，同参数重复点击复用同一个任务
+（后端按 `request_id` 幂等），回测结束会预热同一份拟合快照，紧接着打分约 2 秒。
 
 > **公网演示实例（面向外部访问者）的已知限制**：同一标签页刷新会复用会话，四张表仍在、
 > 体检会自动重跑，但名单要重新点一次**打分并生成名单**（回测已预热拟合快照时约 2 秒）；当前是**单口令共用**
 > （所有访问者同一个 Basic Auth 口令）、**无速率限制**、**会话保存在服务进程内存中**（服务重启即清空；
-> 空闲 2 小时或超过 12 个会话会清理，有任务在跑的会话不清理）。
+> 空闲 2 小时或超过 12 个会话会清理，有任务在跑的会话不清理）；HTTPS 证书由平台维护，证书轮换
+> 期间可能短暂提示不安全。
 > 请勿压测或并发跑大任务；演示数据生成全实例串行排队，各页面使用自己的会话。
 > 详见 [docs/workbench-guide.md §1.4](docs/workbench-guide.md#14-公网演示实例的已知限制)。
 
@@ -120,7 +123,7 @@ python -m fkgb.workbench --port 7861
 
 ```bash
 pip install -e ".[all]"     # numpy/pandas/scikit-learn + torch/scipy/matplotlib/pytest
-python -m pytest -q         # 78 个测试：路径搜索 / Lift / 时间切分 / 银行四表 / 工作台切面与并发 / 联邦聚合 / 切分 / 同群联邦计数协议（未装 torch 时更少）
+python -m pytest -q         # 82 个测试：路径搜索 / Lift / 时间切分 / 银行四表 / 工作台切面、并发与 job 幂等 / 联邦聚合 / 切分 / 同群联邦计数协议（未装 torch 时 75 个）
 ```
 
 ### 1) 联邦 KGE 主实验（FB15k-237 + TransE）
@@ -317,7 +320,7 @@ pip install -e ".[all]" -c constraints.txt
 
 覆盖：路径搜索、Lift/AUROC、时间切分、零对照、联邦切分、联邦聚合（真跑 2 轮训练）、
 同群联邦的计数协议（合并等价 / 载荷无客户号 / 组内重排不变）、wheel 打包与 CLI 入口。
-（上表是首跑时的用例数；新增 `tests/test_federated_peer.py` 后不计 torch 的那部分为 67 例。）
+（上表是首跑时的用例数；当前仓库共 82 例，不计 torch 的那部分为 75 例。）
 
 **不覆盖**：需要真实数据集的实验（FB15k-237 训练、Berka 重跑、Pokec 拼接、DGraphFin）
 与工作台的 HTTP 交互；这些以本地 `run_all.sh` / `run_all.ps1` 与各实验 README 为准。
